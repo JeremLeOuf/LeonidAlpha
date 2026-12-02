@@ -814,7 +814,10 @@ mod tests {
         };
         assert!(unsafe { title_named_processors(handle) }.is_none());
         let _first = unsafe { title_names_processors(handle, set(1)) }.expect("set");
-        assert_eq!(unsafe { title_named_processors(handle) }.map(|n| n.Mask), Some(1));
+        assert_eq!(
+            unsafe { title_named_processors(handle) }.map(|n| n.Mask),
+            Some(1)
+        );
         let wanted = |mask: usize| if title_free() { all } else { mask };
         assert_eq!(runs_on(), wanted(1));
         // Again: the title is told what it named, and each way of placing it

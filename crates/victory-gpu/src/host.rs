@@ -7205,7 +7205,10 @@ impl Host {
             .into_iter()
             .filter(|&c| c > 0 && c < lists.len())
             .collect();
-        if join && !cuts.is_empty() && let Some(joints) = joints::take(self, cuts.len(), value) {
+        if join
+            && !cuts.is_empty()
+            && let Some(joints) = joints::take(self, cuts.len(), value)
+        {
             let mut all = Vec::with_capacity(lists.len() + joints.len());
             let mut from = 0;
             for (to, joint) in cuts.iter().zip(joints) {

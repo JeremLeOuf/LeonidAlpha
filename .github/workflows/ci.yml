@@ -22,8 +22,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      # The version and components pinned in rust-toolchain.toml.
-      - run: rustup toolchain install
+      # Install the exact toolchain from rust-toolchain.toml.
+      - run: rustup toolchain install --target x86_64-pc-windows-msvc --component rustfmt --component clippy
       - uses: Swatinem/rust-cache@v2
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - run: rustup toolchain install
+      - run: rustup toolchain install --target x86_64-pc-windows-msvc --component rustfmt --component clippy
       - uses: Swatinem/rust-cache@v2
       # Includes xtask's repository_passes_policy, the asset-policy check.
       - run: cargo test --workspace --locked
@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - run: rustup toolchain install
+      - run: rustup toolchain install --target x86_64-pc-windows-msvc --component rustfmt --component clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --all-features --locked -- --test-threads=1
 
@@ -64,3 +64,7 @@ jobs:
               '${{ needs.test-diagnostics.result }}' -ne 'success') {
             exit 1
           }
+      - name: cargo check --workspace
+        run: cargo check --workspace --locked
+      - name: cargo fmt --check
+        run: cargo fmt --check
