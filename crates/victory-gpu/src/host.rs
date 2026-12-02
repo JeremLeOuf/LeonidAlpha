@@ -11811,10 +11811,8 @@ impl Host {
                     if over_state != D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE {
                         post = &[*over, *texture];
                     }
-                    post.push(&back);
-                    list.ResourceBarrier(post);
-                    trueY_DEST,
-                    ));
+                    post[count] = transition(&back, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PRESENT);
+                    count += 1;
                     list.ResourceBarrier(&post);
                     true
                 } else {
@@ -11962,20 +11960,16 @@ impl Host {
                     D3D12_RESOURCE_STATE_PRESENT,
                 )]);
             } else {
-                // Pre-allocate slices for resource barriers to avoid per-frame heap allocation
-                let mut post: [&ID3D12Resource; 2] = [core::ptr::null(), core::ptr::null()];
-                let mut count: usize = 0;
+                let mut post = Vec::with_capacity(2);
                 if state != D3D12_RESOURCE_STATE_COPY_SOURCE {
-                    post[count] = transition(texture, D3D12_RESOURCE_STATE_COPY_SOURCE, state);
-                    count += 1;
+                    post.push(transition(texture, D3D12_RESOURCE_STATE_COPY_SOURCE, state));
                 }
-                post[count] = transition(
+                post.push(transition(
                     &back,
                     D3D12_RESOURCE_STATE_COPY_DEST,
                     D3D12_RESOURCE_STATE_PRESENT,
-                );
-                count += 1;
-                list.ResourceBarrier(&post[..count]);
+                ));
+                list.ResourceBarrier(&post);
             }
             copy.close();
             let flown = match slot {
