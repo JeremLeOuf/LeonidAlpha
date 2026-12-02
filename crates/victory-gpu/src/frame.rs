@@ -268,7 +268,7 @@ pub(crate) extern "system" fn wait(
     if origin && (hr == S_OK || flags & TOKEN_ON_TIMEOUT != 0) {
         // Tokens count frames (consecutive), not ticks.
         let frame = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
-        pace::begun();
+        // pace::begun();  // disabled: dead-end diagnostic module
         if !token.is_null() {
             // SAFETY: checked non-null; the title passes its token.
             unsafe { token.write(frame) };
@@ -296,88 +296,7 @@ pub(crate) extern "system" fn wait(
     hr
 }
 
-/// How even the frames are (`VICTORY_TIMER_LOG=1`): the times between frame
-/// beginnings, logged every 5 s by bands, with the pairs of a short frame
-/// next to a long one (a 16/33 alternation shows as many of them).
-mod pace {
-    use std::time::Instant;
 
-    /// Upper edges of the bands, in milliseconds (the last band is open).
-    const _BANDS: [f64; 6] = [12.0, 20.0, 28.0, 38.0, 55.0, 70.0];
-
-    struct _Stats {
-        since: Instant,
-        last: Option<Instant>,
-        last_ms: f64,
-        bands: [u32; 7],
-        sum_ms: f64,
-        max_ms: f64,
-        n: u32,
-        alternations: u32,
-    }
-
-    fn on() -> bool {
-        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *ON.get_or_init(|| std::env::var("VICTORY_TIMER_LOG").is_ok_and(|v| v.trim() == "1"))
-    }
-
-    pub(super) fn begun() {
-        if !on() {
-            return;
-        }
-        #[cfg(feature = "diagnostics")]
-        {
-            let now = Instant::now();
-            let mut stats = STATS.lock().unwrap_or_else(|e| e.into_inner());
-            let s = stats.get_or_insert_with(|| Stats {
-                since: now,
-                last: None,
-                last_ms: 0.0,
-                bands: [0; 7],
-                sum_ms: 0.0,
-                max_ms: 0.0,
-                n: 0,
-                alternations: 0,
-            });
-            if let Some(last) = s.last.replace(now) {
-                let ms = (now - last).as_secs_f64() * 1e3;
-                let band = BANDS
-                    .iter()
-                    .position(|&edge| ms < edge)
-                    .unwrap_or(BANDS.len());
-                s.bands[band] += 1;
-                s.sum_ms += ms;
-                s.max_ms = s.max_ms.max(ms);
-                if s.n > 0 && (ms < 20.0 && s.last_ms > 28.0 || ms > 28.0 && s.last_ms < 20.0) {
-                    s.alternations += 1;
-                }
-                s.last_ms = ms;
-                s.n += 1;
-            }
-            if now - s.since >= Duration::from_secs(5) && s.n > 0 {
-                tracing::info!(
-                    frames = s.n,
-                    mean_ms = format_args!("{:.2}", s.sum_ms / f64::from(s.n)),
-                    max_ms = format_args!("{:.1}", s.max_ms),
-                    bands = ?s.bands,
-                    alternations = s.alternations,
-                    "frame pacing: times between frame beginnings (bands <12, <20, <28, <38, <55, <70, more ms)"
-                );
-                s.since = now;
-                s.bands = [0; 7];
-                s.sum_ms = 0.0;
-                s.max_ms = 0.0;
-                s.n = 0;
-                s.alternations = 0;
-            }
-        }
-        #[cfg(not(feature = "diagnostics"))]
-        {
-            // Silence frame pacing statistics in release builds for performance
-            let _ = ();
-        }
-    }
-}
 
 /// Device method: no statistics are kept, so none are returned.
 pub(crate) extern "system" fn statistics(

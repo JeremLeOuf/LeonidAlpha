@@ -9,6 +9,7 @@ use crate::object::{
 };
 use crate::resource::PAGEABLE_IIDS;
 
+
 #[cfg(windows)]
 mod behind;
 
@@ -1071,7 +1072,7 @@ extern "system" fn present(
     #[cfg(all(windows, feature = "diagnostics"))]
     {
         crate::copystat::present_begins();
-        let called = crate::timeline::span("the title's Present");
+        let _called = crate::timeline::span("the title's Present");
         crate::timeline::title_thread();
     }
     #[cfg(all(not(windows), feature = "diagnostics"))]
@@ -1203,8 +1204,6 @@ extern "system" fn present(
             Shown { frame, resource },
         );
         #[cfg(feature = "diagnostics")]
-        called.end();
-        #[cfg(feature = "diagnostics")]
         frame_ends();
         return S_OK;
     }
@@ -1250,8 +1249,6 @@ extern "system" fn present(
     }
     #[cfg(not(windows))]
     let _ = (planes, plane_parameters);
-    #[cfg(feature = "diagnostics")]
-    called.end();
     #[cfg(all(windows, feature = "diagnostics"))]
     frame_ends();
     S_OK
