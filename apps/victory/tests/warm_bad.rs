@@ -26,11 +26,6 @@ fn run_warm(root: &Path, cache: &Path, extra_env: &[(&str, &str)], args: &[&str]
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-/// Strip the optional /kept suffix from a fingerprint for comparison.
-fn strip_kept(s: &str) -> &str {
-    s.strip_suffix("/kept").unwrap_or(s)
-}
-
 fn parse_fingerprint(stdout: &str) -> String {
     let (_, after) = stdout
         .split_once("made before (")
