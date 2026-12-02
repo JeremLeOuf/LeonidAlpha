@@ -2,7 +2,7 @@
 
 A fork of [VIctory](https://github.com/Marvisak/VIctory), a compatibility layer that
 runs an Xbox Series title natively on Windows from files you supply yourself. This
-fork targets AMD RDNA 4 (Radeon RX 9070 XT) and aims for a **steady 30 fps** first,
+fork targets AMD RDNA 3 (Radeon RX 7800 XT) and aims for a **steady 30 fps** first,
 then for higher frame rates and a correct picture.
 
 > **This repository contains no game files, code or assets.** You need your own copy
@@ -29,7 +29,7 @@ then for higher frame rates and a correct picture.
 
 ## Status
 
-*As of 2026-11-29.* Measured on one PC: Ryzen 9 9950X3D, 64 GB RAM, Radeon RX 9070 XT
+*As of 2026-11-29.* Measured on one PC: Ryzen 9 9950X3D, 64 GB RAM, Radeon RX 7800 XT
 (16 GB), game on an internal NVMe drive, Series X profile (2560×1440 rendered, 3840×2160
 output), diag build, default settings. **LeonidAlpha** adds further CPU-side optimizations
 targeted at AMD 7800XT + 5800X3D: cached `transmute_copy` in resource transitions,
@@ -73,7 +73,7 @@ traced indirect light), no popping objects, the intro movie playing as it should
 ## Requirements
 
 - Windows 10 or 11, x64, a CPU with AVX2
-- A Direct3D 12 GPU with shader model 6.6 and mesh shaders. Developed on an RX 9070 XT
+- A Direct3D 12 GPU with shader model 6.6 and mesh shaders. Developed on an RX 7800 XT
   (16 GB); other GPUs may work but are not tested here.
 - 32 GB of RAM at the very least; **64 GB recommended**
 - [Rust](https://rustup.rs/) (the toolchain version is pinned in `rust-toolchain.toml`)
