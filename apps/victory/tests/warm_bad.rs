@@ -67,7 +67,11 @@ fn warm_bad_fingerprint_override_again_and_help() {
     }
     fs::write(pipelines.join("known-pipelines.bin"), book).unwrap();
     fs::write(pipelines.join("known-shaders.bin"), b"").unwrap();
-    fs::write(pipelines.join("early-pipelines.txt"), format!("{k_fp_bad}\n{k_fresh}\n")).unwrap();
+    fs::write(
+        pipelines.join("early-pipelines.txt"),
+        format!("{k_fp_bad}\n{k_fresh}\n"),
+    )
+    .unwrap();
 
     let probe = run_warm(root.path(), &cache, &[], &["--limit", "0"]);
     let fp_base = parse_fingerprint(&probe);
@@ -76,31 +80,41 @@ fn warm_bad_fingerprint_override_again_and_help() {
     assert_eq!(fp_entry.split(' ').next(), Some(k_fp_bad.as_str()));
     fs::write(
         pipelines.join("warm-bad.txt"),
-        format!("\n# comment line\n   # indented comment\n{fp_entry}\n\t{k_legacy_bad}\tlegacy crash\n"),
+        format!(
+            "\n# comment line\n   # indented comment\n{fp_entry}\n\t{k_legacy_bad}\tlegacy crash\n"
+        ),
     )
     .unwrap();
 
     let out_default = run_warm(root.path(), &cache, &[], &[]);
     assert!(
-        out_default.contains(&format!("4 pipelines known, 0 made before ({fp_base}), 2 bad; 2 to make")),
+        out_default.contains(&format!(
+            "4 pipelines known, 0 made before ({fp_base}), 2 bad; 2 to make"
+        )),
         "{out_default}"
     );
 
     let out_repeat = run_warm(root.path(), &cache, &[], &[]);
     assert!(
-        out_repeat.contains(&format!("4 pipelines known, 2 made before ({fp_base}), 2 bad; 0 to make")),
+        out_repeat.contains(&format!(
+            "4 pipelines known, 2 made before ({fp_base}), 2 bad; 0 to make"
+        )),
         "{out_repeat}"
     );
 
     let out_override = run_warm(root.path(), &cache, &[("VICTORY_WARM_BAD", "0")], &[]);
     assert!(
-        out_override.contains(&format!("4 pipelines known, 2 made before ({fp_base}), 0 bad; 2 to make")),
+        out_override.contains(&format!(
+            "4 pipelines known, 2 made before ({fp_base}), 0 bad; 2 to make"
+        )),
         "{out_override}"
     );
 
     let out_again = run_warm(root.path(), &cache, &[], &["--again", "--used"]);
     assert!(
-        out_again.contains(&format!("4 pipelines known, 4 made before ({fp_base}), 2 bad; 2 to make")),
+        out_again.contains(&format!(
+            "4 pipelines known, 4 made before ({fp_base}), 2 bad; 2 to make"
+        )),
         "{out_again}"
     );
 
@@ -109,7 +123,9 @@ fn warm_bad_fingerprint_override_again_and_help() {
     let fp_new = parse_fingerprint(&out_new_fp);
     assert_ne!(fp_new, fp_base);
     assert!(
-        out_new_fp.contains(&format!("4 pipelines known, 0 made before ({fp_new}), 1 bad; 3 to make")),
+        out_new_fp.contains(&format!(
+            "4 pipelines known, 0 made before ({fp_new}), 1 bad; 3 to make"
+        )),
         "{out_new_fp}"
     );
 

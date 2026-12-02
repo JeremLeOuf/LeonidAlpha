@@ -66,7 +66,10 @@ pub fn same_code(live: &[u8], expected: &[u8]) -> bool {
     }
     let mut i = 0;
     while i < expected.len() {
-        if is_tls_load(&expected[i..]) && (live[i..i + LOAD_LEN] == expected[i..i + LOAD_LEN] || is_redirected_load(&live[i..])) {
+        if is_tls_load(&expected[i..])
+            && (live[i..i + LOAD_LEN] == expected[i..i + LOAD_LEN]
+                || is_redirected_load(&live[i..]))
+        {
             i += LOAD_LEN;
         } else if live[i] == expected[i] {
             i += 1;

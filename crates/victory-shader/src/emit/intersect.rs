@@ -46,7 +46,13 @@ enum NodeAt {
     Buffer { handle: V, byte: V },
     /// In title memory: the copy's raw view, the byte in it, the node's title
     /// address, and whether its page had a copy.
-    Memory { handle: V, byte: V, low: V, high: V, mapped: V },
+    Memory {
+        handle: V,
+        byte: V,
+        low: V,
+        high: V,
+        mapped: V,
+    },
 }
 
 /// The ray operands, as floats.
@@ -199,9 +205,10 @@ impl<'a> Lower<'a> {
         let branch_block = self.cur;
         let is_box = self.s.m.cmp(branch_block, pred::IUGE, kind, k4);
         let (box_block, triangle_block) = (self.s.m.new_block(), self.s.m.new_block());
-        self.s
-            .m
-            .terminate(branch_block, Term::CondBr(is_box, box_block, triangle_block));
+        self.s.m.terminate(
+            branch_block,
+            Term::CondBr(is_box, box_block, triangle_block),
+        );
         self.cur = box_block;
         let boxes = self.bvh_boxes(at, &first_all, kind, &ray, sort);
         let box_end = self.cur;
@@ -332,7 +339,9 @@ impl<'a> Lower<'a> {
             .collect();
         let i1t = self.s.m.type_of(mapped);
         let there = self.s.m.phi(join, i1t);
-        self.s.m.set_phi(there, vec![(mapped, from), (far_mapped, look_end)]);
+        self.s
+            .m
+            .set_phi(there, vec![(mapped, from), (far_mapped, look_end)]);
         (words, Some(there))
     }
 
@@ -356,7 +365,11 @@ impl<'a> Lower<'a> {
     /// `count` dwords of 64 bytes of a node from their byte `base` + `offset`
     /// (`base` computed, `offset` fixed), read four at a time.
     fn bvh_node_words(&mut self, at: NodeAt, base: Option<V>, offset: u32, count: u32) -> Vec<V> {
-        let align_bytes = if base.is_none() && offset.is_multiple_of(16) { 16 } else { 4 };
+        let align_bytes = if base.is_none() && offset.is_multiple_of(16) {
+            16
+        } else {
+            4
+        };
         let (handle, byte) = match at {
             NodeAt::Buffer { handle, byte } | NodeAt::Memory { handle, byte, .. } => (handle, byte),
         };
@@ -574,9 +587,10 @@ impl<'a> Lower<'a> {
             let mut distances = [infinity; 4];
             for n in 0..4 {
                 let phi = self.s.m.phi(c, f32t);
-                self.s
-                    .m
-                    .set_phi(phi, vec![(wide_dists[n], wide_end), (half_dists[n], half_end)]);
+                self.s.m.set_phi(
+                    phi,
+                    vec![(wide_dists[n], wide_end), (half_dists[n], half_end)],
+                );
                 distances[n] = phi;
             }
             for (a, b) in [(0, 1), (2, 3), (0, 2), (1, 3), (1, 2)] {

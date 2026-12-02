@@ -21,10 +21,10 @@ mod title_stream;
 /// (`victory_loader::stream_pump`), by the switches.
 #[cfg(windows)]
 pub use title_pump::asked as title_pump_asked;
-#[cfg(windows)]
-mod title_settings;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod title_cheats;
+#[cfg(windows)]
+mod title_settings;
 /// What the title's settings update calls first when the overlay's menu may
 /// change its quality levels (`victory_loader::settings_hook`).
 #[cfg(windows)]

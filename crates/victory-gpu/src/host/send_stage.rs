@@ -203,7 +203,9 @@ fn worker() {
         };
         let value = job.value;
         if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| send(host, job))).is_err() {
-            super::fail(format_args!("the send stage panicked sending the submission of fence value {value} (VICTORY_SEND_STAGE=1)"));
+            super::fail(format_args!(
+                "the send stage panicked sending the submission of fence value {value} (VICTORY_SEND_STAGE=1)"
+            ));
         }
         let mut s = sends();
         s.done += 1;
@@ -249,7 +251,9 @@ fn send(host: &super::Host, job: Job) {
         host.queue.Signal(&host.fence, value)
     };
     if let Err(e) = signalled {
-        super::fail(format_args!("a submission sent ahead could not be followed by a signal ({e})"));
+        super::fail(format_args!(
+            "a submission sent ahead could not be followed by a signal ({e})"
+        ));
     }
     SENT_FENCE.store(value, Ordering::Release);
     super::awake::sent(&host.device);
@@ -266,7 +270,10 @@ pub(super) fn split_text(frames: f64) -> String {
     if !on() {
         return String::new();
     }
-    let s: Vec<f64> = STATS.iter().map(|n| n.swap(0, Ordering::Relaxed) as f64).collect();
+    let s: Vec<f64> = STATS
+        .iter()
+        .map(|n| n.swap(0, Ordering::Relaxed) as f64)
+        .collect();
     let ms = |i: usize| s[i] / 1e6 / frames;
     format!(
         "; the send stage (VICTORY_SEND_STAGE=1), a thread of its own: {:.1} submissions, {:.1} ms waiting for the heaps' records, \

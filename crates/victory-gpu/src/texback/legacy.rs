@@ -17,7 +17,12 @@ static TICKETS: Mutex<Vec<Weak<Ticket>>> = Mutex::new(Vec::new());
 static TRACKING: AtomicBool = AtomicBool::new(false);
 
 pub(super) fn track(owner: usize, at: usize, end: usize) -> Arc<Ticket> {
-    let ticket = Arc::new(Ticket { owner, at, end, valid: AtomicBool::new(true) });
+    let ticket = Arc::new(Ticket {
+        owner,
+        at,
+        end,
+        valid: AtomicBool::new(true),
+    });
     let mut tickets = TICKETS.lock().unwrap_or_else(|e| e.into_inner());
     tickets.retain(|weak| weak.strong_count() != 0);
     tickets.push(Arc::downgrade(&ticket));
@@ -29,13 +34,18 @@ fn invalidate(matches: impl Fn(&Ticket) -> bool) {
     if !TRACKING.load(Ordering::Relaxed) {
         return;
     }
-    TICKETS.lock().unwrap_or_else(|e| e.into_inner()).retain(|weak| {
-        let Some(ticket) = weak.upgrade() else { return false };
-        if matches(&ticket) {
-            ticket.valid.store(false, Ordering::Release);
-        }
-        true
-    });
+    TICKETS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|weak| {
+            let Some(ticket) = weak.upgrade() else {
+                return false;
+            };
+            if matches(&ticket) {
+                ticket.valid.store(false, Ordering::Release);
+            }
+            true
+        });
 }
 
 pub(super) fn released(owner: usize) {
@@ -60,11 +70,17 @@ pub(super) fn land(back: &Back) {
     let _ticket_guard = TICKETS.lock().unwrap_or_else(|e| e.into_inner());
     // (The relay's: a mapping change of the runtime's, or a ticket taken by
     // a recording thread, holds it up.)
-    crate::land::count(crate::land::stat::TEXBACK_WAIT_US, asking.elapsed().as_micros() as u64);
+    crate::land::count(
+        crate::land::stat::TEXBACK_WAIT_US,
+        asking.elapsed().as_micros() as u64,
+    );
     if !back.ticket.valid.load(Ordering::Acquire) {
         let skipped = STALE.fetch_add(1, Ordering::Relaxed) + 1;
         if skipped.is_power_of_two() {
-            tracing::info!(skipped, "skipping texture readbacks whose title allocation changed");
+            tracing::info!(
+                skipped,
+                "skipping texture readbacks whose title allocation changed"
+            );
         }
         return;
     }
@@ -88,10 +104,17 @@ pub(super) fn land(back: &Back) {
         let pitch = f.RowPitch as usize;
         let len = pitch * rows as usize * f.Depth as usize;
         // SAFETY: the subresource's part of the mapped buffer.
-        let linear = unsafe { std::slice::from_raw_parts(data.cast::<u8>().add(footprint.Offset as usize), len) };
-        if let Err(e) = back.layout.tile(&mut tiled, mip, slice, linear, pitch, pitch * rows as usize) {
+        let linear = unsafe {
+            std::slice::from_raw_parts(data.cast::<u8>().add(footprint.Offset as usize), len)
+        };
+        if let Err(e) =
+            back.layout
+                .tile(&mut tiled, mip, slice, linear, pitch, pitch * rows as usize)
+        {
             static ONCE: std::sync::Once = std::sync::Once::new();
-            ONCE.call_once(|| tracing::warn!(?e, mip, slice, "a texture copied back could not be tiled"));
+            ONCE.call_once(|| {
+                tracing::warn!(?e, mip, slice, "a texture copied back could not be tiled")
+            });
             // SAFETY: mapped above.
             unsafe { back.buffer.Unmap(0, None) };
             return;
@@ -125,6 +148,10 @@ mod tests {
 
         released(83);
         assert!(!far.valid.load(Ordering::Acquire));
-        assert!(track(84, 0x10_2000, 0x10_3000).valid.load(Ordering::Acquire));
+        assert!(
+            track(84, 0x10_2000, 0x10_3000)
+                .valid
+                .load(Ordering::Acquire)
+        );
     }
 }

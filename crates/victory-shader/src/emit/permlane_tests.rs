@@ -274,8 +274,8 @@ fn quad_read_in_a_branch_reads_the_left_lanes_register() {
             BASE, // v_add_nc_u32 v1, BASE, v0
             mov(2, 128 + 7),
             if wave64 { 0xBE8C_047E } else { 0xBE8C_037E }, // s_mov s12, exec
-            0x3606_0283, // v_and_b32 v3, 3, v1
-            0x7DAA_0680, // v_cmpx_ne_u32 exec, 0, v3
+            0x3606_0283,                                    // v_and_b32 v3, 3, v1
+            0x7DAA_0680,                                    // v_cmpx_ne_u32 exec, 0, v3
             0xD746_0001,
             0x0405_0301, // v_lshl_add_u32 v1, v1, 1, v1
             0x7E04_02FA,
@@ -288,7 +288,9 @@ fn quad_read_in_a_branch_reads_the_left_lanes_register() {
         native.code = words.iter().flat_map(|w| w.to_le_bytes()).collect();
         native
     };
-    let _one = super::valu_tests::ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = super::valu_tests::ONE_AT_A_TIME
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     for (backend, warp) in [("hardware", false), ("WARP", true)] {
         let Ok(host) = Host::new(warp) else {
             eprintln!("no SM 6.6 {backend}; skipped");
@@ -322,7 +324,10 @@ fn quad_read_in_a_branch_reads_the_left_lanes_register() {
                     2 => 3 * (BASE + t + 1),
                     _ => 3 * (BASE + t - 1),
                 };
-                assert_eq!(out[0][t as usize], want, "{backend} wave64={wave64} lane={t}");
+                assert_eq!(
+                    out[0][t as usize], want,
+                    "{backend} wave64={wave64} lane={t}"
+                );
             }
         }
     }

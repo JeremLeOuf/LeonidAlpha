@@ -50,7 +50,11 @@ pub(crate) fn asked() -> Option<Duration> {
 /// `16.667` → 16,667 us; 0 → zero; negative, more than a second or not a
 /// number → `None`.
 fn parse_ms(spec: &str) -> Option<Duration> {
-    let ms = spec.trim().parse::<f64>().ok().filter(|ms| ms.is_finite() && (0.0..=1000.0).contains(ms))?;
+    let ms = spec
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|ms| ms.is_finite() && (0.0..=1000.0).contains(ms))?;
     Some(Duration::from_nanos((ms * 1e6).round() as u64))
 }
 
@@ -105,7 +109,8 @@ fn ours() -> Option<Duration> {
         return None;
     }
     let ms = f64::from(crate::live::FRAME_INTERVAL_MS.get());
-    (ms.is_finite() && (0.0..=1000.0).contains(&ms)).then(|| Duration::from_nanos((ms * 1e6).round() as u64))
+    (ms.is_finite() && (0.0..=1000.0).contains(&ms))
+        .then(|| Duration::from_nanos((ms * 1e6).round() as u64))
 }
 
 /// A new interval from now, after the last tick handed out.
@@ -136,7 +141,10 @@ pub(crate) fn interval_changed() {
     let ms = ours().map_or(1000.0 / 30.0, |d| d.as_secs_f64() * 1000.0);
     crate::overlay::frame_interval(ms);
     if crate::live::FRAME_INTERVAL_SET.get() {
-        crate::overlay::save("frame_interval_ms", &format!("{:.3}", crate::live::FRAME_INTERVAL_MS.get()));
+        crate::overlay::save(
+            "frame_interval_ms",
+            &format!("{:.3}", crate::live::FRAME_INTERVAL_MS.get()),
+        );
     }
 }
 
@@ -292,7 +300,6 @@ pub(crate) extern "system" fn wait(
 /// beginnings, logged every 5 s by bands, with the pairs of a short frame
 /// next to a long one (a 16/33 alternation shows as many of them).
 mod pace {
-    use std::sync::Mutex;
     use std::time::Instant;
 
     /// Upper edges of the bands, in milliseconds (the last band is open).
@@ -308,8 +315,6 @@ mod pace {
         n: u32,
         alternations: u32,
     }
-
-    static STATS: Mutex<Option<_Stats>> = Mutex::new(None);
 
     fn on() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -336,7 +341,10 @@ mod pace {
             });
             if let Some(last) = s.last.replace(now) {
                 let ms = (now - last).as_secs_f64() * 1e3;
-                let band = BANDS.iter().position(|&edge| ms < edge).unwrap_or(BANDS.len());
+                let band = BANDS
+                    .iter()
+                    .position(|&edge| ms < edge)
+                    .unwrap_or(BANDS.len());
                 s.bands[band] += 1;
                 s.sum_ms += ms;
                 s.max_ms = s.max_ms.max(ms);

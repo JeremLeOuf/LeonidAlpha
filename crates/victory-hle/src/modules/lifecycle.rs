@@ -161,7 +161,10 @@ fn fit(parent: HWND, x: i32, y: i32, width: i32, height: i32) -> (i32, i32, i32,
     if borderless_window(parent, width, height) {
         // SAFETY: plain queries. The primary screen's top left is (0, 0).
         let screen = unsafe {
-            (wm::GetSystemMetrics(wm::SM_CXSCREEN), wm::GetSystemMetrics(wm::SM_CYSCREEN))
+            (
+                wm::GetSystemMetrics(wm::SM_CXSCREEN),
+                wm::GetSystemMetrics(wm::SM_CYSCREEN),
+            )
         };
         if screen.0 > 0 && screen.1 > 0 {
             tracing::info!(width, height, screen = ?screen, "title window borderless over the primary screen (VICTORY_BORDERLESS)");
@@ -198,7 +201,13 @@ fn is_picture_window(parent: HWND, width: i32, height: i32) -> bool {
 /// The title's styles, or for a borderless window ([`borderless_window`])
 /// a popup without a frame (that can still be minimized and closed from the
 /// taskbar).
-fn borderless_style(parent: HWND, ex_style: u32, style: u32, width: i32, height: i32) -> (u32, u32) {
+fn borderless_style(
+    parent: HWND,
+    ex_style: u32,
+    style: u32,
+    width: i32,
+    height: i32,
+) -> (u32, u32) {
     if !borderless_window(parent, width, height) {
         return (ex_style, style);
     }
@@ -206,9 +215,15 @@ fn borderless_style(parent: HWND, ex_style: u32, style: u32, width: i32, height:
 }
 
 fn popup_styles(ex_style: u32, style: u32) -> (u32, u32) {
-    let edges = wm::WS_EX_DLGMODALFRAME | wm::WS_EX_WINDOWEDGE | wm::WS_EX_CLIENTEDGE | wm::WS_EX_STATICEDGE;
+    let edges = wm::WS_EX_DLGMODALFRAME
+        | wm::WS_EX_WINDOWEDGE
+        | wm::WS_EX_CLIENTEDGE
+        | wm::WS_EX_STATICEDGE;
     let kept = style & (wm::WS_VISIBLE | wm::WS_CLIPCHILDREN | wm::WS_CLIPSIBLINGS);
-    (ex_style & !edges, wm::WS_POPUP | wm::WS_SYSMENU | wm::WS_MINIMIZEBOX | kept)
+    (
+        ex_style & !edges,
+        wm::WS_POPUP | wm::WS_SYSMENU | wm::WS_MINIMIZEBOX | kept,
+    )
 }
 
 fn parse_window_limit(value: &str) -> Option<(i32, i32)> {
@@ -232,12 +247,7 @@ fn window_limit() -> Option<(i32, i32)> {
     })
 }
 
-fn fit_with_limit(
-    area: &RECT,
-    width: i32,
-    height: i32,
-    limit: Option<(i32, i32)>,
-) -> (i32, i32) {
+fn fit_with_limit(area: &RECT, width: i32, height: i32, limit: Option<(i32, i32)>) -> (i32, i32) {
     let Some((max_width, max_height)) = limit else {
         return fit_into(area, width, height);
     };
@@ -290,7 +300,9 @@ extern "system" fn window_proc(
     // The overlay's keys (F1 menu, F3 HUD) and, while its menu is open, the
     // keyboard and the mouse: the title sees none of them then.
     #[cfg(windows)]
-    if let Some(answer) = victory_gpu::overlay::input::message(hwnd as isize, message, wparam, lparam) {
+    if let Some(answer) =
+        victory_gpu::overlay::input::message(hwnd as isize, message, wparam, lparam)
+    {
         return answer;
     }
     // A user close (close button, Alt+F4, window or taskbar menu); a
@@ -577,8 +589,18 @@ mod tests {
         let overlapped = wm::WS_OVERLAPPEDWINDOW | wm::WS_VISIBLE | wm::WS_CLIPCHILDREN;
         let (ex, style) = popup_styles(wm::WS_EX_WINDOWEDGE | wm::WS_EX_APPWINDOW, overlapped);
         assert_eq!(ex, wm::WS_EX_APPWINDOW);
-        assert_eq!(style, wm::WS_POPUP | wm::WS_SYSMENU | wm::WS_MINIMIZEBOX | wm::WS_VISIBLE | wm::WS_CLIPCHILDREN);
-        assert_eq!(style & (wm::WS_CAPTION | wm::WS_THICKFRAME | wm::WS_MAXIMIZEBOX), 0);
+        assert_eq!(
+            style,
+            wm::WS_POPUP
+                | wm::WS_SYSMENU
+                | wm::WS_MINIMIZEBOX
+                | wm::WS_VISIBLE
+                | wm::WS_CLIPCHILDREN
+        );
+        assert_eq!(
+            style & (wm::WS_CAPTION | wm::WS_THICKFRAME | wm::WS_MAXIMIZEBOX),
+            0
+        );
     }
 
     #[test]
@@ -589,8 +611,14 @@ mod tests {
             right: 2660,
             bottom: 1490,
         };
-        assert_eq!(fit_with_limit(&area, 3840, 2160, Some((1920, 1080))), (1920, 1080));
-        assert_eq!(fit_with_limit(&area, 640, 480, Some((1920, 1080))), (640, 480));
+        assert_eq!(
+            fit_with_limit(&area, 3840, 2160, Some((1920, 1080))),
+            (1920, 1080)
+        );
+        assert_eq!(
+            fit_with_limit(&area, 640, 480, Some((1920, 1080))),
+            (640, 480)
+        );
         assert_eq!(fit_with_limit(&area, 3840, 2160, None), (2560, 1440));
     }
 
@@ -602,7 +630,10 @@ mod tests {
             right: 1920,
             bottom: 1040,
         };
-        assert_eq!(fit_with_limit(&area, 3840, 2160, Some((2560, 1440))), (1848, 1040));
+        assert_eq!(
+            fit_with_limit(&area, 3840, 2160, Some((2560, 1440))),
+            (1848, 1040)
+        );
         assert_eq!(
             fit_with_limit(&area, wm::CW_USEDEFAULT, 0, Some((1920, 1080))),
             (wm::CW_USEDEFAULT, 0)
@@ -617,7 +648,10 @@ mod tests {
             right: 2560,
             bottom: 1440,
         };
-        assert_eq!(fit_with_limit(&area, 1600, 1200, Some((1920, 1080))), (1440, 1080));
+        assert_eq!(
+            fit_with_limit(&area, 1600, 1200, Some((1920, 1080))),
+            (1440, 1080)
+        );
     }
 
     #[test]

@@ -40,7 +40,10 @@ pub fn publish(name: &'static str, rows: Vec<(String, String)>) {
 /// Each section's name, seconds since it was given, and rows.
 pub(crate) fn sections() -> Vec<(&'static str, f32, Vec<(String, String)>)> {
     let sections = SECTIONS.lock().unwrap_or_else(|e| e.into_inner());
-    sections.iter().map(|s| (s.name, s.at.elapsed().as_secs_f32(), s.rows.clone())).collect()
+    sections
+        .iter()
+        .map(|s| (s.name, s.at.elapsed().as_secs_f32(), s.rows.clone()))
+        .collect()
 }
 
 /// A quality level of the title's settings.
@@ -105,10 +108,20 @@ static OUTCOME: Mutex<Option<(Outcome, String, Instant)>> = Mutex::new(None);
 /// The title's quality levels as read now; `edit`: whether the menu can
 /// change them (`Err`: why not, shown in the menu); `update`: the game's
 /// settings update's calls and seconds since its last.
-pub fn publish_title_settings(knobs: Vec<TitleKnob>, edit: Result<(), String>, update: (u64, Option<f32>)) {
+pub fn publish_title_settings(
+    knobs: Vec<TitleKnob>,
+    edit: Result<(), String>,
+    update: (u64, Option<f32>),
+) {
     let mut title = TITLE.lock().unwrap_or_else(|e| e.into_inner());
     let done = OUTCOME.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    *title = Some(TitleSettings { knobs, edit, at: Instant::now(), done, update });
+    *title = Some(TitleSettings {
+        knobs,
+        edit,
+        at: Instant::now(),
+        done,
+        update,
+    });
 }
 
 /// What came of the change asked for, for the menu (and the log, by the
@@ -123,7 +136,10 @@ pub fn title_settings_outcome(outcome: Outcome, text: String) {
 
 /// How long the waiting request has waited.
 pub fn title_settings_request_age() -> Option<std::time::Duration> {
-    ASKED.lock().unwrap_or_else(|e| e.into_inner()).map(|t| t.elapsed())
+    ASKED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .map(|t| t.elapsed())
 }
 
 /// A function of the HLE side's that may take a waiting request on the
@@ -184,8 +200,16 @@ pub enum Cheat {
 /// game's dormant cheat (7-15; 12 spawns the same model as 7 and is left
 /// out) and what the menu calls it. The model names are not in the game's
 /// code (64-bit model hashes only, `victory_hle::title_cheats`).
-pub const CHEAT_VEHICLES: [(u8, &str); 8] =
-    [(7, "No. 7"), (8, "No. 8"), (9, "No. 9"), (10, "No. 10"), (11, "No. 11"), (13, "No. 13"), (14, "No. 14"), (15, "No. 15")];
+pub const CHEAT_VEHICLES: [(u8, &str); 8] = [
+    (7, "No. 7"),
+    (8, "No. 8"),
+    (9, "No. 9"),
+    (10, "No. 10"),
+    (11, "No. 11"),
+    (13, "No. 13"),
+    (14, "No. 14"),
+    (15, "No. 15"),
+];
 
 impl Cheat {
     /// Each kind of cheat once (a time of day stands for all hours).
@@ -222,9 +246,13 @@ impl Cheat {
     pub fn from_code(code: u32) -> Option<Cheat> {
         match code & 0xff {
             6 => Some(Cheat::SetHour(((code >> 8) % 24) as u8)),
-            7 => ((code >> 8) < CHEAT_VEHICLES.len() as u32).then_some(Cheat::SpawnVehicle((code >> 8) as u8)),
+            7 => ((code >> 8) < CHEAT_VEHICLES.len() as u32)
+                .then_some(Cheat::SpawnVehicle((code >> 8) as u8)),
             9 if code >> 8 <= 1 => Some(Cheat::GodMode(code >> 8 == 1)),
-            kind if code >> 8 == 0 => Cheat::ALL.get(kind as usize).copied().filter(|c| !c.has_value()),
+            kind if code >> 8 == 0 => Cheat::ALL
+                .get(kind as usize)
+                .copied()
+                .filter(|c| !c.has_value()),
             _ => None,
         }
     }
@@ -242,7 +270,10 @@ impl Cheat {
 
     /// Whether the cheat carries a value (its code has bits above the kind).
     fn has_value(self) -> bool {
-        matches!(self, Cheat::SetHour(_) | Cheat::SpawnVehicle(_) | Cheat::GodMode(_))
+        matches!(
+            self,
+            Cheat::SetHour(_) | Cheat::SpawnVehicle(_) | Cheat::GodMode(_)
+        )
     }
 
     /// What the menu calls it.
@@ -272,9 +303,13 @@ pub(crate) struct Cheats {
     pub(crate) done: Vec<(Cheat, Outcome, String, Instant)>,
 }
 
-static CHEATS: Mutex<Cheats> = Mutex::new(Cheats { each: None, done: Vec::new() });
+static CHEATS: Mutex<Cheats> = Mutex::new(Cheats {
+    each: None,
+    done: Vec::new(),
+});
 /// The cheats asked for and not taken yet, oldest first, with when.
-static CHEAT_QUEUE: Mutex<std::collections::VecDeque<(Cheat, Instant)>> = Mutex::new(std::collections::VecDeque::new());
+static CHEAT_QUEUE: Mutex<std::collections::VecDeque<(Cheat, Instant)>> =
+    Mutex::new(std::collections::VecDeque::new());
 static CHEAT_PENDING: AtomicBool = AtomicBool::new(false);
 /// A function of the HLE side's that may take waiting cheats on the title's
 /// thread ([`title_thread_point`]).
@@ -327,7 +362,11 @@ pub(crate) fn cheats() -> Cheats {
 
 /// What the menu was told of `cheat` last.
 pub fn last_cheat_outcome(cheat: Cheat) -> Option<(Outcome, String)> {
-    cheats().done.iter().find(|d| d.0.kind() == cheat.kind()).map(|d| (d.1, d.2.clone()))
+    cheats()
+        .done
+        .iter()
+        .find(|d| d.0.kind() == cheat.kind())
+        .map(|d| (d.1, d.2.clone()))
 }
 
 /// What came of a cheat asked for, for the menu (and the log, by the
@@ -345,7 +384,11 @@ pub(crate) fn request_cheat(cheat: Cheat) {
     if !cheats_enabled() {
         return refused("Cheats are off (Switches, Overlay, Cheats tab).");
     }
-    match cheats().each.as_ref().and_then(|each| each.iter().find(|e| e.0 == cheat.kind()).map(|e| e.1.clone())) {
+    match cheats().each.as_ref().and_then(|each| {
+        each.iter()
+            .find(|e| e.0 == cheat.kind())
+            .map(|e| e.1.clone())
+    }) {
         Some(Ok(())) => {}
         Some(Err(why)) => return refused(&why),
         None => return refused("Not checked yet: the game's code is compared once it is loaded."),
@@ -363,8 +406,15 @@ pub(crate) fn request_cheat(cheat: Cheat) {
     queue.push_back((cheat, Instant::now()));
     CHEAT_PENDING.store(true, Relaxed);
     drop(queue);
-    tracing::info!(cheat = cheat.label(), "menu: cheat asked for (made by the game's own functions on its update)");
-    cheat_outcome(cheat, Outcome::Waiting, "Asked; waiting for one of the game's threads.".to_owned());
+    tracing::info!(
+        cheat = cheat.label(),
+        "menu: cheat asked for (made by the game's own functions on its update)"
+    );
+    cheat_outcome(
+        cheat,
+        Outcome::Waiting,
+        "Asked; waiting for one of the game's threads.".to_owned(),
+    );
 }
 
 /// Whether a cheat waits (one load: the title's threads ask often).
@@ -383,7 +433,11 @@ pub fn cheat_wants_thread() -> bool {
 
 /// How long the oldest waiting cheat has waited.
 pub fn cheat_request_age() -> Option<std::time::Duration> {
-    CHEAT_QUEUE.lock().unwrap_or_else(|e| e.into_inner()).front().map(|q| q.1.elapsed())
+    CHEAT_QUEUE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .front()
+        .map(|q| q.1.elapsed())
 }
 
 /// The oldest cheat asked for, once.
@@ -411,11 +465,17 @@ pub(crate) fn title_settings() -> Option<TitleSettings> {
 /// The menu asks for these levels (name, value); a request not taken yet
 /// is replaced.
 pub(crate) fn request_title_settings(changes: Vec<(&'static str, u32)>) {
-    tracing::info!(?changes, "menu: the title's quality levels asked for (applied by the title's next settings update)");
+    tracing::info!(
+        ?changes,
+        "menu: the title's quality levels asked for (applied by the title's next settings update)"
+    );
     *REQUEST.lock().unwrap_or_else(|e| e.into_inner()) = Some(changes);
     *ASKED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
     PENDING.store(true, Relaxed);
-    title_settings_outcome(Outcome::Waiting, "Asked; waiting for the game's settings update to take it.".to_owned());
+    title_settings_outcome(
+        Outcome::Waiting,
+        "Asked; waiting for the game's settings update to take it.".to_owned(),
+    );
 }
 
 /// The menu's "Force apply": the waiting change may be made at the next
@@ -428,9 +488,14 @@ static FORCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 /// The menu forces the waiting change ([`FORCE`]).
 pub(crate) fn force_title_settings() {
     if PENDING.load(Relaxed) {
-        tracing::info!("menu: the waiting change of the title's quality levels is forced (made at the title's next call into ours, on its frame or input thread)");
+        tracing::info!(
+            "menu: the waiting change of the title's quality levels is forced (made at the title's next call into ours, on its frame or input thread)"
+        );
         FORCE.store(true, Relaxed);
-        title_settings_outcome(Outcome::Waiting, "Forced; making it at the game's next frame.".to_owned());
+        title_settings_outcome(
+            Outcome::Waiting,
+            "Forced; making it at the game's next frame.".to_owned(),
+        );
     }
 }
 
@@ -475,7 +540,10 @@ mod tests {
         request_title_settings(vec![("localShadowQuality", 2)]);
         request_title_settings(vec![("localShadowQuality", 3)]);
         assert!(title_settings_pending());
-        assert_eq!(take_title_settings_request(), Some(vec![("localShadowQuality", 3)]));
+        assert_eq!(
+            take_title_settings_request(),
+            Some(vec![("localShadowQuality", 3)])
+        );
         assert_eq!(take_title_settings_request(), None);
         // (One test: the request is shared.) Forcing needs a waiting
         // change, and taking it ends the force.
@@ -484,7 +552,10 @@ mod tests {
         request_title_settings(vec![("hairQuality", 1)]);
         force_title_settings();
         assert!(title_settings_forced());
-        assert_eq!(take_title_settings_request(), Some(vec![("hairQuality", 1)]));
+        assert_eq!(
+            take_title_settings_request(),
+            Some(vec![("hairQuality", 1)])
+        );
         assert!(!title_settings_forced());
     }
 
@@ -502,13 +573,25 @@ mod tests {
             assert_eq!(c.code() as usize, i);
         }
         assert_eq!(Cheat::from_code(99), None);
-        assert_eq!(Cheat::from_code(Cheat::SetHour(20).code()), Some(Cheat::SetHour(20)));
-        assert_eq!(Cheat::from_code(Cheat::SetHour(25).code()), Some(Cheat::SetHour(1)));
+        assert_eq!(
+            Cheat::from_code(Cheat::SetHour(20).code()),
+            Some(Cheat::SetHour(20))
+        );
+        assert_eq!(
+            Cheat::from_code(Cheat::SetHour(25).code()),
+            Some(Cheat::SetHour(1))
+        );
         assert_eq!(Cheat::from_code(0x105), None);
         assert_eq!(Cheat::SetHour(7).kind(), Cheat::SetHour(0));
-        assert_eq!(Cheat::from_code(Cheat::SpawnVehicle(7).code()), Some(Cheat::SpawnVehicle(7)));
+        assert_eq!(
+            Cheat::from_code(Cheat::SpawnVehicle(7).code()),
+            Some(Cheat::SpawnVehicle(7))
+        );
         assert_eq!(Cheat::from_code(Cheat::SpawnVehicle(8).code()), None);
-        assert_eq!(Cheat::from_code(Cheat::GodMode(true).code()), Some(Cheat::GodMode(true)));
+        assert_eq!(
+            Cheat::from_code(Cheat::GodMode(true).code()),
+            Some(Cheat::GodMode(true))
+        );
         assert_eq!(Cheat::from_code(0x209), None);
         assert_eq!(Cheat::from_code(0x108), None);
         assert_eq!(Cheat::SpawnVehicle(3).kind(), Cheat::SpawnVehicle(0));
@@ -522,14 +605,23 @@ mod tests {
         crate::live::CHEATS.store(true);
         request_cheat(Cheat::Heal);
         assert!(!cheats_pending());
-        assert!(last_outcome(Cheat::Heal).unwrap().1.starts_with("Not checked yet"));
+        assert!(
+            last_outcome(Cheat::Heal)
+                .unwrap()
+                .1
+                .starts_with("Not checked yet")
+        );
 
         let mut each: Vec<_> = Cheat::ALL.iter().map(|c| (*c, Ok(()))).collect();
-        each[Cheat::NextWeather.code() as usize].1 = Err("Not available: another build.".to_owned());
+        each[Cheat::NextWeather.code() as usize].1 =
+            Err("Not available: another build.".to_owned());
         publish_cheats(each);
         request_cheat(Cheat::NextWeather);
         assert!(!cheats_pending());
-        assert_eq!(last_outcome(Cheat::NextWeather), Some((Outcome::Refused, "Not available: another build.".to_owned())));
+        assert_eq!(
+            last_outcome(Cheat::NextWeather),
+            Some((Outcome::Refused, "Not available: another build.".to_owned()))
+        );
 
         request_cheat(Cheat::ClearWanted);
         request_cheat(Cheat::Heal);
@@ -550,13 +642,25 @@ mod tests {
         assert_eq!(take_cheat_request(), Some(Cheat::SetHour(21)));
         assert_eq!(take_cheat_request(), None);
 
-        for c in [Cheat::Heal, Cheat::ClearWanted, Cheat::WantedUp, Cheat::WantedDown, Cheat::RepairVehicle] {
+        for c in [
+            Cheat::Heal,
+            Cheat::ClearWanted,
+            Cheat::WantedUp,
+            Cheat::WantedDown,
+            Cheat::RepairVehicle,
+        ] {
             request_cheat(c);
         }
-        assert_eq!(last_outcome(Cheat::RepairVehicle).unwrap().0, Outcome::Refused);
+        assert_eq!(
+            last_outcome(Cheat::RepairVehicle).unwrap().0,
+            Outcome::Refused
+        );
         crate::live::CHEATS.store(false);
         drop_cheat_requests("Cheats were turned off.");
         assert!(!cheats_pending());
-        assert_eq!(last_outcome(Cheat::WantedDown), Some((Outcome::Refused, "Cheats were turned off.".to_owned())));
+        assert_eq!(
+            last_outcome(Cheat::WantedDown),
+            Some((Outcome::Refused, "Cheats were turned off.".to_owned()))
+        );
     }
 }

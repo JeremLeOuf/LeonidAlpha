@@ -24,7 +24,11 @@ const BASE: Set = &[
     ("VICTORY_FRAME_INTERVAL_MS", "33.333"),
 ];
 const SAFE: Set = &[("VICTORY_UNDER_WIDE", "0"), ("VICTORY_LAND_ECHO", "0")];
-const NOT_SAFE: Set = &[("VICTORY_THIN", "1"), ("VICTORY_JOIN_PARTS", "8"), ("VICTORY_UPLOAD_AHEAD", "1")];
+const NOT_SAFE: Set = &[
+    ("VICTORY_THIN", "1"),
+    ("VICTORY_JOIN_PARTS", "8"),
+    ("VICTORY_UPLOAD_AHEAD", "1"),
+];
 const RAY_TRACING: Set = &[("VICTORY_BVH_BUILDER", "1")];
 const BORDERLESS: Set = &[("VICTORY_BORDERLESS", "1")];
 const SKIP_INTRO: Set = &[("VICTORY_SKIP_BINK", "intro")];
@@ -64,16 +68,28 @@ const GPU_OPT: Set = &[
     ("VICTORY_LEGACY_MUL", "data"),
     ("VICTORY_SUBMIT_PREP", "full"),
 ];
-const FAST_SOFT: Set =
-    &[("VICTORY_INDIRECT_BATCH_WIDE", "1"), ("VICTORY_CLAMP_SCAN", "1"), ("VICTORY_JOIN_SEND", "1")];
+const FAST_SOFT: Set = &[
+    ("VICTORY_INDIRECT_BATCH_WIDE", "1"),
+    ("VICTORY_CLAMP_SCAN", "1"),
+    ("VICTORY_JOIN_SEND", "1"),
+];
 /// The script's `-Cbv` and `-Memory`, which the launcher does not offer.
 #[cfg(test)]
 const CBV: Set = &[("VICTORY_PORT_CBV", "1")];
-const STREAM: Set = &[("VICTORY_TITLE_STREAM_RING", "32"), ("VICTORY_TITLE_TEX_JOB_CAPS", "2")];
-const SOFT: Set =
-    &[("VICTORY_SOFT_PAGES", "1"), ("VICTORY_SOFT_TITLE_MAPS", "2"), ("VICTORY_SOFT_WRITE_PAGES", "1")];
+const STREAM: Set = &[
+    ("VICTORY_TITLE_STREAM_RING", "32"),
+    ("VICTORY_TITLE_TEX_JOB_CAPS", "2"),
+];
+const SOFT: Set = &[
+    ("VICTORY_SOFT_PAGES", "1"),
+    ("VICTORY_SOFT_TITLE_MAPS", "2"),
+    ("VICTORY_SOFT_WRITE_PAGES", "1"),
+];
 #[cfg(test)]
-const MEMORY: Set = &[("VICTORY_POOL_BLOCK_MB", "32"), ("VICTORY_POOL_EVACUATE", "1")];
+const MEMORY: Set = &[
+    ("VICTORY_POOL_BLOCK_MB", "32"),
+    ("VICTORY_POOL_EVACUATE", "1"),
+];
 /// Of a diagnostics build, with and without the fast set.
 const DRED: &str = "VICTORY_D3D12_DRED";
 
@@ -114,8 +130,12 @@ pub(super) const PROFILES: [(&str, &str); 4] = [
     ("balanced", "FSR Balanced (1270p to 4K)"),
     ("performance", "FSR Performance (1080p to 4K)"),
 ];
-pub(super) const CAPS: [(&str, &str); 4] =
-    [("33.333", "30 fps"), ("25.000", "40 fps"), ("16.667", "60 fps"), ("0.000", "Uncapped")];
+pub(super) const CAPS: [(&str, &str); 4] = [
+    ("33.333", "30 fps"),
+    ("25.000", "40 fps"),
+    ("16.667", "60 fps"),
+    ("0.000", "Uncapped"),
+];
 pub(super) const INPLACE_MODES: [&str; 3] = ["Off", "Windows (1)", "Windows + Buffers (2)"];
 /// Saved keys and display labels for the CPU-scaled worker thread stepper.
 pub(super) const THREAD_PROFILES: [(&str, &str); 5] = [
@@ -135,11 +155,11 @@ pub(super) fn logical_cpus() -> usize {
 pub(super) fn threads_for(idx: usize, logical: usize) -> (usize, usize) {
     let n = logical.max(2);
     match idx {
-        1 => ((n * 3 / 8).clamp(2, 8), (n / 5).clamp(1, 4)),        // Low
-        2 => ((n / 2).clamp(3, 12), (n / 4).clamp(2, 6)),           // Medium
-        3 => ((n * 3 / 4).clamp(4, 16), (n * 3 / 8).clamp(2, 10)),  // High
-        4 => (n.clamp(4, 20), (n / 2).clamp(2, 12)),                // Max
-        _ => ((n * 3 / 4).clamp(4, 16), (n / 3).clamp(2, 10)),      // Auto
+        1 => ((n * 3 / 8).clamp(2, 8), (n / 5).clamp(1, 4)), // Low
+        2 => ((n / 2).clamp(3, 12), (n / 4).clamp(2, 6)),    // Medium
+        3 => ((n * 3 / 4).clamp(4, 16), (n * 3 / 8).clamp(2, 10)), // High
+        4 => (n.clamp(4, 20), (n / 2).clamp(2, 12)),         // Max
+        _ => ((n * 3 / 4).clamp(4, 16), (n / 3).clamp(2, 10)), // Auto
     }
 }
 
@@ -184,8 +204,10 @@ pub(super) fn lines(text: &str) -> BTreeMap<String, String> {
 
 /// `text` with `key` set to `value`, its other lines as they are.
 pub(super) fn with_line(text: &str, key: &str, value: &str) -> String {
-    let mut out: Vec<&str> =
-        text.lines().filter(|l| l.split_once('=').is_none_or(|(k, _)| k.trim() != key)).collect();
+    let mut out: Vec<&str> = text
+        .lines()
+        .filter(|l| l.split_once('=').is_none_or(|(k, _)| k.trim() != key))
+        .collect();
     let line = format!("{key}={value}");
     out.push(&line);
     out.join("\n") + "\n"
@@ -224,7 +246,10 @@ impl Choices {
         }
         c.fsr4 = menu.get("fsr_version").map_or(c.fsr4, |v| v == "4");
         c.framegen = menu.get("fsr_framegen").map_or(c.framegen, |v| v == "1");
-        if let Some(cap) = menu.get("frame_interval_ms").filter(|v| v.parse::<f64>().is_ok()) {
+        if let Some(cap) = menu
+            .get("frame_interval_ms")
+            .filter(|v| v.parse::<f64>().is_ok())
+        {
             c.cap = cap.clone();
         }
         c
@@ -234,7 +259,9 @@ impl Choices {
     pub(super) fn own(&self) -> String {
         let bit = |b: bool| if b { "1" } else { "0" };
         let inplace = self.inplace.min(2).to_string();
-        let threads = THREAD_PROFILES.get(self.threads).map_or("auto", |(k, _)| *k);
+        let threads = THREAD_PROFILES
+            .get(self.threads)
+            .map_or("auto", |(k, _)| *k);
         let all = [
             ("exe", self.exe.as_str()),
             ("framegen_3", bit(self.framegen_3)),
@@ -252,7 +279,9 @@ impl Choices {
             ("prepare", bit(self.prepare)),
             ("extra", self.extra.as_str()),
         ];
-        all.iter().map(|(k, v)| format!("{k}={}\n", v.replace(['\r', '\n'], " "))).collect()
+        all.iter()
+            .map(|(k, v)| format!("{k}={}\n", v.replace(['\r', '\n'], " ")))
+            .collect()
     }
 
     /// The menu's file with what both can change.
@@ -315,7 +344,10 @@ impl Choices {
         }
         // (Named always, so what the menu saved for a next start does not
         // go before what is chosen here. FSR 4K is Series X only.)
-        set("VICTORY_FSR_4K", if fsr_on { PROFILES[self.fsr].0 } else { "0" });
+        set(
+            "VICTORY_FSR_4K",
+            if fsr_on { PROFILES[self.fsr].0 } else { "0" },
+        );
         set("VICTORY_FSR_VERSION", if self.fsr4 { "4" } else { "3" });
         if !(self.framegen && fsr_on) {
             set("VICTORY_FSR_FRAMEGEN", "0");
@@ -338,7 +370,11 @@ pub(super) fn extra(text: &str) -> BTreeMap<String, String> {
     text.split([';', '\n'])
         .filter_map(|part| part.split_once('='))
         .map(|(k, v)| (k.trim().to_uppercase(), v.trim().to_owned()))
-        .filter(|(k, _)| k.strip_prefix("VICTORY_").is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')))
+        .filter(|(k, _)| {
+            k.strip_prefix("VICTORY_").is_some_and(|n| {
+                !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            })
+        })
         .collect()
 }
 
@@ -349,12 +385,23 @@ mod tests {
     /// Every `VICTORY_NAME = 'value'` of play.ps1's code.
     fn script() -> std::collections::BTreeSet<(String, String)> {
         let text = include_str!("../../../../scripts/play.ps1");
-        let code: String = text.lines().filter(|l| !l.trim_start().starts_with('#')).map(|l| format!("{l}\n")).collect();
+        let code: String = text
+            .lines()
+            .filter(|l| !l.trim_start().starts_with('#'))
+            .map(|l| format!("{l}\n"))
+            .collect();
         let mut out = std::collections::BTreeSet::new();
         for part in code.split("VICTORY_").skip(1) {
-            let name: String = part.chars().take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_').collect();
+            let name: String = part
+                .chars()
+                .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
+                .collect();
             let rest = part[name.len()..].trim_start();
-            if let Some(value) = rest.strip_prefix('=').map(str::trim_start).and_then(|r| r.strip_prefix('\'')) {
+            if let Some(value) = rest
+                .strip_prefix('=')
+                .map(str::trim_start)
+                .and_then(|r| r.strip_prefix('\''))
+            {
                 let value = value.split('\'').next().unwrap_or("");
                 out.insert((format!("VICTORY_{name}"), value.to_owned()));
             }
@@ -365,7 +412,20 @@ mod tests {
     #[test]
     fn the_settings_are_those_of_the_script() {
         let mut ours: std::collections::BTreeSet<(String, String)> = [
-            BASE, SAFE, NOT_SAFE, RAY_TRACING, BORDERLESS, SKIP_INTRO, FRAMEGEN, FAST, FAST_SOFT, GPU_OPT, CBV, STREAM, SOFT, MEMORY,
+            BASE,
+            SAFE,
+            NOT_SAFE,
+            RAY_TRACING,
+            BORDERLESS,
+            SKIP_INTRO,
+            FRAMEGEN,
+            FAST,
+            FAST_SOFT,
+            GPU_OPT,
+            CBV,
+            STREAM,
+            SOFT,
+            MEMORY,
         ]
         .iter()
         .flat_map(|set| set.iter().map(|&(k, v)| (k.to_owned(), v.to_owned())))
@@ -399,14 +459,21 @@ mod tests {
             extra: "VICTORY_A=1; VICTORY_B=2=3".into(),
         };
         let menu = c.menu("cheats=1\nfsr_profile=quality\n");
-        assert!(menu.contains("cheats=1\n"), "the menu's other settings stay: {menu}");
+        assert!(
+            menu.contains("cheats=1\n"),
+            "the menu's other settings stay: {menu}"
+        );
         assert_eq!(Choices::read(&c.own(), &menu), c);
         assert_eq!(Choices::read("", ""), Choices::default());
     }
 
     #[test]
     fn what_a_run_gets() {
-        let c = Choices { fsr: 1, framegen: true, ..Choices::default() };
+        let c = Choices {
+            fsr: 1,
+            framegen: true,
+            ..Choices::default()
+        };
         let s = c.settings(false);
         assert_eq!(s["VICTORY_FSR_4K"], "quality");
         assert_eq!(s["VICTORY_FSR_VERSION"], "4");
@@ -420,7 +487,11 @@ mod tests {
         assert!(!s.contains_key("VICTORY_JOIN_CLAMP_BARRIERS"));
         assert!(!s.contains_key(DRED));
         // Extra GPU optimizations toggle replaces MIN_MB with MIN_KB=256 and sets the extra switches.
-        let opt = Choices { gpu_opt: true, ..Choices::default() }.settings(false);
+        let opt = Choices {
+            gpu_opt: true,
+            ..Choices::default()
+        }
+        .settings(false);
         assert_eq!(opt["VICTORY_JOIN_BARRIERS_MORE"], "1");
         assert_eq!(opt["VICTORY_JOIN_CLAMP_BARRIERS"], "1");
         assert_eq!(opt["VICTORY_TARGET_BARRIERS"], "1");
@@ -430,7 +501,12 @@ mod tests {
         assert!(!opt.contains_key("VICTORY_CARD_BUFFERS_MIN_MB"));
         // In-place memory & CPU-scaled worker thread profiles.
         assert!(!s.contains_key("VICTORY_INPLACE"));
-        let ip = Choices { inplace: 1, threads: 4, ..Choices::default() }.settings(false);
+        let ip = Choices {
+            inplace: 1,
+            threads: 4,
+            ..Choices::default()
+        }
+        .settings(false);
         assert_eq!(ip["VICTORY_INPLACE"], "1");
         let (max_thin, max_wide) = thread_counts(4);
         assert_eq!(ip["VICTORY_THIN_THREADS"], max_thin.to_string());
@@ -446,20 +522,55 @@ mod tests {
         assert_eq!(threads_for(4, 32), (20, 12));
         // Skip intro sets VICTORY_SKIP_BINK=intro (and stays unset when off).
         assert!(!s.contains_key("VICTORY_SKIP_BINK"));
-        let skipped = Choices { skip_intro: true, ..Choices::default() }.settings(false);
+        let skipped = Choices {
+            skip_intro: true,
+            ..Choices::default()
+        }
+        .settings(false);
         assert_eq!(skipped["VICTORY_SKIP_BINK"], "intro");
         // Series S mode forces FSR 4K and frame generation off (FSR 4K is Series X only).
-        let ss = Choices { series_s: true, fsr: 1, framegen: true, ..Choices::default() }.settings(false);
-        assert_eq!((ss["VICTORY_FSR_4K"].as_str(), ss["VICTORY_FSR_FRAMEGEN"].as_str()), ("0", "0"));
+        let ss = Choices {
+            series_s: true,
+            fsr: 1,
+            framegen: true,
+            ..Choices::default()
+        }
+        .settings(false);
+        assert_eq!(
+            (
+                ss["VICTORY_FSR_4K"].as_str(),
+                ss["VICTORY_FSR_FRAMEGEN"].as_str()
+            ),
+            ("0", "0")
+        );
         // Frame generation needs the upscaler.
-        let s = Choices { framegen: true, ..Choices::default() }.settings(true);
-        assert_eq!((s["VICTORY_FSR_4K"].as_str(), s["VICTORY_FSR_FRAMEGEN"].as_str()), ("0", "0"));
+        let s = Choices {
+            framegen: true,
+            ..Choices::default()
+        }
+        .settings(true);
+        assert_eq!(
+            (
+                s["VICTORY_FSR_4K"].as_str(),
+                s["VICTORY_FSR_FRAMEGEN"].as_str()
+            ),
+            ("0", "0")
+        );
         assert_eq!(s[DRED], "faults");
-        let safe = Choices { fast: false, stream: false, soft: false, ..Choices::default() }.settings(false);
+        let safe = Choices {
+            fast: false,
+            stream: false,
+            soft: false,
+            ..Choices::default()
+        }
+        .settings(false);
         assert_eq!(safe["VICTORY_LAND_ECHO"], "0");
         assert!(!safe.contains_key("VICTORY_THIN"));
         // What is typed in goes over the rest; only our settings.
-        let typed = Choices { extra: "victory_relay = 1; PATH=x; VICTORY_=2; VICTORY_A B=1".into(), ..Choices::default() };
+        let typed = Choices {
+            extra: "victory_relay = 1; PATH=x; VICTORY_=2; VICTORY_A B=1".into(),
+            ..Choices::default()
+        };
         let s = typed.settings(false);
         assert_eq!(s["VICTORY_RELAY"], "1");
         assert!(s.keys().all(|k| k.starts_with("VICTORY_")));

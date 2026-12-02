@@ -66,7 +66,13 @@ pub struct Instruction {
 impl Instruction {
     /// An instruction of these words, its name resolved.
     pub fn new(offset: usize, encoding: Encoding, opcode: u16, words: Vec<u32>) -> Self {
-        Self { offset, encoding, opcode, words, name: name(encoding, opcode) }
+        Self {
+            offset,
+            encoding,
+            opcode,
+            words,
+            name: name(encoding, opcode),
+        }
     }
 
     /// AMD's name for the opcode, if it is in our table.
@@ -357,7 +363,12 @@ pub(crate) fn valu_opcode(name: &str) -> Option<(Encoding, u16)> {
         (Encoding::Vop3p, t::VOP3P),
     ]
     .into_iter()
-    .find_map(|(e, table)| table.iter().find(|&&(_, n)| n == name).map(|&(o, _)| (e, o)))
+    .find_map(|(e, table)| {
+        table
+            .iter()
+            .find(|&&(_, n)| n == name)
+            .map(|&(o, _)| (e, o))
+    })
 }
 
 fn isa(offset: usize, reason: &'static str) -> ShaderError {

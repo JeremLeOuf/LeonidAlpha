@@ -62,7 +62,11 @@ fn word(bytes: &[u8], at: usize) -> Option<u32> {
 /// The decorations a draw with these constants may look at: the first and how
 /// many. `None`: not to be told.
 pub(crate) fn decorations(constants: &[u8]) -> Option<(u32, u32)> {
-    let (all, first, end) = (word(constants, 0)?, word(constants, 0x78)?, word(constants, 0x7c)?);
+    let (all, first, end) = (
+        word(constants, 0)?,
+        word(constants, 0x78)?,
+        word(constants, 0x7c)?,
+    );
     if first >= end {
         return Some((0, 0));
     }
@@ -73,7 +77,12 @@ pub(crate) fn decorations(constants: &[u8]) -> Option<(u32, u32)> {
 
 /// The slots of a heap of `count` that words of `bytes` name.
 fn named(bytes: &[u8], count: u32, into: &mut Vec<u32>) {
-    into.extend(bytes.chunks_exact(4).map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]])).filter(|&w| w < count));
+    into.extend(
+        bytes
+            .chunks_exact(4)
+            .map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]))
+            .filter(|&w| w < count),
+    );
 }
 
 /// Title memory read for a draw: where, and what was there.
@@ -82,7 +91,12 @@ pub(crate) type Read = Vec<(u64, Vec<u8>)>;
 /// The slots a draw may sample of a heap of `count`, its constants and
 /// decorations at these ranges of title memory (start, bytes), and what was
 /// read of them. `None`: not to be told.
-fn slots(constants: (u64, u64), records: (u64, u64), count: u32, read: impl Fn(u64, &mut [u8]) -> bool) -> Option<(Vec<u32>, Read)> {
+fn slots(
+    constants: (u64, u64),
+    records: (u64, u64),
+    count: u32,
+    read: impl Fn(u64, &mut [u8]) -> bool,
+) -> Option<(Vec<u32>, Read)> {
     let take = |(start, len): (u64, u64), at: u64, n: usize| {
         let mut bytes = vec![0u8; n];
         (at + n as u64 <= len && read(start + at, &mut bytes)).then_some((start + at, bytes))
@@ -93,7 +107,11 @@ fn slots(constants: (u64, u64), records: (u64, u64), count: u32, read: impl Fn(u
     named(&constant.1, count, &mut out);
     let mut all = vec![constant];
     if n > 0 {
-        let record = take(records, u64::from(first) * u64::from(RECORD), n as usize * RECORD as usize)?;
+        let record = take(
+            records,
+            u64::from(first) * u64::from(RECORD),
+            n as usize * RECORD as usize,
+        )?;
         named(&record.1, count, &mut out);
         all.push(record);
     }
@@ -113,7 +131,8 @@ pub(crate) enum Picks {
 }
 
 /// 64 KiB pieces of title memory that a list of the title's ever copied into.
-static COPIED: Mutex<std::collections::BTreeSet<u64>> = Mutex::new(std::collections::BTreeSet::new());
+static COPIED: Mutex<std::collections::BTreeSet<u64>> =
+    Mutex::new(std::collections::BTreeSet::new());
 const PIECE: u64 = 64 << 10;
 
 /// A list of the title's copies into `[at, at + len)`.
@@ -122,7 +141,10 @@ pub(crate) fn copied_into(at: usize, len: usize) {
         return;
     }
     let (from, to) = (at as u64 / PIECE, (at as u64 + len as u64 - 1) / PIECE);
-    COPIED.lock().unwrap_or_else(|e| e.into_inner()).extend(from..=to);
+    COPIED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .extend(from..=to);
 }
 
 /// Whether only the CPU writes `[at, at + len)`: what stands there is what the
@@ -136,17 +158,27 @@ fn the_cpus(at: u64, len: u64) -> bool {
     }
     let into = |at: u64, len: u64| {
         let pieces = at / PIECE..=(at + len - 1) / PIECE;
-        COPIED.lock().unwrap_or_else(|e| e.into_inner()).range(pieces).next().is_some()
+        COPIED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .range(pieces)
+            .next()
+            .is_some()
     };
     if into(at, len) {
         return false;
     }
-    crate::port::holds(at, len) || crate::shadow::peek(at, len).is_some_and(|s| !s.written() && !s.gpu_only())
+    crate::port::holds(at, len)
+        || crate::shadow::peek(at, len).is_some_and(|s| !s.written() && !s.gpu_only())
 }
 
 /// The slots a bake draw samples, of a heap of `count`, its constants and
 /// decorations at these ranges.
-pub(crate) fn picks(constants: Option<(u64, u64)>, records: Option<(u64, u64)>, count: u32) -> Picks {
+pub(crate) fn picks(
+    constants: Option<(u64, u64)>,
+    records: Option<(u64, u64)>,
+    count: u32,
+) -> Picks {
     if !on() {
         return Picks::All;
     }
@@ -168,7 +200,9 @@ pub(crate) fn picks(constants: Option<(u64, u64)>, records: Option<(u64, u64)>, 
         });
         return all(2);
     }
-    let Some((slots, read)) = slots(constants, records, count, |at, bytes| crate::host::read_into(at as *const u8, bytes)) else {
+    let Some((slots, read)) = slots(constants, records, count, |at, bytes| {
+        crate::host::read_into(at as *const u8, bytes)
+    }) else {
         return all(3);
     };
     if STATS[5].load(Relaxed) > 0 || STATS[4].load(Relaxed) < WATCHED {
@@ -216,7 +250,18 @@ pub(crate) fn log() {
         "textures uploaded ahead of the title's decoration bakes: {} draws with what they sample alone, {:.1} ms (longest {:.1}); {} with all that \
          was due, {:.1} ms (longest {:.1}); since the start (VICTORY_BAKE_PICKS): {} alone; all for {} as their words were still watched, {} as they are \
          not the CPU's alone, {} as they could not be told; {} compared when submitted, {} of them others by then",
-        t[0].0, t[0].1, t[0].2, t[1].0, t[1].1, t[1].2, s[0], s[1], s[2], s[3], s[4], s[5]
+        t[0].0,
+        t[0].1,
+        t[0].2,
+        t[1].0,
+        t[1].1,
+        t[1].2,
+        s[0],
+        s[1],
+        s[2],
+        s[3],
+        s[4],
+        s[5]
     );
 }
 
@@ -226,7 +271,8 @@ mod tests {
 
     fn constants(all: u32, bases: [u32; 3], first: u32, end: u32) -> Vec<u8> {
         let mut words = vec![0xffff_ffffu32; CONSTANTS / 4];
-        (words[0], words[0x20 / 4], words[0x40 / 4], words[0x60 / 4]) = (all, bases[0], bases[1], bases[2]);
+        (words[0], words[0x20 / 4], words[0x40 / 4], words[0x60 / 4]) =
+            (all, bases[0], bases[1], bases[2]);
         (words[0x78 / 4], words[0x7c / 4]) = (first, end);
         words.iter().flat_map(|w| w.to_le_bytes()).collect()
     }
@@ -237,7 +283,11 @@ mod tests {
         assert_eq!(of(10, 2, 5), Some((2, 4)), "and the next one");
         assert_eq!(of(5, 2, 5), Some((2, 3)), "there is none");
         assert_eq!(of(10, 5, 5), Some((0, 0)));
-        assert_eq!(of(10, 7, 5), Some((0, 0)), "the program compares them as unsigned");
+        assert_eq!(
+            of(10, 7, 5),
+            Some((0, 0)),
+            "the program compares them as unsigned"
+        );
         assert_eq!(of(1 << 20, 0, MOST), None, "too many (with the next one)");
         assert_eq!(of(MOST, 0, MOST), Some((0, MOST)));
         assert_eq!(of(u32::MAX, 0, u32::MAX), None);
@@ -272,12 +322,22 @@ mod tests {
             let at = |i: u32, byte: u32| word(&records, (i * RECORD + byte) as usize).unwrap();
             // (Memory: the constants at 0x1000, the records at 0x10000.)
             let memory = |from: u64, into: &mut [u8]| {
-                let (bytes, start) = if from < 0x10000 { (&constants, 0x1000) } else { (&records, 0x10000) };
+                let (bytes, start) = if from < 0x10000 {
+                    (&constants, 0x1000)
+                } else {
+                    (&records, 0x10000)
+                };
                 let from = (from - start) as usize;
                 let there = bytes.get(from..from + into.len());
                 there.map(|b| into.copy_from_slice(b)).is_some()
             };
-            let (told, read) = slots((0x1000, constants.len() as u64), (0x10000, records.len() as u64), COUNT, memory).unwrap();
+            let (told, read) = slots(
+                (0x1000, constants.len() as u64),
+                (0x10000, records.len() as u64),
+                COUNT,
+                memory,
+            )
+            .unwrap();
             let mut sampled = bases.to_vec();
             let mut i = first;
             while i < end {
@@ -304,23 +364,48 @@ mod tests {
             into.copy_from_slice(&c[..into.len().min(c.len())]);
             true
         };
-        assert!(slots((0x1000, 0x100), (0x10000, u64::from(RECORD) * 12), COUNT, memory).is_none());
-        assert!(slots((0x1000, 0x70), (0x10000, 1 << 20), COUNT, |_, into| {
-            into.fill(0);
-            true
-        }).is_none());
+        assert!(
+            slots(
+                (0x1000, 0x100),
+                (0x10000, u64::from(RECORD) * 12),
+                COUNT,
+                memory
+            )
+            .is_none()
+        );
+        assert!(
+            slots((0x1000, 0x70), (0x10000, 1 << 20), COUNT, |_, into| {
+                into.fill(0);
+                true
+            })
+            .is_none()
+        );
         assert!(slots((0x1000, 0x100), (0x10000, 1 << 20), COUNT, |_, _| false).is_none());
     }
 
     #[test]
     fn where_others_write_the_whole_pass_runs() {
-        assert!(!the_cpus(0x7_0000_0000, 0x100), "no copy of it, not the ring");
+        assert!(
+            !the_cpus(0x7_0000_0000, 0x100),
+            "no copy of it, not the ring"
+        );
         copied_into(0x7_0001_fff0, 0x20);
         let into = |at: u64| COPIED.lock().unwrap().contains(&(at / PIECE));
-        assert!(into(0x7_0001_0000) && into(0x7_0002_0000) && !into(0x7_0000_0000) && !into(0x7_0003_0000));
+        assert!(
+            into(0x7_0001_0000)
+                && into(0x7_0002_0000)
+                && !into(0x7_0000_0000)
+                && !into(0x7_0003_0000)
+        );
         assert!(!the_cpus(0x7_0001_0000, 8));
-        assert!(matches!(picks(Some((1 << 33, 0x100)), Some((1 << 33, 0x1000)), 100), Picks::All));
-        assert!(matches!(picks(None, Some((1 << 33, 0x1000)), 100), Picks::All));
+        assert!(matches!(
+            picks(Some((1 << 33, 0x100)), Some((1 << 33, 0x1000)), 100),
+            Picks::All
+        ));
+        assert!(matches!(
+            picks(None, Some((1 << 33, 0x1000)), 100),
+            Picks::All
+        ));
         let of: Vec<u8> = vec![7; 64];
         let before = STATS[5].load(SeqCst);
         submitted(&vec![(of.as_ptr() as u64, of.clone())]);

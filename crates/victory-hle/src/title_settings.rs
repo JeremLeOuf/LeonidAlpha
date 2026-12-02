@@ -46,13 +46,22 @@ pub(crate) fn peek(address: usize, n: usize) -> Option<u64> {
     // SAFETY: the kernel copies at most eight bytes into `value`, and fails
     // where there is nothing to read.
     let ok = unsafe {
-        ReadProcessMemory(GetCurrentProcess(), address as *const _, value.as_mut_ptr().cast(), n, std::ptr::null_mut())
+        ReadProcessMemory(
+            GetCurrentProcess(),
+            address as *const _,
+            value.as_mut_ptr().cast(),
+            n,
+            std::ptr::null_mut(),
+        )
     };
     (ok != 0).then(|| u64::from_le_bytes(value))
 }
 
 pub(crate) fn same_bytes(at: usize, bytes: &[u8]) -> bool {
-    bytes.iter().enumerate().all(|(i, &b)| peek(at + i, 1) == Some(u64::from(b)))
+    bytes
+        .iter()
+        .enumerate()
+        .all(|(i, &b)| peek(at + i, 1) == Some(u64::from(b)))
 }
 
 /// The live collection, if the title has made its manager.
@@ -66,12 +75,20 @@ fn collection(base: usize) -> Option<usize> {
 
 /// The levels, in the order of [`KNOBS`].
 fn levels(collection: usize) -> Option<Vec<u32>> {
-    KNOBS.iter().map(|k| peek(collection + k.offset, 4).map(|v| v as u32)).collect()
+    KNOBS
+        .iter()
+        .map(|k| peek(collection + k.offset, 4).map(|v| v as u32))
+        .collect()
 }
 
 /// `name=value` for each level.
 fn describe(levels: &[u32]) -> String {
-    KNOBS.iter().zip(levels).map(|(k, v)| format!("{}={v}", k.name)).collect::<Vec<_>>().join(", ")
+    KNOBS
+        .iter()
+        .zip(levels)
+        .map(|(k, v)| format!("{}={v}", k.name))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Starts the probe for the image at `base`, unless switched off.
@@ -82,13 +99,19 @@ pub(crate) fn start(base: usize) {
     }
     static STARTED: std::sync::Once = std::sync::Once::new();
     STARTED.call_once(|| {
-        let _ = std::thread::Builder::new().name("victory-title-settings".into()).spawn(move || run(base));
+        let _ = std::thread::Builder::new()
+            .name("victory-title-settings".into())
+            .spawn(move || run(base));
     });
 }
 
 fn run(base: usize) {
-    if !same_bytes(base + TITLE.getter_at, TITLE.getter_head) || !same_bytes(base + SETTINGS_OF, &SETTINGS_OF_BYTES) {
-        tracing::info!("title settings probe off: the title's getter is not the one expected (another build?)");
+    if !same_bytes(base + TITLE.getter_at, TITLE.getter_head)
+        || !same_bytes(base + SETTINGS_OF, &SETTINGS_OF_BYTES)
+    {
+        tracing::info!(
+            "title settings probe off: the title's getter is not the one expected (another build?)"
+        );
         return;
     }
     let mut last: Option<Vec<u32>> = None;
@@ -96,7 +119,9 @@ fn run(base: usize) {
     loop {
         // Once a second, for the overlay's menu.
         std::thread::sleep(Duration::from_secs(1));
-        let Some(now) = collection(base).and_then(levels) else { continue };
+        let Some(now) = collection(base).and_then(levels) else {
+            continue;
+        };
         // Before the settings are loaded the object is all zeros but for
         // what the constructor set: the first values that are not all zero
         // and hold still over two looks are the run's start.
@@ -107,7 +132,12 @@ fn run(base: usize) {
         let knobs = KNOBS
             .iter()
             .zip(now.iter().zip(at_start))
-            .map(|(k, (&value, &start))| TitleKnob { name: k.name, value, start, max: k.max })
+            .map(|(k, (&value, &start))| TitleKnob {
+                name: k.name,
+                value,
+                start,
+                max: k.max,
+            })
             .collect();
         victory_gpu::overlay::feed::publish_title_settings(knobs, editable(), update_seen());
         check_expected(&now);
@@ -131,7 +161,8 @@ fn editable() -> Result<(), String> {
 
 /// Milliseconds since the first look (a clock for the update's last call).
 fn now_ms() -> u64 {
-    static START: std::sync::LazyLock<std::time::Instant> = std::sync::LazyLock::new(std::time::Instant::now);
+    static START: std::sync::LazyLock<std::time::Instant> =
+        std::sync::LazyLock::new(std::time::Instant::now);
     START.elapsed().as_millis() as u64 + 1
 }
 
@@ -149,7 +180,10 @@ static UPDATE_THREAD: AtomicU32 = AtomicU32::new(0);
 /// The calls so far and seconds since the last (`None`: none yet).
 fn update_seen() -> (u64, Option<f32>) {
     let last = UPDATE_LAST_MS.load(Relaxed);
-    (UPDATE_CALLS.load(Relaxed), (last != 0).then(|| now_ms().saturating_sub(last) as f32 / 1000.0))
+    (
+        UPDATE_CALLS.load(Relaxed),
+        (last != 0).then(|| now_ms().saturating_sub(last) as f32 / 1000.0),
+    )
 }
 
 /// The levels a request set, to be read back: when, and name and value.
@@ -177,7 +211,10 @@ pub extern "system" fn update_hook(manager: *mut u8) {
     if calls == 1 || UPDATE_THREAD.load(Relaxed) == 0 {
         let thread = thread_id();
         UPDATE_THREAD.store(thread, Relaxed);
-        tracing::info!(thread, "title settings: the game's settings update runs (its first call seen)");
+        tracing::info!(
+            thread,
+            "title settings: the game's settings update runs (its first call seen)"
+        );
     }
     // The Cheats tab's waiting clicks: this is the game's update thread.
     crate::title_cheats::update_point();
@@ -187,7 +224,9 @@ pub extern "system" fn update_hook(manager: *mut u8) {
     let Some(changes) = victory_gpu::overlay::feed::take_title_settings_request() else {
         return;
     };
-    let Some(base) = crate::runtime::main_image() else { return };
+    let Some(base) = crate::runtime::main_image() else {
+        return;
+    };
     take(base, manager, &changes, Path::Update);
 }
 
@@ -209,25 +248,42 @@ fn title_thread_point() {
         if thread == 0 || since_update < 1000 {
             return;
         }
-    } else if thread == 0 || thread != thread_id() || since_update < 1000 || waited < Duration::from_millis(1500) {
+    } else if thread == 0
+        || thread != thread_id()
+        || since_update < 1000
+        || waited < Duration::from_millis(1500)
+    {
         return;
     }
     static SAID: AtomicBool = AtomicBool::new(false);
     let fallback = std::env::var_os("VICTORY_TITLE_SETTINGS_FALLBACK").is_none_or(|v| v != "0");
     if !fallback || !settings_hook::apply_requested_known() {
         if !SAID.swap(true, Relaxed) {
-            tracing::info!(since_update_s = since_update / 1000, fallback, "title settings: a change waits; the game's settings update has not run lately");
+            tracing::info!(
+                since_update_s = since_update / 1000,
+                fallback,
+                "title settings: a change waits; the game's settings update has not run lately"
+            );
         }
         return;
     }
-    let Some(base) = crate::runtime::main_image() else { return };
-    let Some(manager) = peek(base + MANAGER, 8).and_then(|holder| peek(holder as usize + 8, 8)) else {
+    let Some(base) = crate::runtime::main_image() else {
+        return;
+    };
+    let Some(manager) = peek(base + MANAGER, 8).and_then(|holder| peek(holder as usize + 8, 8))
+    else {
         return;
     };
     let Some(changes) = victory_gpu::overlay::feed::take_title_settings_request() else {
         return;
     };
-    tracing::info!(thread, on = thread_id(), forced, since_update_s = since_update / 1000, "title settings: the game's settings update has not run lately; the change is made at a call of the title's into ours");
+    tracing::info!(
+        thread,
+        on = thread_id(),
+        forced,
+        since_update_s = since_update / 1000,
+        "title settings: the game's settings update has not run lately; the change is made at a call of the title's into ours"
+    );
     take(base, manager as usize as *mut u8, &changes, Path::Fallback);
 }
 
@@ -251,16 +307,27 @@ fn take(base: usize, manager: *mut u8, changes: &[(&'static str, u32)], path: Pa
     match done {
         Ok((what, true)) => {
             let set: Vec<(&'static str, u32)> = changes.to_vec();
-            *EXPECTED.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), set));
+            *EXPECTED.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some((std::time::Instant::now(), set));
             tracing::info!(levels = %what, by, "menu: the title's quality levels asked of its settings request; reading them back");
-            title_settings_outcome(Outcome::Waiting, format!("Taken by {by}: {what}; reading the levels back."));
+            title_settings_outcome(
+                Outcome::Waiting,
+                format!("Taken by {by}: {what}; reading the levels back."),
+            );
         }
         Ok((what, false)) => {
             tracing::info!(levels = %what, by, "menu: the title's settings request saw no change");
-            title_settings_outcome(Outcome::Refused, format!("The game saw no change ({what})."));
+            title_settings_outcome(
+                Outcome::Refused,
+                format!("The game saw no change ({what})."),
+            );
         }
         Err(why) => {
-            tracing::warn!(why, by, "title settings: the menu's levels not asked of the title");
+            tracing::warn!(
+                why,
+                by,
+                "title settings: the menu's levels not asked of the title"
+            );
             title_settings_outcome(Outcome::Refused, format!("Not applied: {why}."));
         }
     }
@@ -279,7 +346,8 @@ fn apply_requested(base: usize, manager: *mut u8) -> Result<(), String> {
     // SAFETY: the function the update calls (its bytes compared at load),
     // with the manager, on the thread the update last ran on.
     unsafe {
-        let apply: Apply = std::mem::transmute::<usize, Apply>(base + settings_hook::APPLY_REQUESTED_AT);
+        let apply: Apply =
+            std::mem::transmute::<usize, Apply>(base + settings_hook::APPLY_REQUESTED_AT);
         apply(manager);
         manager.add(settings_hook::APPLY_FLAG).write(0);
     }
@@ -291,14 +359,18 @@ fn apply_requested(base: usize, manager: *mut u8) -> Result<(), String> {
 fn check_expected(now: &[u32]) {
     use victory_gpu::overlay::feed::{Outcome, title_settings_outcome};
     let mut expected = EXPECTED.lock().unwrap_or_else(|e| e.into_inner());
-    let Some((at, set)) = expected.as_ref() else { return };
+    let Some((at, set)) = expected.as_ref() else {
+        return;
+    };
     if at.elapsed() < Duration::from_millis(1500) {
         return;
     }
     let mut held = Vec::new();
     let mut lost = Vec::new();
     for (name, value) in set {
-        let Some(i) = KNOBS.iter().position(|k| k.name == *name) else { continue };
+        let Some(i) = KNOBS.iter().position(|k| k.name == *name) else {
+            continue;
+        };
         let live = now.get(i).copied().unwrap_or(u32::MAX);
         if live == *value {
             held.push(format!("{name} {value}"));
@@ -311,7 +383,10 @@ fn check_expected(now: &[u32]) {
         title_settings_outcome(Outcome::Applied, format!("Applied: {}.", held.join(", ")));
     } else {
         tracing::warn!(lost = %lost.join(", "), "title settings: the levels asked for do not hold (the game put them back, or has not applied them)");
-        title_settings_outcome(Outcome::Refused, format!("The game did not keep them: {}.", lost.join(", ")));
+        title_settings_outcome(
+            Outcome::Refused,
+            format!("The game did not keep them: {}.", lost.join(", ")),
+        );
     }
     *expected = None;
 }
@@ -322,24 +397,37 @@ struct Wrapper([u8; settings_hook::WRAPPER_LEN.next_multiple_of(16)]);
 
 /// Asks the title of the image at `base` for `changes` through the request
 /// of `manager`, on the thread of its settings update.
-fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Result<(String, bool), String> {
+fn request(
+    base: usize,
+    manager: *mut u8,
+    changes: &[(&'static str, u32)],
+) -> Result<(String, bool), String> {
     // The manager is the one the request belongs to: its vtable's slot holds
     // the request's thunk (compared at load with the request itself).
     let vtable = peek(manager as usize, 8).ok_or("the manager cannot be read")? as usize;
     if vtable != base + settings_hook::VTABLE_AT
-        || peek(vtable + settings_hook::REQUEST_SLOT, 8) != Some((base + settings_hook::TITLE.thunk_at) as u64)
+        || peek(vtable + settings_hook::REQUEST_SLOT, 8)
+            != Some((base + settings_hook::TITLE.thunk_at) as u64)
     {
         return Err("the settings manager is not the one expected".to_owned());
     }
-    let mut wrapper = Box::new(Wrapper([0; settings_hook::WRAPPER_LEN.next_multiple_of(16)]));
+    let mut wrapper = Box::new(Wrapper(
+        [0; settings_hook::WRAPPER_LEN.next_multiple_of(16)],
+    ));
     let mut said = Vec::new();
     // SAFETY: the title's current settings wrapper, on the title's thread
     // inside its own settings update (nothing changes it meanwhile); our
     // copy is as long; each level is a 4-byte member inside it.
     unsafe {
-        std::ptr::copy_nonoverlapping(manager.add(settings_hook::CURRENT), wrapper.0.as_mut_ptr(), settings_hook::WRAPPER_LEN);
+        std::ptr::copy_nonoverlapping(
+            manager.add(settings_hook::CURRENT),
+            wrapper.0.as_mut_ptr(),
+            settings_hook::WRAPPER_LEN,
+        );
         for (name, value) in changes {
-            let Some(knob) = KNOBS.iter().find(|k| k.name == *name) else { continue };
+            let Some(knob) = KNOBS.iter().find(|k| k.name == *name) else {
+                continue;
+            };
             if *value > knob.max {
                 continue;
             }
@@ -357,7 +445,8 @@ fn request(base: usize, manager: *mut u8, changes: &[(&'static str, u32)]) -> Re
     // its vtable calls it: the manager and a settings wrapper, on the thread
     // that updates the settings. It copies what it needs (by value).
     let changed = unsafe {
-        let request: Request = std::mem::transmute::<usize, Request>(base + settings_hook::TITLE.request_at);
+        let request: Request =
+            std::mem::transmute::<usize, Request>(base + settings_hook::TITLE.request_at);
         request(manager, wrapper.0.as_ptr()) & 1 != 0
     };
     Ok((said.join(", "), changed))
@@ -381,9 +470,20 @@ mod tests {
     /// image: a "request" at the request's place that keeps what it got.
     #[test]
     fn the_request_gets_a_changed_copy() {
-        use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, PAGE_READWRITE, VirtualAlloc, VirtualFree};
-        let shadow = KNOBS.iter().find(|k| k.name == "directionalShadowQuality").unwrap().offset;
-        let tiles = KNOBS.iter().find(|k| k.name == "localShadowQuality").unwrap().offset;
+        use windows_sys::Win32::System::Memory::{
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, PAGE_READWRITE,
+            VirtualAlloc, VirtualFree,
+        };
+        let shadow = KNOBS
+            .iter()
+            .find(|k| k.name == "directionalShadowQuality")
+            .unwrap()
+            .offset;
+        let tiles = KNOBS
+            .iter()
+            .find(|k| k.name == "localShadowQuality")
+            .unwrap()
+            .offset;
         let at = |o: usize| (settings_hook::COLLECTION + o) as u32;
         // mov eax, [rdx+shadow] ; mov [rcx+10h], eax ; mov eax, [rdx+tiles] ;
         // mov [rcx+14h], eax ; mov [rcx+18h], rdx ; mov byte [rcx+2488h], 1 ;
@@ -392,7 +492,10 @@ mod tests {
         code.extend(at(shadow).to_le_bytes());
         code.extend([0x89, 0x41, 0x10, 0x8b, 0x82]);
         code.extend(at(tiles).to_le_bytes());
-        code.extend([0x89, 0x41, 0x14, 0x48, 0x89, 0x51, 0x18, 0xc6, 0x81, 0x88, 0x24, 0x00, 0x00, 0x01, 0xb0, 0x01, 0xc3]);
+        code.extend([
+            0x89, 0x41, 0x14, 0x48, 0x89, 0x51, 0x18, 0xc6, 0x81, 0x88, 0x24, 0x00, 0x00, 0x01,
+            0xb0, 0x01, 0xc3,
+        ]);
         // The apply of a requested change: mov dword [rcx+20h], 5ah ; ret.
         let apply = [0xc7, 0x41, 0x20, 0x5a, 0x00, 0x00, 0x00, 0xc3];
         // SAFETY: memory of our own: reserved, the pages used committed,
@@ -402,25 +505,57 @@ mod tests {
             let base = VirtualAlloc(std::ptr::null(), size, MEM_RESERVE, PAGE_READWRITE) as usize;
             assert_ne!(base, 0);
             let request_page = (base + settings_hook::TITLE.request_at) & !0xfff;
-            assert_ne!(VirtualAlloc(request_page as *const _, 0x3000, MEM_COMMIT, PAGE_EXECUTE_READWRITE), std::ptr::null_mut());
-            std::ptr::copy_nonoverlapping(apply.as_ptr(), (base + settings_hook::APPLY_REQUESTED_AT) as *mut u8, apply.len());
+            assert_ne!(
+                VirtualAlloc(
+                    request_page as *const _,
+                    0x3000,
+                    MEM_COMMIT,
+                    PAGE_EXECUTE_READWRITE
+                ),
+                std::ptr::null_mut()
+            );
+            std::ptr::copy_nonoverlapping(
+                apply.as_ptr(),
+                (base + settings_hook::APPLY_REQUESTED_AT) as *mut u8,
+                apply.len(),
+            );
             let vtable = base + settings_hook::VTABLE_AT;
-            assert_ne!(VirtualAlloc(vtable as *const _, 0x1000, MEM_COMMIT, PAGE_READWRITE), std::ptr::null_mut());
-            std::ptr::copy_nonoverlapping(code.as_ptr(), (base + settings_hook::TITLE.request_at) as *mut u8, code.len());
-            ((vtable + settings_hook::REQUEST_SLOT) as *mut usize).write(base + settings_hook::TITLE.thunk_at);
+            assert_ne!(
+                VirtualAlloc(vtable as *const _, 0x1000, MEM_COMMIT, PAGE_READWRITE),
+                std::ptr::null_mut()
+            );
+            std::ptr::copy_nonoverlapping(
+                code.as_ptr(),
+                (base + settings_hook::TITLE.request_at) as *mut u8,
+                code.len(),
+            );
+            ((vtable + settings_hook::REQUEST_SLOT) as *mut usize)
+                .write(base + settings_hook::TITLE.thunk_at);
             let mut manager = vec![0u8; 0x3000];
             let m = manager.as_mut_ptr();
             (m as *mut usize).write(vtable);
             let current = m.add(settings_hook::CURRENT + settings_hook::COLLECTION);
             current.add(shadow).cast::<u32>().write(0);
             current.add(tiles).cast::<u32>().write(2);
-            let said = request(base, m, &[("directionalShadowQuality", 3), ("noSuchLevel", 1), ("localShadowQuality", 9)]).unwrap();
+            let said = request(
+                base,
+                m,
+                &[
+                    ("directionalShadowQuality", 3),
+                    ("noSuchLevel", 1),
+                    ("localShadowQuality", 9),
+                ],
+            )
+            .unwrap();
             assert_eq!(said, ("directionalShadowQuality 0 -> 3".to_owned(), true));
             // The copy had the new level and the old one where the value was
             // refused; the current settings are as they were.
             assert_eq!(m.add(0x10).cast::<u32>().read(), 3);
             assert_eq!(m.add(0x14).cast::<u32>().read(), 2);
-            assert_ne!(m.add(0x18).cast::<usize>().read(), m as usize + settings_hook::CURRENT);
+            assert_ne!(
+                m.add(0x18).cast::<usize>().read(),
+                m as usize + settings_hook::CURRENT
+            );
             assert_eq!(m.add(0x18).cast::<usize>().read() % 16, 0);
             assert_eq!(current.add(shadow).cast::<u32>().read(), 0);
             // Another object: refused, nothing called.

@@ -460,7 +460,11 @@ impl Module {
                     }
                     Some(most)
                 }
-                Op::Cast(Cast::Bitcast, x) if matches!(self.types[self.type_of(*x).0 as usize], TypeDef::Float) => of(*x),
+                Op::Cast(Cast::Bitcast, x)
+                    if matches!(self.types[self.type_of(*x).0 as usize], TypeDef::Float) =>
+                {
+                    of(*x)
+                }
                 Op::Select(_, a, b) => Some(of(*a)?.max(of(*b)?)),
                 _ => None,
             };
@@ -508,10 +512,13 @@ impl Module {
                     (7, [_]) => Some(0.0),
                     (6, [x]) => of(*x),
                     (22 | 12 | 13, [x]) => of(*x).map(|_| 0.0),
-                    (21, [x]) => of(*x).and_then(|e| (e <= 6.0).then(|| 2.0f32.powf(e).ceil().max(0.0))),
+                    (21, [x]) => {
+                        of(*x).and_then(|e| (e <= 6.0).then(|| 2.0f32.powf(e).ceil().max(0.0)))
+                    }
                     (24, [x]) => {
                         let e = of(*x)?;
-                        self.exact_nonneg(*x, depth, joins).then(|| (e * 0.5).ceil())
+                        self.exact_nonneg(*x, depth, joins)
+                            .then(|| (e * 0.5).ceil())
                     }
                     (26..=29, [x]) => held(of(*x)? + 1.0),
                     // Of two numbers; or one of them the other way round: the
@@ -520,10 +527,18 @@ impl Module {
                         (Some(x), Some(y)) => Some(x.max(y)),
                         _ => {
                             let other = if code == 35 { 36 } else { 35 };
-                            let (inner, k) = if self.float_k(*b).is_some() { (*a, *b) } else { (*b, *a) };
+                            let (inner, k) = if self.float_k(*b).is_some() {
+                                (*a, *b)
+                            } else {
+                                (*b, *a)
+                            };
                             let k = self.float_k(k).and_then(|_| of(k))?;
-                            let V::Inst(j) = self.strip(inner) else { return None };
-                            let Op::Call(_, inner) = &self.insts[j as usize].op else { return None };
+                            let V::Inst(j) = self.strip(inner) else {
+                                return None;
+                            };
+                            let Op::Call(_, inner) = &self.insts[j as usize].op else {
+                                return None;
+                            };
                             let (_, code) = self.int_k(*inner.first()?)?;
                             let low = inner[1..].iter().find(|x| self.float_k(**x).is_some())?;
                             (code == other).then_some(())?;
@@ -544,8 +559,12 @@ impl Module {
         if let Some(k) = self.float_k(v) {
             return k.is_finite() && k >= 0.0;
         }
-        let Some(depth) = depth.checked_sub(1) else { return false };
-        let V::Inst(i) = self.strip(v) else { return false };
+        let Some(depth) = depth.checked_sub(1) else {
+            return false;
+        };
+        let V::Inst(i) = self.strip(v) else {
+            return false;
+        };
         let inst = &self.insts[i as usize];
         let float = matches!(self.types[inst.ty.0 as usize], TypeDef::Float);
         match &inst.op {
@@ -561,21 +580,32 @@ impl Module {
                 self.exact_nonneg(*a, depth, joins) && self.exact_nonneg(*b, depth, joins)
             }
             Op::Call(_, args) => {
-                let Some((_, code)) = args.first().and_then(|a| self.int_k(*a)) else { return false };
+                let Some((_, code)) = args.first().and_then(|a| self.int_k(*a)) else {
+                    return false;
+                };
                 match (code, &args[1..]) {
                     (7, [_]) => true,
                     (6 | 22, [x]) => self.bounded_in(*x, depth, joins).is_some(),
                     (21, [x]) => self.bounded_in(*x, depth, joins).is_some_and(|e| e <= 6.0),
-                    (24, [x]) => self.bounded_in(*x, depth, joins).is_some() && self.exact_nonneg(*x, depth, joins),
-                    (35, [a, b]) => {
-                        (self.exact_nonneg(*a, depth, joins) && self.bounded_in(*b, depth, joins).is_some())
-                            || (self.exact_nonneg(*b, depth, joins) && self.bounded_in(*a, depth, joins).is_some())
+                    (24, [x]) => {
+                        self.bounded_in(*x, depth, joins).is_some()
+                            && self.exact_nonneg(*x, depth, joins)
                     }
-                    (36, [a, b]) => self.exact_nonneg(*a, depth, joins) && self.exact_nonneg(*b, depth, joins),
+                    (35, [a, b]) => {
+                        (self.exact_nonneg(*a, depth, joins)
+                            && self.bounded_in(*b, depth, joins).is_some())
+                            || (self.exact_nonneg(*b, depth, joins)
+                                && self.bounded_in(*a, depth, joins).is_some())
+                    }
+                    (36, [a, b]) => {
+                        self.exact_nonneg(*a, depth, joins) && self.exact_nonneg(*b, depth, joins)
+                    }
                     (46, [a, b, c]) => {
                         self.exact_nonneg(*c, depth, joins)
-                            && ((self.strip(*a) == self.strip(*b) && self.bounded_in(*a, depth, joins).is_some())
-                                || (self.exact_nonneg(*a, depth, joins) && self.exact_nonneg(*b, depth, joins)))
+                            && ((self.strip(*a) == self.strip(*b)
+                                && self.bounded_in(*a, depth, joins).is_some())
+                                || (self.exact_nonneg(*a, depth, joins)
+                                    && self.exact_nonneg(*b, depth, joins)))
                     }
                     _ => false,
                 }
@@ -592,12 +622,16 @@ impl Module {
     /// likewise of `b`. Finite is [`Module::bounded_late`], and with
     /// [`Module::finite_reads`] also [`Module::finite_data`].
     fn legacy_product(&mut self, i: u32, changed: &mut bool) -> Option<V> {
-        let Op::Select(cond, zero, m) = self.insts[i as usize].op else { return None };
+        let Op::Select(cond, zero, m) = self.insts[i as usize].op else {
+            return None;
+        };
         if self.float_k(zero) != Some(0.0) {
             return None;
         }
         let V::Inst(mi) = m else { return None };
-        let Op::Bin(Bin::Mul, a, b) = self.insts[mi as usize].op else { return None };
+        let Op::Bin(Bin::Mul, a, b) = self.insts[mi as usize].op else {
+            return None;
+        };
         let test_of = |s: &Self, c: V, x: V| match c {
             V::Inst(ci) => matches!(s.insts[ci as usize].op,
                 Op::Cmp(p, y, k) if p == pred::OEQ && y == x && s.float_k(k) == Some(0.0)),
@@ -606,7 +640,9 @@ impl Module {
         // (Only the form the lowering makes, or one test left of it.)
         let (ta, tb) = match cond {
             V::Inst(ci) => match self.insts[ci as usize].op {
-                Op::Bin(Bin::Or, x, y) if test_of(self, x, a) && test_of(self, y, b) => (Some(x), Some(y)),
+                Op::Bin(Bin::Or, x, y) if test_of(self, x, a) && test_of(self, y, b) => {
+                    (Some(x), Some(y))
+                }
                 _ if test_of(self, cond, a) => (Some(cond), None),
                 _ if test_of(self, cond, b) => (None, Some(cond)),
                 _ => return None,
@@ -667,7 +703,8 @@ impl Module {
         if let Some(k) = self.float_k(v) {
             return k.is_finite();
         }
-        self.int_k(v).is_some_and(|(bits, x)| bits != 32 || f32::from_bits(x as u32).is_finite())
+        self.int_k(v)
+            .is_some_and(|(bits, x)| bits != 32 || f32::from_bits(x as u32).is_finite())
     }
 
     /// Per instruction: whether its value may be an infinity or no number in
@@ -710,17 +747,21 @@ impl Module {
             Op::Bin(Bin::Add | Bin::Sub | Bin::Mul, a, b) if float => bad(*a) || bad(*b),
             Op::Bin(_, _, _) if float => true,
             // A sign or magnitude taken with a mask keeps an infinity.
-            Op::Bin(Bin::And | Bin::Or | Bin::Xor, a, b) => match (self.int_k(*a), self.int_k(*b)) {
-                (_, Some(_)) => bad(*a),
-                (Some(_), _) => bad(*b),
-                _ => bad(*a) || bad(*b),
-            },
+            Op::Bin(Bin::And | Bin::Or | Bin::Xor, a, b) => {
+                match (self.int_k(*a), self.int_k(*b)) {
+                    (_, Some(_)) => bad(*a),
+                    (Some(_), _) => bad(*b),
+                    _ => bad(*a) || bad(*b),
+                }
+            }
             // Other integer arithmetic: the bits of a number it computes.
             Op::Bin(_, _, _) => false,
             // A legacy product of a component and the reciprocal length of
             // its vector (a normalisation): the length is 0 only where every
             // component is (no underflow), and then the product is 0.
-            Op::Select(_, _, m) if self.legacy.contains(&(i as u32)) && self.normalised(*m, nf) => false,
+            Op::Select(_, _, m) if self.legacy.contains(&(i as u32)) && self.normalised(*m, nf) => {
+                false
+            }
             Op::Select(_, a, b) => bad(*a) || bad(*b),
             Op::Phi(incoming) => incoming.is_empty() || incoming.iter().any(|&(x, _)| bad(x)),
             Op::Extract(x, _) => {
@@ -732,7 +773,9 @@ impl Module {
                 float && !read
             }
             Op::Call(_, args) => {
-                let Some((_, code)) = args.first().and_then(|a| self.int_k(*a)) else { return true };
+                let Some((_, code)) = args.first().and_then(|a| self.int_k(*a)) else {
+                    return true;
+                };
                 match (code, &args[1..]) {
                     // Inputs and values of other lanes.
                     (4 | 137 | 89 | 90 | 91, _) => false,
@@ -770,10 +813,16 @@ impl Module {
     /// finite values, `c²` among them.
     fn normalised(&self, m: V, nf: &[bool]) -> bool {
         let V::Inst(mi) = m else { return false };
-        let Op::Bin(Bin::Mul, p, q) = self.insts[mi as usize].op else { return false };
+        let Op::Bin(Bin::Mul, p, q) = self.insts[mi as usize].op else {
+            return false;
+        };
         let rsqrt_of = |x: V| match x {
             V::Inst(j) => match &self.insts[j as usize].op {
-                Op::Call(_, args) if args.len() == 2 && self.int_k(args[0]).is_some_and(|k| k.1 == 25) => Some(args[1]),
+                Op::Call(_, args)
+                    if args.len() == 2 && self.int_k(args[0]).is_some_and(|k| k.1 == 25) =>
+                {
+                    Some(args[1])
+                }
                 _ => None,
             },
             _ => None,
@@ -807,8 +856,12 @@ impl Module {
         if let Some(k) = self.float_k(s) {
             return k.is_finite() && k >= 0.0;
         }
-        let Some(depth) = depth.checked_sub(1) else { return false };
-        let V::Inst(i) = self.strip(s) else { return false };
+        let Some(depth) = depth.checked_sub(1) else {
+            return false;
+        };
+        let V::Inst(i) = self.strip(s) else {
+            return false;
+        };
         let square = |u: V, out: &mut Vec<V>| {
             out.push(self.strip(u));
             self.finite_data(u, nf)
@@ -819,7 +872,9 @@ impl Module {
                 self.sum_of_squares(*a, nf, out, depth) && self.sum_of_squares(*b, nf, out, depth)
             }
             Op::Call(_, args)
-                if args.len() == 4 && self.int_k(args[0]).is_some_and(|k| k.1 == 46) && self.strip(args[1]) == self.strip(args[2]) =>
+                if args.len() == 4
+                    && self.int_k(args[0]).is_some_and(|k| k.1 == 46)
+                    && self.strip(args[1]) == self.strip(args[2]) =>
             {
                 square(args[1], out) && self.sum_of_squares(args[3], nf, out, depth)
             }
@@ -908,7 +963,9 @@ impl Module {
                     (7, [_]) => Some(0.0),
                     (6 | 22, [x]) => finite(*x).then_some(0.0),
                     (21 | 25, [_]) => finite(v).then_some(0.0),
-                    (24, [x]) => finite(v).then(|| of(*x).filter(|&f| f >= 0.0).map_or(0.0, f32::sqrt)),
+                    (24, [x]) => {
+                        finite(v).then(|| of(*x).filter(|&f| f >= 0.0).map_or(0.0, f32::sqrt))
+                    }
                     (26..=29, [x]) => of(*x).and_then(|f| (f >= 0.0).then_some(0.0)),
                     (46, [a, b, c]) => {
                         let fc = of(*c)?;
@@ -1171,7 +1228,8 @@ impl Module {
                 };
                 match base {
                     V::Global(g)
-                        if self.globals[g as usize].init.is_some() && !self.globals[g as usize].writable =>
+                        if self.globals[g as usize].init.is_some()
+                            && !self.globals[g as usize].writable =>
                     {
                         Effect::Pure
                     }
@@ -1973,7 +2031,9 @@ mod tests {
     #[test]
     fn a_size_query_is_not_reused() {
         let Diamond {
-            k: Kit { mut m, b, writes, .. },
+            k: Kit {
+                mut m, b, writes, ..
+            },
             x,
             y,
             then,
@@ -2723,13 +2783,17 @@ mod tests {
         let i32t = k.m.int(32);
         let f32t = k.m.float();
         let in_ty = k.m.func_ty(f32t, vec![i32t, i32t]);
-        let input = k.m.function("dx.op.loadInput.f32", in_ty, Some(Attr::ReadNone), false);
+        let input =
+            k.m.function("dx.op.loadInput.f32", in_ty, Some(Attr::ReadNone), false);
         let u_ty = k.m.func_ty(f32t, vec![i32t, f32t]);
-        let unary = k.m.function("dx.op.unary.f32", u_ty, Some(Attr::ReadNone), false);
+        let unary =
+            k.m.function("dx.op.unary.f32", u_ty, Some(Attr::ReadNone), false);
         let b_ty = k.m.func_ty(f32t, vec![i32t, f32t, f32t]);
-        let binary = k.m.function("dx.op.binary.f32", b_ty, Some(Attr::ReadNone), false);
+        let binary =
+            k.m.function("dx.op.binary.f32", b_ty, Some(Attr::ReadNone), false);
         let t_ty = k.m.func_ty(f32t, vec![i32t, f32t, f32t, f32t]);
-        let tertiary = k.m.function("dx.op.tertiary.f32", t_ty, Some(Attr::ReadNone), false);
+        let tertiary =
+            k.m.function("dx.op.tertiary.f32", t_ty, Some(Attr::ReadNone), false);
 
         let load_op = k.m.i32(4);
         let zero = k.m.i32(0);
@@ -2791,22 +2855,58 @@ mod tests {
         k.m.terminate(b, Term::Ret);
         let nf = k.m.nonfinite();
 
-        assert!(k.m.finite_data(rsqrt_fma, &nf), "rsqrt(fma(x, x, 1e-6)) should be finite");
-        assert!(k.m.finite_data(div_clamped, &nf), "1 / clamp(x, 1e-6, 1) should be finite");
-        assert!(k.m.finite_data(rsqrt_sum, &nf), "rsqrt(x*x + y*y + 1e-6) should be finite");
-        assert!(k.m.finite_data(div_abs, &nf), "1 / (abs(x) + 1e-6) should be finite");
-        assert!(k.m.finite_data(exp_sat, &nf), "exp2(saturate(x)) should be finite");
-        assert!(k.m.finite_data(div_exp, &nf), "1 / (exp2(saturate(x)) + 1e-6) should be finite");
+        assert!(
+            k.m.finite_data(rsqrt_fma, &nf),
+            "rsqrt(fma(x, x, 1e-6)) should be finite"
+        );
+        assert!(
+            k.m.finite_data(div_clamped, &nf),
+            "1 / clamp(x, 1e-6, 1) should be finite"
+        );
+        assert!(
+            k.m.finite_data(rsqrt_sum, &nf),
+            "rsqrt(x*x + y*y + 1e-6) should be finite"
+        );
+        assert!(
+            k.m.finite_data(div_abs, &nf),
+            "1 / (abs(x) + 1e-6) should be finite"
+        );
+        assert!(
+            k.m.finite_data(exp_sat, &nf),
+            "exp2(saturate(x)) should be finite"
+        );
+        assert!(
+            k.m.finite_data(div_exp, &nf),
+            "1 / (exp2(saturate(x)) + 1e-6) should be finite"
+        );
 
-        assert!(k.m.bounded_late(exp_sat), "exp2(saturate(x)) should be bounded");
-        assert!(k.m.bounded_late(sqrt_sat), "sqrt(saturate(x)) should be bounded");
-        assert!(k.m.bounded_late(sat_half), "saturate(x) / 2.0 should be bounded");
+        assert!(
+            k.m.bounded_late(exp_sat),
+            "exp2(saturate(x)) should be bounded"
+        );
+        assert!(
+            k.m.bounded_late(sqrt_sat),
+            "sqrt(saturate(x)) should be bounded"
+        );
+        assert!(
+            k.m.bounded_late(sat_half),
+            "saturate(x) / 2.0 should be bounded"
+        );
 
         assert!(!k.m.finite_data(div_x, &nf), "1 / x may divide by zero");
-        assert!(!k.m.finite_data(rsqrt_x2, &nf), "rsqrt(x*x) may divide by zero");
+        assert!(
+            !k.m.finite_data(rsqrt_x2, &nf),
+            "rsqrt(x*x) may divide by zero"
+        );
         assert!(!k.m.finite_data(exp_x, &nf), "exp2(x) may overflow");
-        assert!(!k.m.finite_data(sqrt_x, &nf), "sqrt(x) may take negative input");
-        assert!(!k.m.finite_data(div_sub, &nf), "1 / (x - 1) may divide by zero");
+        assert!(
+            !k.m.finite_data(sqrt_x, &nf),
+            "sqrt(x) may take negative input"
+        );
+        assert!(
+            !k.m.finite_data(div_sub, &nf),
+            "1 / (x - 1) may divide by zero"
+        );
         assert!(!k.m.bounded_late(exp_x), "exp2(x) is unbounded");
         assert!(!k.m.bounded_late(sqrt_x), "sqrt(x) is unbounded");
     }

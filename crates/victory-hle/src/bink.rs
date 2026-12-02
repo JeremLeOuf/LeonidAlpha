@@ -134,7 +134,12 @@ static BOUND_AT: OnceLock<std::time::Instant> = OnceLock::new();
 /// 3840 keeps all 2560x1440 cutscenes and 1920x1080 world videos playing.
 fn skip_width() -> u32 {
     static WIDTH: OnceLock<u32> = OnceLock::new();
-    *WIDTH.get_or_init(|| std::env::var("VICTORY_SKIP_BINK_WIDTH").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(3840))
+    *WIDTH.get_or_init(|| {
+        std::env::var("VICTORY_SKIP_BINK_WIDTH")
+            .ok()
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(3840)
+    })
 }
 
 /// Maximum number of movies skipped in this run (`VICTORY_SKIP_BINK_COUNT`).
@@ -160,7 +165,10 @@ fn skip_limit(mode: u8) -> Option<u32> {
 fn skip_window() -> Option<std::time::Duration> {
     static WINDOW: OnceLock<Option<std::time::Duration>> = OnceLock::new();
     *WINDOW.get_or_init(|| {
-        let s = std::env::var("VICTORY_SKIP_BINK_S").ok().and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
+        let s = std::env::var("VICTORY_SKIP_BINK_S")
+            .ok()
+            .and_then(|v| v.trim().parse::<f64>().ok())
+            .unwrap_or(0.0);
         (s > 0.0).then(|| std::time::Duration::from_secs_f64(s))
     })
 }
@@ -295,14 +303,19 @@ fn decide(i: usize, movie: *mut Movie) -> Action {
         let m = unsafe { &*movie };
         let looping = m.open_flags & WILL_LOOP != 0;
         let mode = MODE.load(Ordering::Relaxed);
-        let under_limit = skip_limit(mode).is_none_or(|limit| SKIPPED_COUNT.load(Ordering::Relaxed) < limit);
+        let under_limit =
+            skip_limit(mode).is_none_or(|limit| SKIPPED_COUNT.load(Ordering::Relaxed) < limit);
         // Looping ones only with `all`; non-looping ones only if 4K full-screen
         // ([`skip_width`]: narrower 2560x1440 movies are in-game cutscenes and
         // 1920x1080 ones are the world's TVs and phone calls). In `intro` mode,
         // stop after the first skipped startup intro movie.
         let skip = m.frames > 0
             && under_limit
-            && if looping { mode == Mode::All as u8 } else { m.width >= skip_width() }
+            && if looping {
+                mode == Mode::All as u8
+            } else {
+                m.width >= skip_width()
+            }
             && in_skip_window();
         if skip {
             SKIPPED_COUNT.fetch_add(1, Ordering::Relaxed);
@@ -357,7 +370,9 @@ fn decoded(i: usize, movie: *mut Movie, result: usize) {
         (phase, _) => phase,
     };
     if next == Phase::Settled && seen.phase != Phase::Settled {
-        tracing::info!("Bink movie skipped: its first frame decoded, now on its last (VICTORY_SKIP_BINK_FIRST)");
+        tracing::info!(
+            "Bink movie skipped: its first frame decoded, now on its last (VICTORY_SKIP_BINK_FIRST)"
+        );
         settle(movie);
     }
     seen.phase = next;

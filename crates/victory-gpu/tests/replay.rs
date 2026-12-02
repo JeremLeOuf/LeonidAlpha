@@ -757,7 +757,9 @@ impl Scene {
                     )
                     .unwrap();
                 let made = made.unwrap();
-                device.MakeResident(&[Some(made.cast::<ID3D12Pageable>().unwrap())]).unwrap();
+                device
+                    .MakeResident(&[Some(made.cast::<ID3D12Pageable>().unwrap())])
+                    .unwrap();
                 made
             };
             let shared = committed(device, In::Shared, &buffer_desc(70_000, uav), COMMON);
@@ -1430,7 +1432,9 @@ impl Scene {
                         l7.Barrier(&[D3D12_BARRIER_GROUP {
                             Type: D3D12_BARRIER_TYPE_GLOBAL,
                             NumBarriers: 1,
-                            Anonymous: D3D12_BARRIER_GROUP_0 { pGlobalBarriers: all.as_ptr() },
+                            Anonymous: D3D12_BARRIER_GROUP_0 {
+                                pGlobalBarriers: all.as_ptr(),
+                            },
                         }]);
                     }
                     _ => l.ResourceBarrier(&[uav_barrier()]),
@@ -1439,7 +1443,11 @@ impl Scene {
             // The card writes memory the CPU sees.
             l.ResourceBarrier(&[
                 moved(&self.sum, UAV, FROM),
-                moved(&self.shared.0, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, TO),
+                moved(
+                    &self.shared.0,
+                    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+                    TO,
+                ),
             ]);
             l.CopyBufferRegion(&self.shared.0, 30_000, &self.sum, 0, 1024);
             l.ResourceBarrier(&[moved(&self.target, TARGET, FROM)]);
@@ -1590,11 +1598,18 @@ fn check(player: &mut Player, options: &Options, expected: &Outcome, what: &str)
     println!("{}", report.text(what));
     // Combining original submissions removes implicit resource state decay.
     // Track that separate experiment's existing barrier mismatch separately.
-    let errors: Vec<_> = report.notes.iter().filter(|note| {
-        note.starts_with("debug layer:")
-            && !(options.one_submit && note.contains("errors 527, first:"))
-    }).collect();
-    assert!(errors.is_empty(), "{what}: D3D12 validation errors: {errors:?}");
+    let errors: Vec<_> = report
+        .notes
+        .iter()
+        .filter(|note| {
+            note.starts_with("debug layer:")
+                && !(options.one_submit && note.contains("errors 527, first:"))
+        })
+        .collect();
+    assert!(
+        errors.is_empty(),
+        "{what}: D3D12 validation errors: {errors:?}"
+    );
     assert_eq!(report.frame_ms.len(), options.loops as usize);
     assert!(report.median_ms() > 0.0);
     let (db, same) = report.picture.unwrap();
@@ -1770,7 +1785,10 @@ fn a_frame_is_recorded_and_replayed() {
                 }
             }
         }
-        assert!(errors.is_empty(), "source frame D3D12 validation errors: {errors:?}");
+        assert!(
+            errors.is_empty(),
+            "source frame D3D12 validation errors: {errors:?}"
+        );
     }
     for name in [
         "frame.bin",
@@ -1855,7 +1873,12 @@ fn a_frame_is_recorded_and_replayed() {
         join_quiet: true,
         ..plain.clone()
     };
-    check(&mut player, &quiet, &expected, "submissions with nothing of the CPU between them joined");
+    check(
+        &mut player,
+        &quiet,
+        &expected,
+        "submissions with nothing of the CPU between them joined",
+    );
     let hash = Options {
         skip_hash_passes: true,
         ..plain.clone()

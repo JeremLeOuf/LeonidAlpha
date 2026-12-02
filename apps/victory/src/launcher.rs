@@ -22,8 +22,8 @@ use choices::Choices;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND};
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
-    TerminateJobObject,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    SetInformationJobObject, TerminateJobObject,
 };
 #[cfg(test)]
 use windows_sys::Win32::System::Threading::{
@@ -120,7 +120,9 @@ fn parse_cache_status(line: &str) -> Option<CacheHealth> {
     let rest = line.strip_prefix("CACHE_STATUS ")?;
     let mut c = CacheCounts::default();
     for pair in rest.split_whitespace() {
-        let Some((k, v)) = pair.split_once('=') else { continue };
+        let Some((k, v)) = pair.split_once('=') else {
+            continue;
+        };
         match k {
             "shaders_fresh" => c.shaders_fresh = v == "1",
             "shaders_any" => c.shaders_any = v == "1",
@@ -219,7 +221,10 @@ fn probe_cache(window: HWND, c: Choices) {
 
 fn probe_cache_sync(c: &Choices) -> Result<CacheHealth> {
     let here = here();
-    let dir = Path::new(&c.exe).parent().filter(|p| p.is_dir()).unwrap_or(&here);
+    let dir = Path::new(&c.exe)
+        .parent()
+        .filter(|p| p.is_dir())
+        .unwrap_or(&here);
     let home = home()?;
     let env = job_env(Job::Warm, c, dir, &home, &here, 0)?;
     let exe = std::env::current_exe()?;
@@ -283,17 +288,26 @@ fn home() -> Result<PathBuf> {
 
 /// The folder this executable is in.
 fn here() -> PathBuf {
-    std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default()
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+        .unwrap_or_default()
 }
 
 fn read(name: &str) -> String {
-    home().ok().and_then(|h| std::fs::read_to_string(h.join(name)).ok()).unwrap_or_default()
+    home()
+        .ok()
+        .and_then(|h| std::fs::read_to_string(h.join(name)).ok())
+        .unwrap_or_default()
 }
 
 /// AMD's DLLs (MIT licence, as in `bin/fidelityfx-2.4.0`), so that the
 /// executable alone is enough.
 const FIDELITYFX: [(&str, &[u8]); 4] = [
-    ("LICENSE.txt", include_bytes!("../../../bin/fidelityfx-2.4.0/LICENSE.txt")),
+    (
+        "LICENSE.txt",
+        include_bytes!("../../../bin/fidelityfx-2.4.0/LICENSE.txt"),
+    ),
     (
         "amd_fidelityfx_loader_dx12.dll",
         include_bytes!("../../../bin/fidelityfx-2.4.0/amd_fidelityfx_loader_dx12.dll"),
@@ -335,14 +349,28 @@ fn fidelityfx(home: &Path) -> Result<PathBuf> {
 /// Whether a `victory.toml` in `dir` names the FidelityFX folder (it is left
 /// to it then).
 fn toml_names_fidelityfx(dir: &Path) -> bool {
-    std::fs::read_to_string(dir.join("victory.toml"))
-        .is_ok_and(|text| text.lines().any(|l| l.trim_start().starts_with("fidelityfx_dir")))
+    std::fs::read_to_string(dir.join("victory.toml")).is_ok_and(|text| {
+        text.lines()
+            .any(|l| l.trim_start().starts_with("fidelityfx_dir"))
+    })
 }
 
 /// Environment for a child job: inherits non-`VICTORY_*` variables plus path
 /// variables, then applies the chosen launch settings.
-fn job_env(job: Job, c: &Choices, dir: &Path, home: &Path, here: &Path, stamp: u64) -> Result<BTreeMap<String, (String, String)>> {
-    const PATHS: [&str; 4] = ["VICTORY_CONFIG", "VICTORY_CACHE_DIR", "VICTORY_DATA_DIR", "VICTORY_FIDELITYFX_DIR"];
+fn job_env(
+    job: Job,
+    c: &Choices,
+    dir: &Path,
+    home: &Path,
+    here: &Path,
+    stamp: u64,
+) -> Result<BTreeMap<String, (String, String)>> {
+    const PATHS: [&str; 4] = [
+        "VICTORY_CONFIG",
+        "VICTORY_CACHE_DIR",
+        "VICTORY_DATA_DIR",
+        "VICTORY_FIDELITYFX_DIR",
+    ];
     let mut env = BTreeMap::new();
     for (k, v) in std::env::vars_os() {
         let name = k.to_string_lossy().into_owned();
@@ -360,10 +388,19 @@ fn job_env(job: Job, c: &Choices, dir: &Path, home: &Path, here: &Path, stamp: u
         put(&k, v);
     }
     if !toml_names_fidelityfx(here) {
-        put("VICTORY_FIDELITYFX_DIR", fidelityfx(home)?.to_string_lossy().into_owned());
+        put(
+            "VICTORY_FIDELITYFX_DIR",
+            fidelityfx(home)?.to_string_lossy().into_owned(),
+        );
     }
     if c.log && job == Job::Play {
-        put("VICTORY_LOG_FILE", home.join("logs").join(format!("play-{stamp}.log")).to_string_lossy().into_owned());
+        put(
+            "VICTORY_LOG_FILE",
+            home.join("logs")
+                .join(format!("play-{stamp}.log"))
+                .to_string_lossy()
+                .into_owned(),
+        );
     }
     Ok(env)
 }
@@ -371,7 +408,11 @@ fn job_env(job: Job, c: &Choices, dir: &Path, home: &Path, here: &Path, stamp: u
 /// Quotes one Windows command-line argument per `CommandLineToArgvW` rules.
 #[cfg(test)]
 fn quote_arg(arg: &str) -> String {
-    if !arg.is_empty() && !arg.chars().any(|c| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '"')) {
+    if !arg.is_empty()
+        && !arg
+            .chars()
+            .any(|c| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '"'))
+    {
         return arg.to_owned();
     }
     let mut out = String::with_capacity(arg.len() + 2);
@@ -443,7 +484,10 @@ fn run_in_new_console(
     let cwd_buf = (!cwd.as_os_str().is_empty()).then(|| wide(&cwd.to_string_lossy()));
     let cwd_ptr = cwd_buf.as_ref().map_or(null(), |v| v.as_ptr());
 
-    let startup = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+    let startup = STARTUPINFOW {
+        cb: size_of::<STARTUPINFOW>() as u32,
+        ..Default::default()
+    };
     let mut info = PROCESS_INFORMATION::default();
     // SAFETY: valid NUL-terminated UTF-16 buffers, `bInheritHandles = 0`, and
     // `dwFlags = 0` so Windows gives the child fresh console stdio handles.
@@ -476,7 +520,12 @@ fn run_in_new_console(
 }
 
 /// This executable, to do `Job::Play` with what is chosen.
-fn play_command(c: &Choices, game: &Path, env: &BTreeMap<String, (String, String)>, here: &Path) -> Result<Command> {
+fn play_command(
+    c: &Choices,
+    game: &Path,
+    env: &BTreeMap<String, (String, String)>,
+    here: &Path,
+) -> Result<Command> {
     let mut cmd = Command::new(std::env::current_exe()?);
     cmd.args(Job::Play.arguments()).arg(game).arg("--execute");
     if c.series_s {
@@ -561,7 +610,9 @@ fn run_with_progress(
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW);
 
-    let mut child = cmd.spawn().with_context(|| format!("{} could not be started", job.name()))?;
+    let mut child = cmd
+        .spawn()
+        .with_context(|| format!("{} could not be started", job.name()))?;
     let _job_guard = JobGuard::attach(child.as_raw_handle() as HANDLE);
     if CANCELLED.load(Ordering::Acquire) {
         cancel();
@@ -615,7 +666,11 @@ fn run_with_progress(
         let _ = h.join();
     }
     let code = child.wait()?.code().unwrap_or(-1) as u32;
-    Ok(if CANCELLED.load(Ordering::Acquire) { CANCELLED_CODE } else { code })
+    Ok(if CANCELLED.load(Ordering::Acquire) {
+        CANCELLED_CODE
+    } else {
+        code
+    })
 }
 
 /// Does `jobs` one after the other, up to the first that fails.
@@ -662,23 +717,43 @@ fn start(window: HWND, jobs: Vec<Job>, c: Choices) {
 
 fn one(job: Job, step: usize, steps: usize, c: &Choices, window: HWND) -> Result<u32> {
     let game = Path::new(&c.exe);
-    let dir = game.parent().filter(|p| p.is_dir()).context("The game's executable was not found.")?;
+    let dir = game
+        .parent()
+        .filter(|p| p.is_dir())
+        .context("The game's executable was not found.")?;
     let home = home()?;
     std::fs::create_dir_all(home.join("logs"))?;
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs();
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_secs();
     let here = here();
     let env = job_env(job, c, dir, &home, &here, stamp)?;
     let log_path = home.join("logs").join("launcher-output.txt");
     if job == Job::Play {
         let mut cmd = play_command(c, game, &env, &here)?;
         let out = std::fs::File::create(&log_path)?;
-        cmd.stdin(Stdio::null()).stdout(out.try_clone()?).stderr(out).creation_flags(CREATE_NO_WINDOW);
-        let mut child = cmd.spawn().with_context(|| format!("{} could not be started", job.name()))?;
+        cmd.stdin(Stdio::null())
+            .stdout(out.try_clone()?)
+            .stderr(out)
+            .creation_flags(CREATE_NO_WINDOW);
+        let mut child = cmd
+            .spawn()
+            .with_context(|| format!("{} could not be started", job.name()))?;
         window::hide(window);
         Ok(child.wait()?.code().unwrap_or(-1) as u32)
     } else {
         let exe = std::env::current_exe()?;
-        run_with_progress(job, step, steps, &exe, &env, &here, &log_path, step > 1, window)
+        run_with_progress(
+            job,
+            step,
+            steps,
+            &exe,
+            &env,
+            &here,
+            &log_path,
+            step > 1,
+            window,
+        )
     }
 }
 
@@ -717,7 +792,10 @@ mod tests {
     fn quotes_windows_arguments_and_builds_env_block() {
         assert_eq!(quote_arg("warm"), "warm");
         assert_eq!(quote_arg("--used"), "--used");
-        assert_eq!(quote_arg(r"C:\My Games\victory.exe"), r#""C:\My Games\victory.exe""#);
+        assert_eq!(
+            quote_arg(r"C:\My Games\victory.exe"),
+            r#""C:\My Games\victory.exe""#
+        );
         assert_eq!(quote_arg(r#"a "b" c\"#), r#""a \"b\" c\\""#);
 
         let mut env = BTreeMap::new();
@@ -733,18 +811,29 @@ mod tests {
         let mut env = BTreeMap::new();
         for (k, v) in std::env::vars_os() {
             let name = k.to_string_lossy().into_owned();
-            env.insert(name.to_uppercase(), (name, v.to_string_lossy().into_owned()));
+            env.insert(
+                name.to_uppercase(),
+                (name, v.to_string_lossy().into_owned()),
+            );
         }
-        let comspec = std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".into());
-        let code = run_in_new_console(Path::new(&comspec), &["/c", "exit", "0"], &env, Path::new(""))
-            .expect("CreateProcessW with CREATE_NEW_CONSOLE should not fail with os error 50");
+        let comspec =
+            std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".into());
+        let code = run_in_new_console(
+            Path::new(&comspec),
+            &["/c", "exit", "0"],
+            &env,
+            Path::new(""),
+        )
+        .expect("CreateProcessW with CREATE_NEW_CONSOLE should not fail with os error 50");
         assert_eq!(code, 0);
     }
 
     #[test]
     fn parses_cache_status_and_progress_lines() {
         assert_eq!(
-            parse_cache_status("CACHE_STATUS shaders_fresh=0 shaders_any=0 shaders_count=0 used_total=0 used_missing=0 known_total=0 known_missing=0 fp=abc"),
+            parse_cache_status(
+                "CACHE_STATUS shaders_fresh=0 shaders_any=0 shaders_count=0 used_total=0 used_missing=0 known_total=0 known_missing=0 fp=abc"
+            ),
             Some(CacheHealth::Cold)
         );
         let stale = parse_cache_status(
@@ -763,10 +852,16 @@ mod tests {
 
         let p = parse_progress("PROGRESS shaders 18 42 14200 12", Job::Shaders, 1, 2).unwrap();
         assert_eq!((p.step, p.steps, p.done, p.total), (1, 2, 18, 42));
-        assert!(p.detail.contains("14,200") && p.detail.contains("18 / 42") && p.detail.contains("12s"));
+        assert!(
+            p.detail.contains("14,200") && p.detail.contains("18 / 42") && p.detail.contains("12s")
+        );
 
         let w = parse_progress("PROGRESS warm 1280 2000 420 860 75", Job::Warm, 2, 2).unwrap();
         assert_eq!((w.done, w.total), (1280, 2000));
-        assert!(w.detail.contains("1,280 / 2,000") && w.detail.contains("420 cached") && w.detail.contains("1m 15s"));
+        assert!(
+            w.detail.contains("1,280 / 2,000")
+                && w.detail.contains("420 cached")
+                && w.detail.contains("1m 15s")
+        );
     }
 }

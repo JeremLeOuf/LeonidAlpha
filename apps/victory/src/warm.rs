@@ -15,8 +15,8 @@ use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
@@ -51,7 +51,11 @@ const KEPT: &str = "/kept";
 /// `others` processes of this executable running besides this one:
 /// `asked` (`VICTORY_WARM_PROCESSES`), else at most [`PROCESSES`] and no more
 /// than the driver's cache parts left. `None` when none is left.
-fn processes_and_threads(jobs: usize, others: usize, asked: Option<usize>) -> Option<(usize, usize)> {
+fn processes_and_threads(
+    jobs: usize,
+    others: usize,
+    asked: Option<usize>,
+) -> Option<(usize, usize)> {
     let left = known::DRIVER_CACHE_PARTS.saturating_sub(1 + others);
     let processes = match asked {
         Some(n) => n.max(1),
@@ -113,9 +117,9 @@ pub fn check_status() -> Result<()> {
         .map_or(("", 0usize), |&[k, n]| (k, n.parse().unwrap_or(0)));
     let shaders_fresh = !shader_key.is_empty() && stored_key == shader_key && shaders_count > 0;
     let shaders_any = shaders_count > 0
-        || std::fs::read_dir(&shaders_dir)
-            .ok()
-            .is_some_and(|mut it| it.any(|e| e.ok().is_some_and(|e| e.file_name() != "last-build.txt")));
+        || std::fs::read_dir(&shaders_dir).ok().is_some_and(|mut it| {
+            it.any(|e| e.ok().is_some_and(|e| e.file_name() != "last-build.txt"))
+        });
 
     let keys = known::keys(&dir);
     let listed = std::fs::read_to_string(dir.join("warm-done.txt")).unwrap_or_default();
@@ -136,7 +140,10 @@ pub fn check_status() -> Result<()> {
     let early = std::fs::read_to_string(dir.join("early-pipelines.txt")).unwrap_or_default();
     let early: HashSet<&str> = early.lines().collect();
 
-    let used_total = keys.iter().filter(|k| early.contains(k.as_str()) && !bad.contains(k.as_str())).count();
+    let used_total = keys
+        .iter()
+        .filter(|k| early.contains(k.as_str()) && !bad.contains(k.as_str()))
+        .count();
     let used_missing = select_pipelines(&keys, &done, &bad, &early, false, true, None).len();
     let known_total = keys.iter().filter(|k| !bad.contains(k.as_str())).count();
     let known_missing = select_pipelines(&keys, &done, &bad, &early, false, false, None).len();
@@ -201,7 +208,9 @@ pub fn run(
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     let jobs = jobs.unwrap_or(cores * 2 / 3).max(1);
     let others = known::others_of_this_executable();
-    let asked = std::env::var("VICTORY_WARM_PROCESSES").ok().and_then(|v| v.trim().parse().ok());
+    let asked = std::env::var("VICTORY_WARM_PROCESSES")
+        .ok()
+        .and_then(|v| v.trim().parse().ok());
     let Some((processes, threads)) = processes_and_threads(jobs, others, asked) else {
         anyhow::bail!(
             "{others} other processes of this executable run: they hold all {} parts of the driver's cache, and what this \
@@ -237,10 +246,25 @@ pub fn run(
     }
     let state = Mutex::new((Vec::<f64>::new(), 0usize, 0usize, 0usize));
     let last_emit_ms = AtomicUsize::new(0);
-    let done_out = Mutex::new(std::fs::OpenOptions::new().create(true).append(true).open(&done_file)?);
+    let done_out = Mutex::new(
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&done_file)?,
+    );
     // (Read back by the runs: these are made beside the others, not before.)
-    let slow_out = Mutex::new(std::fs::OpenOptions::new().create(true).append(true).open(dir.join("slow-pipelines.txt"))?);
-    let bad_out = Mutex::new(std::fs::OpenOptions::new().create(true).append(true).open(&bad_file)?);
+    let slow_out = Mutex::new(
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(dir.join("slow-pipelines.txt"))?,
+    );
+    let bad_out = Mutex::new(
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&bad_file)?,
+    );
     run_batches(
         &all,
         processes,
@@ -259,7 +283,11 @@ pub fn run(
             let count = state.0.len();
             let cached_so_far = state.3;
             if count.is_multiple_of(1000) {
-                println!("{count} of {}, {:.0} s", all.len(), began.elapsed().as_secs_f64());
+                println!(
+                    "{count} of {}, {:.0} s",
+                    all.len(),
+                    began.elapsed().as_secs_f64()
+                );
             }
             drop(state);
             if progress {
@@ -283,13 +311,22 @@ pub fn run(
         },
         |n, why| {
             println!("pipeline {n} {}: {why}", keys[n]);
-            let _ = writeln!(lock(&bad_out), "{}", known::format_bad_entry(&keys[n], &fingerprint, &why));
+            let _ = writeln!(
+                lock(&bad_out),
+                "{}",
+                known::format_bad_entry(&keys[n], &fingerprint, &why)
+            );
             lock(&state).2 += 1;
         },
     )?;
     let (mut times, refused, crashed, _) = state.into_inner().unwrap_or_else(|e| e.into_inner());
     times.sort_by(f64::total_cmp);
-    let at = |q: f64| times.get((times.len() as f64 * q) as usize).copied().unwrap_or(0.0);
+    let at = |q: f64| {
+        times
+            .get((times.len() as f64 * q) as usize)
+            .copied()
+            .unwrap_or(0.0)
+    };
     let cached = times.iter().filter(|&&ms| ms < CACHED_MS).count();
     if progress {
         let compiled = times.len().saturating_sub(cached);
@@ -357,7 +394,11 @@ fn run_batches(
                             .context("could not start warm worker")
                             .and_then(|process| child(process, &each));
                         match outcome {
-                            Ok(Some(Ended { made, mut suspects, why })) => {
+                            Ok(Some(Ended {
+                                made,
+                                mut suspects,
+                                why,
+                            })) => {
                                 // Without word of what it was making, the first not made.
                                 if suspects.is_empty() {
                                     let Some(&n) = rest.iter().find(|n| !made.contains(n)) else {
@@ -374,7 +415,9 @@ fn run_batches(
                                     let mut why = why.clone();
                                     let mut made_alone = false;
                                     for _ in 0..retries() {
-                                        match start(&[n], 1).and_then(|process| child(process, &each)) {
+                                        match start(&[n], 1)
+                                            .and_then(|process| child(process, &each))
+                                        {
                                             Ok(None) => {
                                                 made_alone = true;
                                                 break;
@@ -406,7 +449,10 @@ fn run_batches(
 /// Times a pipeline that ended its worker is made again alone before it is
 /// listed as bad (`VICTORY_WARM_RETRIES`).
 fn retries() -> usize {
-    std::env::var("VICTORY_WARM_RETRIES").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(2)
+    std::env::var("VICTORY_WARM_RETRIES")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(2)
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -419,14 +465,26 @@ fn start_worker(these: &[usize], threads: usize) -> Result<Child> {
     let exe = std::env::current_exe().context("could not locate the warm worker executable")?;
     let list: Vec<String> = these.iter().map(usize::to_string).collect();
     Command::new(&exe)
-        .args(["warm", "--these", &list.join(","), "--threads", &threads.to_string()])
+        .args([
+            "warm",
+            "--these",
+            &list.join(","),
+            "--threads",
+            &threads.to_string(),
+        ])
         // (Each worker would make the file anew: the log is the warm's own.)
         .env_remove("VICTORY_LOG_FILE")
         .env_remove("VICTORY_DSTORAGE_LOG")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         // (`VICTORY_WARM_STDERR=1`: the processes' logs on this one's stderr.)
-        .stderr(if std::env::var_os("VICTORY_WARM_STDERR").is_some_and(|v| v == "1") { Stdio::inherit() } else { Stdio::null() })
+        .stderr(
+            if std::env::var_os("VICTORY_WARM_STDERR").is_some_and(|v| v == "1") {
+                Stdio::inherit()
+            } else {
+                Stdio::null()
+            },
+        )
         .creation_flags(IDLE_PRIORITY_CLASS)
         .spawn()
         .with_context(|| format!("could not spawn {}", exe.display()))
@@ -438,7 +496,9 @@ fn start_worker(these: &[usize], threads: usize) -> Result<Child> {
 fn child(mut process: Child, mut each: impl FnMut(usize, f64, bool)) -> Result<Option<Ended>> {
     let Some(out) = process.stdout.take() else {
         let _ = process.kill();
-        process.wait().context("warm worker stdout unavailable, failed to reap worker")?;
+        process
+            .wait()
+            .context("warm worker stdout unavailable, failed to reap worker")?;
         anyhow::bail!("warm worker stdout unavailable");
     };
     let process = Mutex::new(process);
@@ -462,14 +522,19 @@ fn child(mut process: Child, mut each: impl FnMut(usize, f64, bool)) -> Result<O
         for line in BufReader::new(out).lines().map_while(Result::ok) {
             *lock(&heard) = Instant::now();
             let mut words = line.split(' ');
-            match (words.next(), words.next().and_then(|n| n.parse::<usize>().ok())) {
+            match (
+                words.next(),
+                words.next().and_then(|n| n.parse::<usize>().ok()),
+            ) {
                 (Some("at"), Some(n)) => making.push(n),
                 (Some("refused"), Some(n)) => {
                     making.retain(|&m| m != n);
                     refused.push(n);
                 }
                 (Some("made"), Some(n)) => {
-                    if let (Some(ms), Some(there)) = (words.next().and_then(|ms| ms.parse().ok()), words.next()) {
+                    if let (Some(ms), Some(there)) =
+                        (words.next().and_then(|ms| ms.parse().ok()), words.next())
+                    {
                         making.retain(|&m| m != n);
                         made.insert(n);
                         each(n, ms, there == "1");
@@ -488,18 +553,28 @@ fn child(mut process: Child, mut each: impl FnMut(usize, f64, bool)) -> Result<O
     let why = if hung.load(Ordering::Relaxed) {
         format!("hung for {} s", LONGEST.as_secs())
     } else {
-        status.map_or_else(|e| e.to_string(), |s| match s.code() {
-            Some(REFUSED_EXIT) => "refused by the host in a busy process".to_owned(),
-            _ => format!("{s}"),
-        })
+        status.map_or_else(
+            |e| e.to_string(),
+            |s| match s.code() {
+                Some(REFUSED_EXIT) => "refused by the host in a busy process".to_owned(),
+                _ => format!("{s}"),
+            },
+        )
     };
     refused.extend(making);
-    Ok(Some(Ended { made, suspects: refused, why }))
+    Ok(Some(Ended {
+        made,
+        suspects: refused,
+        why,
+    }))
 }
 
 /// What such a process does.
 fn make(dir: &Path, these: &str, threads: usize) -> Result<()> {
-    let these: Vec<usize> = these.split(',').map(|n| n.parse().context("--these")).collect::<Result<_>>()?;
+    let these: Vec<usize> = these
+        .split(',')
+        .map(|n| n.parse().context("--these"))
+        .collect::<Result<_>>()?;
     let cfg = victory_core::Config::load()?;
     victory_hle::known_pipelines::use_translations(cfg.cache_subdir("shaders")?);
     let mut out = std::io::stdout();
@@ -541,7 +616,8 @@ mod tests {
 
     #[test]
     fn missing_executable_leaves_the_batch_pending() {
-        let missing = std::env::temp_dir().join(format!("victory-missing-worker-{}.exe", std::process::id()));
+        let missing =
+            std::env::temp_dir().join(format!("victory-missing-worker-{}.exe", std::process::id()));
         assert!(!missing.try_exists().unwrap());
         let starts = AtomicUsize::new(0);
         let done = Mutex::new(Vec::new());
@@ -562,7 +638,10 @@ mod tests {
         assert!(lock(&bad).is_empty());
         let error = result.unwrap_err();
         assert!(error.to_string().contains("start warm worker"));
-        assert_eq!(error.downcast_ref::<std::io::Error>().unwrap().kind(), std::io::ErrorKind::NotFound);
+        assert_eq!(
+            error.downcast_ref::<std::io::Error>().unwrap().kind(),
+            std::io::ErrorKind::NotFound
+        );
     }
 
     #[test]
@@ -622,7 +701,10 @@ mod tests {
             |n, why| panic!("listed {n}: {why}"),
         )
         .unwrap();
-        assert_eq!(*lock(&done), [(7, 3.5, true), (8, 4.0, false), (9, 2.0, false)]);
+        assert_eq!(
+            *lock(&done),
+            [(7, 3.5, true), (8, 4.0, false), (9, 2.0, false)]
+        );
     }
 
     /// A process that stopped at a pipeline the host refused: that one is
@@ -637,7 +719,10 @@ mod tests {
             1,
             1,
             |rest, _| match rest {
-                [7, 8, 9, 10] => fake_child(&format!("echo made 7 3.5 1&exit /b {REFUSED_EXIT}"), Stdio::piped()),
+                [7, 8, 9, 10] => fake_child(
+                    &format!("echo made 7 3.5 1&exit /b {REFUSED_EXIT}"),
+                    Stdio::piped(),
+                ),
                 [8] => fake_child("echo made 8 4.0 1", Stdio::piped()),
                 [9, 10] => fake_child(&format!("exit /b {REFUSED_EXIT}"), Stdio::piped()),
                 [9] => fake_child(&format!("exit /b {REFUSED_EXIT}"), Stdio::piped()),
@@ -648,8 +733,14 @@ mod tests {
             |n, why| lock(&bad).push((n, why)),
         )
         .unwrap();
-        assert_eq!(*lock(&done), [(7, 3.5, true), (8, 4.0, true), (10, 2.0, true)]);
-        assert_eq!(*lock(&bad), [(9, "refused by the host in a busy process".to_owned())]);
+        assert_eq!(
+            *lock(&done),
+            [(7, 3.5, true), (8, 4.0, true), (10, 2.0, true)]
+        );
+        assert_eq!(
+            *lock(&bad),
+            [(9, "refused by the host in a busy process".to_owned())]
+        );
     }
 
     /// A process of several threads that ends badly: the pipelines it had
@@ -667,9 +758,10 @@ mod tests {
             |rest, threads| {
                 lock(&starts).push((rest.to_vec(), threads));
                 match rest {
-                    [7, 8, 9, 10, 11] => {
-                        fake_child("echo at 7&echo at 8&echo at 9&echo made 8 1.0 1&echo at 10&exit /b 7", Stdio::piped())
-                    }
+                    [7, 8, 9, 10, 11] => fake_child(
+                        "echo at 7&echo at 8&echo at 9&echo made 8 1.0 1&echo at 10&exit /b 7",
+                        Stdio::piped(),
+                    ),
                     [7] => fake_child("echo at 7&echo made 7 2.0 1", Stdio::piped()),
                     // Crashes alone too, every time.
                     [9] => fake_child("echo at 9&exit /b 7", Stdio::piped()),
@@ -682,12 +774,28 @@ mod tests {
             |n, why| lock(&bad).push((n, why)),
         )
         .unwrap();
-        assert_eq!(*lock(&done), [(8, 1.0, true), (7, 2.0, true), (10, 3.0, true), (11, 4.0, true)]);
+        assert_eq!(
+            *lock(&done),
+            [
+                (8, 1.0, true),
+                (7, 2.0, true),
+                (10, 3.0, true),
+                (11, 4.0, true)
+            ]
+        );
         assert_eq!(lock(&bad).iter().map(|b| b.0).collect::<Vec<_>>(), [9]);
         let starts = lock(&starts);
         assert_eq!(starts[0], (vec![7, 8, 9, 10, 11], 3));
-        assert!(starts[1..starts.len() - 1].iter().all(|(rest, threads)| rest.len() == 1 && *threads == 1));
-        assert_eq!(starts.last().unwrap(), &(vec![11], 3), "the rest in a new process of threads");
+        assert!(
+            starts[1..starts.len() - 1]
+                .iter()
+                .all(|(rest, threads)| rest.len() == 1 && *threads == 1)
+        );
+        assert_eq!(
+            starts.last().unwrap(),
+            &(vec![11], 3),
+            "the rest in a new process of threads"
+        );
     }
 
     #[test]
@@ -716,7 +824,12 @@ mod tests {
             1,
             |chunk, _| {
                 if chunk[0] == 0 {
-                    assert_eq!(lock(&received).recv_timeout(Duration::from_secs(5)).unwrap(), AT_ONCE);
+                    assert_eq!(
+                        lock(&received)
+                            .recv_timeout(Duration::from_secs(5))
+                            .unwrap(),
+                        AT_ONCE
+                    );
                     anyhow::bail!("worker unavailable")
                 }
                 fake_child(&format!("echo made {AT_ONCE} 1 1"), Stdio::piped())
@@ -747,8 +860,12 @@ mod tests {
         ];
         let done = HashSet::from([k_done.as_str()]);
         let early = HashSet::from([k_bad_current.as_str(), k_fresh.as_str()]);
-        let current_entry = known::format_bad_entry(&k_bad_current, "1111111111111111", "exit code: 0xc0000005");
-        assert_eq!(current_entry.split(' ').next(), Some(k_bad_current.as_str()));
+        let current_entry =
+            known::format_bad_entry(&k_bad_current, "1111111111111111", "exit code: 0xc0000005");
+        assert_eq!(
+            current_entry.split(' ').next(),
+            Some(k_bad_current.as_str())
+        );
         let old_entry = known::format_bad_entry(&k_bad_old, "0000000000000000", "hung for 180 s");
         let bad_text = format!(
             "# comment\n\
@@ -760,10 +877,19 @@ mod tests {
         assert_eq!(bad, HashSet::from([k_bad_current.clone(), k_legacy_bad]));
 
         // Early non-done/non-bad first (k_fresh = 4), then stale-fingerprint k_bad_old (2).
-        assert_eq!(select_pipelines(&keys, &done, &bad, &early, false, false, None), vec![4, 2]);
+        assert_eq!(
+            select_pipelines(&keys, &done, &bad, &early, false, false, None),
+            vec![4, 2]
+        );
         // --again retries done and bad pipelines (early indices 1, 4 first, then 0, 2, 3).
-        assert_eq!(select_pipelines(&keys, &done, &bad, &early, true, false, None), vec![1, 4, 0, 2, 3]);
-        assert_eq!(select_pipelines(&keys, &done, &bad, &early, true, true, None), vec![1, 4]);
+        assert_eq!(
+            select_pipelines(&keys, &done, &bad, &early, true, false, None),
+            vec![1, 4, 0, 2, 3]
+        );
+        assert_eq!(
+            select_pipelines(&keys, &done, &bad, &early, true, true, None),
+            vec![1, 4]
+        );
         // Simulating VICTORY_WARM_BAD=0 clears bad while still honoring done.
         assert_eq!(
             select_pipelines(&keys, &done, &HashSet::new(), &early, false, false, None),

@@ -5,19 +5,37 @@
 /// The system's processor sets of group 0: each one's id, its efficiency
 /// class (higher is faster) and its core (which two of them may share).
 fn cpu_sets() -> Vec<(u32, u8, u8)> {
-    use windows_sys::Win32::System::SystemInformation::{GetSystemCpuSetInformation, SYSTEM_CPU_SET_INFORMATION};
+    use windows_sys::Win32::System::SystemInformation::{
+        GetSystemCpuSetInformation, SYSTEM_CPU_SET_INFORMATION,
+    };
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
     let mut bytes = 0u32;
     // SAFETY: a size query, then the call into a buffer of that size.
-    unsafe { GetSystemCpuSetInformation(std::ptr::null_mut(), 0, &mut bytes, GetCurrentProcess(), 0) };
+    unsafe {
+        GetSystemCpuSetInformation(std::ptr::null_mut(), 0, &mut bytes, GetCurrentProcess(), 0)
+    };
     let mut buffer = vec![0u64; (bytes as usize).div_ceil(8).max(1)];
     // SAFETY: as above; the buffer holds `bytes` bytes, aligned for the records.
-    let ok = unsafe { GetSystemCpuSetInformation(buffer.as_mut_ptr().cast(), bytes, &mut bytes, GetCurrentProcess(), 0) };
+    let ok = unsafe {
+        GetSystemCpuSetInformation(
+            buffer.as_mut_ptr().cast(),
+            bytes,
+            &mut bytes,
+            GetCurrentProcess(),
+            0,
+        )
+    };
     let mut sets = Vec::new();
     let mut at = 0usize;
     while ok != 0 && at + size_of::<SYSTEM_CPU_SET_INFORMATION>() <= bytes as usize {
         // SAFETY: a record inside the buffer; each says its own size.
-        let info = unsafe { &*(buffer.as_ptr().cast::<u8>().add(at).cast::<SYSTEM_CPU_SET_INFORMATION>()) };
+        let info = unsafe {
+            &*(buffer
+                .as_ptr()
+                .cast::<u8>()
+                .add(at)
+                .cast::<SYSTEM_CPU_SET_INFORMATION>())
+        };
         if info.Size == 0 {
             break;
         }
@@ -35,8 +53,8 @@ fn cpu_sets() -> Vec<(u32, u8, u8)> {
 /// by set id (none known: empty).
 fn l3_of_sets() -> Vec<(u32, u32)> {
     use windows_sys::Win32::System::SystemInformation::{
-        GetLogicalProcessorInformationEx, GetSystemCpuSetInformation, RelationCache, SYSTEM_CPU_SET_INFORMATION,
-        SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
+        GetLogicalProcessorInformationEx, GetSystemCpuSetInformation, RelationCache,
+        SYSTEM_CPU_SET_INFORMATION, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
     };
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
     // The largest cache of each logical processor of group 0, by its index.
@@ -46,11 +64,19 @@ fn l3_of_sets() -> Vec<(u32, u32)> {
     unsafe { GetLogicalProcessorInformationEx(RelationCache, std::ptr::null_mut(), &mut bytes) };
     let mut buffer = vec![0u64; (bytes as usize).div_ceil(8).max(1)];
     // SAFETY: as above; the buffer holds `bytes` bytes, aligned for the records.
-    let ok = unsafe { GetLogicalProcessorInformationEx(RelationCache, buffer.as_mut_ptr().cast(), &mut bytes) };
+    let ok = unsafe {
+        GetLogicalProcessorInformationEx(RelationCache, buffer.as_mut_ptr().cast(), &mut bytes)
+    };
     let mut at = 0usize;
     while ok != 0 && at + size_of::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>() <= bytes as usize {
         // SAFETY: a record inside the buffer; each says its own size.
-        let info = unsafe { &*(buffer.as_ptr().cast::<u8>().add(at).cast::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>()) };
+        let info = unsafe {
+            &*(buffer
+                .as_ptr()
+                .cast::<u8>()
+                .add(at)
+                .cast::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>())
+        };
         if info.Size == 0 {
             break;
         }
@@ -71,21 +97,39 @@ fn l3_of_sets() -> Vec<(u32, u32)> {
     // Processor indices to set ids.
     let mut bytes = 0u32;
     // SAFETY: as for `cpu_sets`.
-    unsafe { GetSystemCpuSetInformation(std::ptr::null_mut(), 0, &mut bytes, GetCurrentProcess(), 0) };
+    unsafe {
+        GetSystemCpuSetInformation(std::ptr::null_mut(), 0, &mut bytes, GetCurrentProcess(), 0)
+    };
     let mut buffer = vec![0u64; (bytes as usize).div_ceil(8).max(1)];
     // SAFETY: as above.
-    let ok = unsafe { GetSystemCpuSetInformation(buffer.as_mut_ptr().cast(), bytes, &mut bytes, GetCurrentProcess(), 0) };
+    let ok = unsafe {
+        GetSystemCpuSetInformation(
+            buffer.as_mut_ptr().cast(),
+            bytes,
+            &mut bytes,
+            GetCurrentProcess(),
+            0,
+        )
+    };
     let mut sizes = Vec::new();
     let mut at = 0usize;
     while ok != 0 && at + size_of::<SYSTEM_CPU_SET_INFORMATION>() <= bytes as usize {
         // SAFETY: a record inside the buffer; each says its own size.
-        let info = unsafe { &*(buffer.as_ptr().cast::<u8>().add(at).cast::<SYSTEM_CPU_SET_INFORMATION>()) };
+        let info = unsafe {
+            &*(buffer
+                .as_ptr()
+                .cast::<u8>()
+                .add(at)
+                .cast::<SYSTEM_CPU_SET_INFORMATION>())
+        };
         if info.Size == 0 {
             break;
         }
         // SAFETY: the record's type is CpuSet (the only one there is).
         let set = unsafe { &info.Anonymous.CpuSet };
-        if set.Group == 0 && let Some(&size) = by_processor.get(set.LogicalProcessorIndex as usize) {
+        if set.Group == 0
+            && let Some(&size) = by_processor.get(set.LogicalProcessorIndex as usize)
+        {
             sizes.push((set.Id, size));
         }
         at += info.Size as usize;
@@ -114,7 +158,11 @@ fn cache_cores() -> bool {
 fn fast_by_class(sets: &[(u32, u8, u8)]) -> Vec<u32> {
     let best = sets.iter().map(|c| c.1).max().unwrap_or(0);
     let fast: Vec<u32> = sets.iter().filter(|c| c.1 == best).map(|c| c.0).collect();
-    if fast.len() == sets.len() { Vec::new() } else { fast }
+    if fast.len() == sets.len() {
+        Vec::new()
+    } else {
+        fast
+    }
 }
 
 /// The sets on the largest last-level cache (`l3`: bytes by set id), if
@@ -128,7 +176,11 @@ fn fast_by_cache(sets: &[(u32, u8, u8)], l3: &[(u32, u32)]) -> Vec<u32> {
     if least == 0 || least == most {
         return Vec::new();
     }
-    let fast: Vec<u32> = sets.iter().filter(|s| size(s.0) == most).map(|s| s.0).collect();
+    let fast: Vec<u32> = sets
+        .iter()
+        .filter(|s| size(s.0) == most)
+        .map(|s| s.0)
+        .collect();
     if fast.len() < 8 { Vec::new() } else { fast }
 }
 
@@ -157,12 +209,20 @@ fn fast_of(sets: &[(u32, u8, u8)]) -> Vec<u32> {
 /// cache, away from all its helpers. Empty `fast`: by class alone.
 fn one_core(sets: &[(u32, u8, u8)], fast: &[u32]) -> Option<(Vec<u32>, Vec<u32>)> {
     let best = sets.iter().map(|c| c.1).max()?;
-    let mut cores: Vec<u8> =
-        sets.iter().filter(|c| c.1 == best && (fast.is_empty() || fast.contains(&c.0))).map(|c| c.2).collect();
+    let mut cores: Vec<u8> = sets
+        .iter()
+        .filter(|c| c.1 == best && (fast.is_empty() || fast.contains(&c.0)))
+        .map(|c| c.2)
+        .collect();
     cores.sort_unstable();
     cores.dedup();
     let core = *cores.last().filter(|_| cores.len() >= 6)?;
-    let of = |own: bool| sets.iter().filter(|c| (c.2 == core) == own).map(|c| c.0).collect();
+    let of = |own: bool| {
+        sets.iter()
+            .filter(|c| (c.2 == core) == own)
+            .map(|c| c.0)
+            .collect()
+    };
     Some((of(true), of(false)))
 }
 
@@ -245,11 +305,19 @@ pub(crate) fn settle() {
     let null = std::ptr::null::<u32>();
     // SAFETY: our own process and the system's own set ids (none: all).
     unsafe {
-        let at = if others.is_empty() { null } else { others.as_ptr() };
+        let at = if others.is_empty() {
+            null
+        } else {
+            others.as_ptr()
+        };
         SetProcessDefaultCpuSets(GetCurrentProcess(), at, others.len() as u32);
     }
     let helpers: Vec<u32> = match &one {
-        Some((own, _)) => fast.iter().copied().filter(|id| !own.contains(id)).collect(),
+        Some((own, _)) => fast
+            .iter()
+            .copied()
+            .filter(|id| !own.contains(id))
+            .collect(),
         None => fast.clone(),
     };
     let raised = lane_priority();
@@ -283,7 +351,12 @@ pub(crate) fn settle() {
 /// slow ones stood idle.
 fn stage() -> u32 {
     static STAGE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-    *STAGE.get_or_init(|| std::env::var("VICTORY_FAST_CORES").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(2))
+    *STAGE.get_or_init(|| {
+        std::env::var("VICTORY_FAST_CORES")
+            .ok()
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(2)
+    })
 }
 
 /// Asks the system to run the calling thread, which a frame waits for, on
@@ -331,9 +404,17 @@ fn ask(what: &str, from: u32) {
         tracing::warn!(what, error = %std::io::Error::last_os_error(), "the thread could not be kept on the fast cores");
         return;
     }
-    ASKED.lock().unwrap_or_else(|e| e.into_inner()).push((thread as usize, part_of(what)));
+    ASKED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push((thread as usize, part_of(what)));
     settle();
-    tracing::info!(what, fast = fast.len(), of, "the thread is kept on the fast cores (VICTORY_FAST_CORES=0: not)");
+    tracing::info!(
+        what,
+        fast = fast.len(),
+        of,
+        "the thread is kept on the fast cores (VICTORY_FAST_CORES=0: not)"
+    );
 }
 
 /// Whether the title's threads run on any processor (`VICTORY_TITLE_FREE=1`;
@@ -412,7 +493,11 @@ fn list_other() -> bool {
 /// The processor sets a list translator is told (none: any).
 fn list_sets(sets: &[(u32, u8, u8)], fast: &[u32], other: bool, stage: u32) -> Vec<u32> {
     match other {
-        true if !fast.is_empty() => sets.iter().map(|s| s.0).filter(|id| !fast.contains(id)).collect(),
+        true if !fast.is_empty() => sets
+            .iter()
+            .map(|s| s.0)
+            .filter(|id| !fast.contains(id))
+            .collect(),
         _ if stage >= 3 => fast.to_vec(),
         _ => Vec::new(),
     }
@@ -425,11 +510,20 @@ pub(crate) fn translates() {
         GetCurrentThreadId, OpenThread, THREAD_SET_INFORMATION, THREAD_SET_LIMITED_INFORMATION,
     };
     // SAFETY: our own thread; the handle stays open.
-    let thread = unsafe { OpenThread(THREAD_SET_INFORMATION | THREAD_SET_LIMITED_INFORMATION, 0, GetCurrentThreadId()) };
+    let thread = unsafe {
+        OpenThread(
+            THREAD_SET_INFORMATION | THREAD_SET_LIMITED_INFORMATION,
+            0,
+            GetCurrentThreadId(),
+        )
+    };
     if thread.is_null() {
         return;
     }
-    LISTS.lock().unwrap_or_else(|e| e.into_inner()).push(thread as usize);
+    LISTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(thread as usize);
     lists_settle();
 }
 
@@ -441,7 +535,11 @@ fn lists_settle() {
     use windows_sys::Win32::System::Threading::{SetThreadPriority, SetThreadSelectedCpuSets};
     // (With both off nothing was asked of the system before, nor is now.)
     static ASKED_FOR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if !(list_priority() || list_other() || stage() >= 3 || ASKED_FOR.load(std::sync::atomic::Ordering::Relaxed)) {
+    if !(list_priority()
+        || list_other()
+        || stage() >= 3
+        || ASKED_FOR.load(std::sync::atomic::Ordering::Relaxed))
+    {
         return;
     }
     ASKED_FOR.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -450,7 +548,15 @@ fn lists_settle() {
     for &thread in LISTS.lock().unwrap_or_else(|e| e.into_inner()).iter() {
         // SAFETY: a handle kept open, and the system's own set ids (none: all).
         unsafe {
-            SetThreadSelectedCpuSets(thread as _, if own.is_empty() { std::ptr::null() } else { own.as_ptr() }, own.len() as u32);
+            SetThreadSelectedCpuSets(
+                thread as _,
+                if own.is_empty() {
+                    std::ptr::null()
+                } else {
+                    own.as_ptr()
+                },
+                own.len() as u32,
+            );
             SetThreadPriority(thread as _, i32::from(list_priority()));
         }
     }
@@ -470,7 +576,11 @@ static TITLE: std::sync::Mutex<Vec<TitleThread>> = std::sync::Mutex::new(Vec::ne
 /// process if they are free (and the set named is one of group 0, where all of
 /// them are), else what it named.
 fn title_set(named: usize, group: u16, all: usize, free: bool) -> usize {
-    if free && group == 0 && all != 0 { all } else { named }
+    if free && group == 0 && all != 0 {
+        all
+    } else {
+        named
+    }
 }
 
 /// The processor the `n`-th of the title's threads prefers when they are free:
@@ -479,7 +589,12 @@ fn title_set(named: usize, group: u16, all: usize, free: bool) -> usize {
 /// set, and goes on doing so.
 fn title_ideal(n: usize, all: usize) -> Option<u32> {
     let of: Vec<u32> = (0..usize::BITS).filter(|&p| all >> p & 1 != 0).collect();
-    let order: Vec<u32> = of.iter().copied().step_by(2).chain(of.iter().copied().skip(1).step_by(2)).collect();
+    let order: Vec<u32> = of
+        .iter()
+        .copied()
+        .step_by(2)
+        .chain(of.iter().copied().skip(1).step_by(2))
+        .collect();
     (!order.is_empty()).then(|| order[n % order.len()])
 }
 
@@ -513,14 +628,14 @@ fn title_place(t: &TitleThread, n: usize, all: usize, free: bool) -> bool {
 /// The title names the processors `thread` runs on. Gives what it named
 /// before (or the system's set, the first time); `None`: the system refused
 /// (its last error stands).
-pub fn title_names_processors(
+pub unsafe fn title_names_processors(
     thread: *mut std::ffi::c_void,
     named: windows_sys::Win32::System::SystemInformation::GROUP_AFFINITY,
 ) -> Option<windows_sys::Win32::System::SystemInformation::GROUP_AFFINITY> {
     use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Threading::{
-        GetThreadGroupAffinity, GetThreadId, OpenThread, SetThreadGroupAffinity, THREAD_QUERY_INFORMATION,
-        THREAD_SET_INFORMATION, THREAD_SYNCHRONIZE, WaitForSingleObject,
+        GetThreadGroupAffinity, GetThreadId, OpenThread, SetThreadGroupAffinity,
+        THREAD_QUERY_INFORMATION, THREAD_SET_INFORMATION, THREAD_SYNCHRONIZE, WaitForSingleObject,
     };
     // SAFETY: plain calls with the title's handle and data of ours.
     unsafe {
@@ -529,9 +644,14 @@ pub fn title_names_processors(
             return None;
         }
         let id = GetThreadId(thread);
-        let handle = OpenThread(THREAD_SET_INFORMATION | THREAD_QUERY_INFORMATION | THREAD_SYNCHRONIZE, 0, id);
+        let handle = OpenThread(
+            THREAD_SET_INFORMATION | THREAD_QUERY_INFORMATION | THREAD_SYNCHRONIZE,
+            0,
+            id,
+        );
         if handle.is_null() {
-            return (SetThreadGroupAffinity(thread, &named, std::ptr::null_mut()) != 0).then_some(before);
+            return (SetThreadGroupAffinity(thread, &named, std::ptr::null_mut()) != 0)
+                .then_some(before);
         }
         let mut title = TITLE.lock().unwrap_or_else(|e| e.into_inner());
         // (Ids are used again; a thread that ended is no longer ours to place.)
@@ -545,7 +665,11 @@ pub fn title_names_processors(
             }
             !over && t.id != id
         });
-        let t = TitleThread { id, handle: handle as usize, named };
+        let t = TitleThread {
+            id,
+            handle: handle as usize,
+            named,
+        };
         static COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let (all, free) = (process_set(), title_free());
@@ -563,13 +687,16 @@ pub fn title_names_processors(
 }
 
 /// The processors the title named for `thread`, if it did.
-pub fn title_named_processors(
+pub unsafe fn title_named_processors(
     thread: *mut std::ffi::c_void,
 ) -> Option<windows_sys::Win32::System::SystemInformation::GROUP_AFFINITY> {
     // SAFETY: a plain query with the title's handle.
     let id = unsafe { windows_sys::Win32::System::Threading::GetThreadId(thread) };
     let title = TITLE.lock().unwrap_or_else(|e| e.into_inner());
-    title.iter().find(|t| id != 0 && t.id == id).map(|t| t.named)
+    title
+        .iter()
+        .find(|t| id != 0 && t.id == id)
+        .map(|t| t.named)
 }
 
 /// The title's threads placed as [`title_free`] says now (it may have
@@ -581,7 +708,12 @@ fn title_settle() {
         return;
     }
     let all = process_set();
-    for (n, t) in TITLE.lock().unwrap_or_else(|e| e.into_inner()).iter().enumerate() {
+    for (n, t) in TITLE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .enumerate()
+    {
         title_place(t, n, all, free);
     }
 }
@@ -592,16 +724,24 @@ mod tests {
 
     #[test]
     fn the_fast_cores_are_those_of_the_best_class_if_there_is_a_worse_one() {
-        assert_eq!(fast_by_class(&[(256, 1, 0), (257, 1, 0), (258, 0, 2)]), [256, 257]);
+        assert_eq!(
+            fast_by_class(&[(256, 1, 0), (257, 1, 0), (258, 0, 2)]),
+            [256, 257]
+        );
         assert!(fast_by_class(&[(256, 0, 0), (257, 0, 1)]).is_empty());
         let three = [(256, 1, 0), (257, 1, 0), (258, 0, 2)];
         assert!(one_core(&three, &fast_by_class(&three)).is_none());
-        let eight: Vec<(u32, u8, u8)> = (0..16).map(|n| (n, 1, n as u8 / 2 * 2)).chain((16..24).map(|n| (n, 0, n as u8))).collect();
+        let eight: Vec<(u32, u8, u8)> = (0..16)
+            .map(|n| (n, 1, n as u8 / 2 * 2))
+            .chain((16..24).map(|n| (n, 0, n as u8)))
+            .collect();
         let (own, others) = one_core(&eight, &fast_by_class(&eight)).unwrap();
         assert_eq!((own, others.len()), (vec![14, 15], 22));
         assert!(fast_by_class(&[]).is_empty());
         assert!(!cpu_sets().is_empty());
-        std::thread::spawn(|| keep_on_fast_cores("test")).join().unwrap();
+        std::thread::spawn(|| keep_on_fast_cores("test"))
+            .join()
+            .unwrap();
     }
 
     #[test]
@@ -628,8 +768,14 @@ mod tests {
     fn translators_prefer_the_complex_the_frame_does_not_wait_on() {
         let sets: Vec<(u32, u8, u8)> = (0..32).map(|n| (256 + n, 0, n as u8 / 2)).collect();
         let fast: Vec<u32> = (256..272).collect();
-        assert_eq!(list_sets(&sets, &fast, true, 2), (272..288).collect::<Vec<u32>>());
-        assert_eq!(list_sets(&sets, &fast, true, 3), (272..288).collect::<Vec<u32>>());
+        assert_eq!(
+            list_sets(&sets, &fast, true, 2),
+            (272..288).collect::<Vec<u32>>()
+        );
+        assert_eq!(
+            list_sets(&sets, &fast, true, 3),
+            (272..288).collect::<Vec<u32>>()
+        );
         assert!(list_sets(&sets, &fast, false, 2).is_empty());
         assert_eq!(list_sets(&sets, &fast, false, 3), fast);
         // All alike: none to prefer.
@@ -651,7 +797,11 @@ mod tests {
         let handle = thread.as_raw_handle();
         let all = process_set();
         assert!(all != 0);
-        let set = |mask: usize| GROUP_AFFINITY { Mask: mask, Group: 0, Reserved: [0; 3] };
+        let set = |mask: usize| GROUP_AFFINITY {
+            Mask: mask,
+            Group: 0,
+            Reserved: [0; 3],
+        };
         let runs_on = || {
             let mut now = set(0);
             // SAFETY: a live thread and a record to fill in.
@@ -666,7 +816,10 @@ mod tests {
         assert_eq!(runs_on(), wanted(1));
         // Again: the title is told what it named, and each way of placing it
         // holds.
-        assert_eq!(title_names_processors(handle, set(2)).map(|b| b.Mask), Some(1));
+        assert_eq!(
+            title_names_processors(handle, set(2)).map(|b| b.Mask),
+            Some(1)
+        );
         let title = TITLE.lock().unwrap();
         let t = title.iter().find(|t| t.named.Mask == 2).expect("kept");
         assert!(title_place(t, 0, all, false) && runs_on() == 2);
@@ -674,14 +827,27 @@ mod tests {
         drop(title);
         go.send(()).unwrap();
         thread.join().unwrap();
-        assert!(title_names_processors(handle, set(1)).is_none() || title_named_processors(handle).is_some());
+        assert!(
+            title_names_processors(handle, set(1)).is_none()
+                || title_named_processors(handle).is_some()
+        );
     }
 
     #[test]
     fn the_lane_stands_level_with_the_titles_workers() {
         let of = |what| priority_of(part_of(what), true);
-        assert_eq!((of("victory-submit"), of("victory-wide"), of("victory-land")), (2, 1, 1));
-        assert_eq!((of("victory-relay"), of("victory-heap-sync"), of("victory-textures")), (1, 1, 0));
+        assert_eq!(
+            (of("victory-submit"), of("victory-wide"), of("victory-land")),
+            (2, 1, 1)
+        );
+        assert_eq!(
+            (
+                of("victory-relay"),
+                of("victory-heap-sync"),
+                of("victory-textures")
+            ),
+            (1, 1, 0)
+        );
         let before = |what| priority_of(part_of(what), false);
         assert_eq!((before("victory-submit"), before("victory-wide")), (1, 0));
     }
@@ -723,49 +889,70 @@ mod tests {
         let fast = fast_sets(&sets, false);
         let keep = |fast: &[u32]| {
             // SAFETY: this thread and the system's own set ids.
-            unsafe { SetThreadSelectedCpuSets(GetCurrentThread(), fast.as_ptr(), fast.len() as u32) };
+            unsafe {
+                SetThreadSelectedCpuSets(GetCurrentThread(), fast.as_ptr(), fast.len() as u32)
+            };
         };
-        for (free, raised) in [(false, false), (false, true), (true, false), (true, true), (false, false), (true, true)] {
+        for (free, raised) in [
+            (false, false),
+            (false, true),
+            (true, false),
+            (true, true),
+            (false, false),
+            (true, true),
+        ] {
             let stop = Arc::new(AtomicBool::new(false));
             let mut threads = Vec::new();
-            let mut load = |count: usize, mask: Option<usize>, priority: i32, percent: u64, ours: bool| {
-                for _ in 0..count {
-                    let (stop, fast) = (stop.clone(), fast.clone());
-                    let n = threads.len();
-                    threads.push(std::thread::spawn(move || {
-                        // SAFETY: this thread's own placing.
-                        unsafe {
-                            SetThreadPriority(GetCurrentThread(), priority);
-                            if let Some(mask) = mask {
-                                let on = title_set(mask, 0, all, free);
-                                let set = GROUP_AFFINITY { Mask: on, Group: 0, Reserved: [0; 3] };
-                                SetThreadGroupAffinity(GetCurrentThread(), &set, std::ptr::null_mut());
-                                if let Some(p) = title_ideal(n, all).filter(|_| free) {
-                                    SetThreadIdealProcessor(GetCurrentThread(), p);
+            let mut load =
+                |count: usize, mask: Option<usize>, priority: i32, percent: u64, ours: bool| {
+                    for _ in 0..count {
+                        let (stop, fast) = (stop.clone(), fast.clone());
+                        let n = threads.len();
+                        threads.push(std::thread::spawn(move || {
+                            // SAFETY: this thread's own placing.
+                            unsafe {
+                                SetThreadPriority(GetCurrentThread(), priority);
+                                if let Some(mask) = mask {
+                                    let on = title_set(mask, 0, all, free);
+                                    let set = GROUP_AFFINITY {
+                                        Mask: on,
+                                        Group: 0,
+                                        Reserved: [0; 3],
+                                    };
+                                    SetThreadGroupAffinity(
+                                        GetCurrentThread(),
+                                        &set,
+                                        std::ptr::null_mut(),
+                                    );
+                                    if let Some(p) = title_ideal(n, all).filter(|_| free) {
+                                        SetThreadIdealProcessor(GetCurrentThread(), p);
+                                    }
                                 }
                             }
-                        }
-                        if ours {
-                            keep(&fast);
-                        }
-                        // Pieces of 0.3 to 3 ms, the rest of the time asleep;
-                        // the share kept over the run.
-                        let mut x = n as u64 * 0x9E37_79B9 + 1;
-                        let began = Instant::now();
-                        let mut did = 0u64;
-                        while !stop.load(Relaxed) {
-                            x ^= x << 13;
-                            x ^= x >> 7;
-                            x ^= x << 17;
-                            let piece = 300 + x % 2700;
-                            spin(piece);
-                            did += piece;
-                            let due = Duration::from_micros(did * 100 / percent);
-                            std::thread::sleep(due.saturating_sub(began.elapsed()).max(Duration::from_micros(50)));
-                        }
-                    }));
-                }
-            };
+                            if ours {
+                                keep(&fast);
+                            }
+                            // Pieces of 0.3 to 3 ms, the rest of the time asleep;
+                            // the share kept over the run.
+                            let mut x = n as u64 * 0x9E37_79B9 + 1;
+                            let began = Instant::now();
+                            let mut did = 0u64;
+                            while !stop.load(Relaxed) {
+                                x ^= x << 13;
+                                x ^= x >> 7;
+                                x ^= x << 17;
+                                let piece = 300 + x % 2700;
+                                spin(piece);
+                                did += piece;
+                                let due = Duration::from_micros(did * 100 / percent);
+                                std::thread::sleep(
+                                    due.saturating_sub(began.elapsed())
+                                        .max(Duration::from_micros(50)),
+                                );
+                            }
+                        }));
+                    }
+                };
             load(8, Some(0xff), 2, 42, false);
             load(11, Some(0x1f00), 1, 24, false);
             load(4, Some(0x3fff), 1, 35, false);
@@ -773,14 +960,21 @@ mod tests {
             load(12, None, 0, 48, false);
             load(5, None, 0, 25, true);
             load(6, None, 0, 12, false);
-            let jobs = Arc::new((AtomicUsize::new(usize::MAX), AtomicUsize::new(0), Barrier::new(7), Barrier::new(7)));
+            let jobs = Arc::new((
+                AtomicUsize::new(usize::MAX),
+                AtomicUsize::new(0),
+                Barrier::new(7),
+                Barrier::new(7),
+            ));
             let mut helpers = Vec::new();
             for _ in 0..6 {
                 let (jobs, stop, fast) = (jobs.clone(), stop.clone(), fast.clone());
                 helpers.push(std::thread::spawn(move || {
                     keep(&fast);
                     // SAFETY: this thread's own priority.
-                    unsafe { SetThreadPriority(GetCurrentThread(), priority_of(Part::Helper, raised)) };
+                    unsafe {
+                        SetThreadPriority(GetCurrentThread(), priority_of(Part::Helper, raised))
+                    };
                     loop {
                         jobs.2.wait();
                         if stop.load(Acquire) {
@@ -799,7 +993,9 @@ mod tests {
                 move || {
                     keep(&fast);
                     // SAFETY: this thread's own priority.
-                    unsafe { SetThreadPriority(GetCurrentThread(), priority_of(Part::Lane, raised)) };
+                    unsafe {
+                        SetThreadPriority(GetCurrentThread(), priority_of(Part::Lane, raised))
+                    };
                     std::thread::sleep(Duration::from_millis(500));
                     let mut took: Vec<f64> = Vec::new();
                     for _ in 0..1200 {
@@ -846,11 +1042,18 @@ mod tests {
     fn the_largest_cache_is_fast_only_where_the_caches_differ() {
         // Two complexes, one with the stacked cache (9950X3D: 16 sets each).
         let sets = alike(32);
-        let l3: Vec<(u32, u32)> = (0..32).map(|i| (256 + i, if i < 16 { 96 * MB } else { 32 * MB })).collect();
+        let l3: Vec<(u32, u32)> = (0..32)
+            .map(|i| (256 + i, if i < 16 { 96 * MB } else { 32 * MB }))
+            .collect();
         assert_eq!(fast_by_cache(&sets, &l3), (256..272).collect::<Vec<_>>());
         // The stacked cache on the second complex: that one.
-        let flipped: Vec<(u32, u32)> = (0..32).map(|i| (256 + i, if i < 16 { 32 * MB } else { 96 * MB })).collect();
-        assert_eq!(fast_by_cache(&sets, &flipped), (272..288).collect::<Vec<_>>());
+        let flipped: Vec<(u32, u32)> = (0..32)
+            .map(|i| (256 + i, if i < 16 { 32 * MB } else { 96 * MB }))
+            .collect();
+        assert_eq!(
+            fast_by_cache(&sets, &flipped),
+            (272..288).collect::<Vec<_>>()
+        );
         // Two complexes alike (9950X): nothing.
         let even: Vec<(u32, u32)> = (0..32).map(|i| (256 + i, 32 * MB)).collect();
         assert!(fast_by_cache(&sets, &even).is_empty());
@@ -861,7 +1064,9 @@ mod tests {
         assert!(fast_by_cache(&sets, &[]).is_empty());
         assert!(fast_by_cache(&sets, &l3[..16]).is_empty());
         // A larger cache of under eight sets: nothing.
-        let few: Vec<(u32, u32)> = (0..32).map(|i| (256 + i, if i < 4 { 64 * MB } else { 32 * MB })).collect();
+        let few: Vec<(u32, u32)> = (0..32)
+            .map(|i| (256 + i, if i < 4 { 64 * MB } else { 32 * MB }))
+            .collect();
         assert!(fast_by_cache(&sets, &few).is_empty());
     }
 
@@ -871,13 +1076,17 @@ mod tests {
         // first complex. The submitting thread's core is its last core, not
         // the processor's last (core 15, on the other complex).
         let sets = alike(32);
-        let l3: Vec<(u32, u32)> = (0..32).map(|i| (256 + i, if i < 16 { 96 * MB } else { 32 * MB })).collect();
+        let l3: Vec<(u32, u32)> = (0..32)
+            .map(|i| (256 + i, if i < 16 { 96 * MB } else { 32 * MB }))
+            .collect();
         let fast = fast_by_cache(&sets, &l3);
         let (own, others) = one_core(&sets, &fast).unwrap();
         assert!(own.iter().all(|id| fast.contains(id)));
         assert_eq!((own, others.len()), (vec![270, 271], 30));
         // The stacked cache on the second complex: its last core.
-        let flipped: Vec<(u32, u32)> = (0..32).map(|i| (256 + i, if i < 16 { 32 * MB } else { 96 * MB })).collect();
+        let flipped: Vec<(u32, u32)> = (0..32)
+            .map(|i| (256 + i, if i < 16 { 32 * MB } else { 96 * MB }))
+            .collect();
         let (own, _) = one_core(&sets, &fast_by_cache(&sets, &flipped)).unwrap();
         assert_eq!(own, vec![286, 287]);
         // Nothing fast (all alike): by class, as before.
@@ -889,8 +1098,10 @@ mod tests {
     fn two_kinds_of_cores_still_go_by_their_class() {
         // Eight fast cores (two sets each) and eight slow ones, the caches
         // told to differ too: the class decides, whatever the caches say.
-        let sets: Vec<(u32, u8, u8)> =
-            (0..16).map(|n| (n, 1, n as u8 / 2 * 2)).chain((16..24).map(|n| (n, 0, n as u8))).collect();
+        let sets: Vec<(u32, u8, u8)> = (0..16)
+            .map(|n| (n, 1, n as u8 / 2 * 2))
+            .chain((16..24).map(|n| (n, 0, n as u8)))
+            .collect();
         assert_eq!(fast_sets(&sets, true), (0..16).collect::<Vec<_>>());
         assert_eq!(fast_sets(&sets, false), (0..16).collect::<Vec<_>>());
     }

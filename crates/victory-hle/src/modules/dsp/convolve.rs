@@ -661,8 +661,8 @@ impl Convolver {
             re[..bins].fill(0.0);
             im[..bins].fill(0.0);
             #[cfg(target_arch = "x86_64")]
-            let use_avx2 =
-                std::arch::is_x86_feature_detected!("avx2") && std::arch::is_x86_feature_detected!("fma");
+            let use_avx2 = std::arch::is_x86_feature_detected!("avx2")
+                && std::arch::is_x86_feature_detected!("fma");
             for k in 0..self.parts {
                 let x = ((self.at + k) % self.parts) * bins;
                 let hk = k * bins;

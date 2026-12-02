@@ -37,11 +37,13 @@ use crate::shadow::Shadow;
 /// declared to write (for a run that is to settle the question); `0` nothing.
 pub(super) fn stage() -> u32 {
     static STAGE: OnceLock<u32> = OnceLock::new();
-    *STAGE.get_or_init(|| match std::env::var("VICTORY_EARLY_READS").ok().as_deref() {
-        Some("0") => 0,
-        Some("2") => 2,
-        _ => 1,
-    })
+    *STAGE.get_or_init(
+        || match std::env::var("VICTORY_EARLY_READS").ok().as_deref() {
+            Some("0") => 0,
+            Some("2") => 2,
+            _ => 1,
+        },
+    )
 }
 
 /// Whether the lists note which program is bound where in their steps
@@ -74,7 +76,8 @@ const STEP_EARLIER: usize = 7;
 /// Since the last frame-rate line, by kind; those of memory shaders write in
 /// place (the title's heap of 32-bit addresses, declared whole by a view of
 /// all of it) apart.
-static COUNTS: [[AtomicU64; KINDS.len()]; 2] = [const { [const { AtomicU64::new(0) }; KINDS.len()] }; 2];
+static COUNTS: [[AtomicU64; KINDS.len()]; 2] =
+    [const { [const { AtomicU64::new(0) }; KINDS.len()] }; 2];
 
 /// Since the start, by kind (the tests').
 #[cfg(test)]
@@ -120,8 +123,16 @@ impl Programs {
     /// of them and the last.
     #[cfg(feature = "diagnostics")]
     pub(super) fn said(&self) -> String {
-        let name = |b: Option<&(u32, usize)>| b.and_then(|b| self.names.get(&b.1)).map_or("", String::as_str);
-        format!("{} from {} to {}", self.bound.len(), name(self.bound.first()), name(self.bound.last()))
+        let name = |b: Option<&(u32, usize)>| {
+            b.and_then(|b| self.names.get(&b.1))
+                .map_or("", String::as_str)
+        };
+        format!(
+            "{} from {} to {}",
+            self.bound.len(),
+            name(self.bound.first()),
+            name(self.bound.last())
+        )
     }
 
     /// What was bound at `step`.
@@ -130,8 +141,11 @@ impl Programs {
             return String::new();
         }
         let i = self.bound.partition_point(|b| b.0 as usize <= step);
-        let name = i.checked_sub(1).and_then(|i| self.names.get(&self.bound[i].1));
-        name.cloned().unwrap_or_else(|| "no program of the title's".to_owned())
+        let name = i
+            .checked_sub(1)
+            .and_then(|i| self.names.get(&self.bound[i].1));
+        name.cloned()
+            .unwrap_or_else(|| "no program of the title's".to_owned())
     }
 
     /// Empties the recorded bindings while keeping modest collection
@@ -172,7 +186,10 @@ pub(super) struct Unlanded {
     all: Vec<(usize, usize)>,
     /// How many of `writes` are in `all`.
     joined: usize,
-    seen: std::collections::HashSet<(usize, usize, usize), std::hash::BuildHasherDefault<AddressHash>>,
+    seen: std::collections::HashSet<
+        (usize, usize, usize),
+        std::hash::BuildHasherDefault<AddressHash>,
+    >,
 }
 
 /// The copies at their place of flights in the air. (Title memory has what it
@@ -222,8 +239,13 @@ pub(super) fn read_elsewhere(line: &Line, runs: &[&HostList]) -> bool {
     // From, to, the host copy.
     let mut writes: Vec<(usize, usize, usize)> = {
         let kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
-        let wanted = |k: &&Kept| (asked > 0 || k.through) && !k.taken && touches(&line.written, k.from, k.to);
-        kept.iter().filter(wanted).map(|k| (k.from, k.to, k.copy)).collect()
+        let wanted = |k: &&Kept| {
+            (asked > 0 || k.through) && !k.taken && touches(&line.written, k.from, k.to)
+        };
+        kept.iter()
+            .filter(wanted)
+            .map(|k| (k.from, k.to, k.copy))
+            .collect()
     };
     if asked > 1 {
         let taken = taken_copies();
@@ -250,8 +272,16 @@ pub(super) fn read_elsewhere(line: &Line, runs: &[&HostList]) -> bool {
 fn taken_copies() -> std::collections::HashSet<(usize, usize, usize)> {
     let kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     // (A range that title memory did not take from a later copy is not here.)
-    let left: std::collections::HashSet<_> = kept.iter().filter(|k| !k.taken).map(|k| (k.from, k.to, k.copy)).collect();
-    kept.iter().filter(|k| k.taken).map(|k| (k.from, k.to, k.copy)).filter(|k| !left.contains(k)).collect()
+    let left: std::collections::HashSet<_> = kept
+        .iter()
+        .filter(|k| !k.taken)
+        .map(|k| (k.from, k.to, k.copy))
+        .collect();
+    kept.iter()
+        .filter(|k| k.taken)
+        .map(|k| (k.from, k.to, k.copy))
+        .filter(|k| !left.contains(k))
+        .collect()
 }
 
 /// Whether `runs` bring up to date, through another host copy, bytes that
@@ -263,13 +293,20 @@ fn reads_any(writes: &[(usize, usize, usize)], runs: &[&HostList], steps: bool) 
     runs.iter().any(|list| {
         list.deferred().copies.iter().any(|step| match step {
             &Step::Host(_, (from, to)) => steps && touches(&all, from, to),
-            Step::Refresh(shadow, at, len) if touches(&all, *at, *at + *len) && !shadow.in_place() => {
+            Step::Refresh(shadow, at, len)
+                if touches(&all, *at, *at + *len) && !shadow.in_place() =>
+            {
                 let own = Arc::as_ptr(shadow) as usize;
                 let (at, to) = (*at, *at + *len);
-                writes.iter().filter(|w| w.2 != own && w.0 < to && at < w.1).any(|w| {
-                    // (Not where the flights write this copy there as well.)
-                    !writes.iter().any(|o| o.2 == own && o.0 <= w.0.max(at) && w.1.min(to) <= o.1)
-                })
+                writes
+                    .iter()
+                    .filter(|w| w.2 != own && w.0 < to && at < w.1)
+                    .any(|w| {
+                        // (Not where the flights write this copy there as well.)
+                        !writes
+                            .iter()
+                            .any(|o| o.2 == own && o.0 <= w.0.max(at) && w.1.min(to) <= o.1)
+                    })
             }
             _ => false,
         })
@@ -287,7 +324,9 @@ pub(super) fn joined_elsewhere(ahead: &[&HostList], next: &[&HostList]) -> bool 
     for list in ahead {
         for step in &list.deferred().copies {
             match step {
-                Step::Placed(p) => writes.push((p.dst, p.dst + p.len, Arc::as_ptr(&p.shadow) as usize)),
+                Step::Placed(p) => {
+                    writes.push((p.dst, p.dst + p.len, Arc::as_ptr(&p.shadow) as usize))
+                }
                 Step::GpuWrite(shadow, at, len) if asked > 1 && !shadow.in_place() => {
                     writes.push((*at, *at + *len, Arc::as_ptr(shadow) as usize));
                 }
@@ -326,7 +365,9 @@ fn cut(runs: &[&HostList]) -> Option<usize> {
         let deferred = list.deferred();
         let reads = |step: &Step| match step {
             &Step::Fill(_, src, len, _) => touches(&written, src, src + len),
-            &Step::Copy(dst, src, len) => touches(&written, src, src + len) || touches(&written, dst, dst + len),
+            &Step::Copy(dst, src, len) => {
+                touches(&written, src, src + len) || touches(&written, dst, dst + len)
+            }
             Step::Texture(upload) => {
                 let (at, len) = upload.staging.memory();
                 touches(&written, at, at + len)
@@ -365,19 +406,21 @@ impl Unlanded {
             if stage() == 0 {
                 return out;
             }
-            out.writes.extend(kept.iter().filter(|k| !k.taken).map(|k| Write {
-                from: k.from,
-                to: k.to,
-                copy: k.copy,
-                span: k.span,
-                in_place: false,
-                flying: true,
-                placed: true,
-                by: String::new(),
-            }));
+            out.writes
+                .extend(kept.iter().filter(|k| !k.taken).map(|k| Write {
+                    from: k.from,
+                    to: k.to,
+                    copy: k.copy,
+                    span: k.span,
+                    in_place: false,
+                    flying: true,
+                    placed: true,
+                    by: String::new(),
+                }));
         }
         if stage() > 1 {
-            out.seen.extend(kept(written).iter().map(|k| (k.from, k.to, k.copy)));
+            out.seen
+                .extend(kept(written).iter().map(|k| (k.from, k.to, k.copy)));
             let line = line();
             let mut add = |shadow: Option<&Arc<Shadow>>, (from, to): (usize, usize)| {
                 let copy = shadow.map_or(0, |s| Arc::as_ptr(s) as usize);
@@ -394,11 +437,16 @@ impl Unlanded {
                     });
                 }
             };
-            card_steps::writers(&line.line).iter().for_each(|w| add(w.shadow(), w.range()));
+            card_steps::writers(&line.line)
+                .iter()
+                .for_each(|w| add(w.shadow(), w.range()));
             line.landing.iter().for_each(|w| add(w.shadow(), w.range()));
             for item in &line.line {
                 if let Late::Run(flight) = item {
-                    flight.texture_back_ranges.iter().for_each(|&r| add(None, r));
+                    flight
+                        .texture_back_ranges
+                        .iter()
+                        .for_each(|&r| add(None, r));
                 }
             }
             drop(line);
@@ -408,13 +456,28 @@ impl Unlanded {
     }
 
     /// A copy at its place; `taken`: title memory took it.
-    pub(super) fn placed(&mut self, p: &place::Placed, taken: bool, programs: &Programs, step: usize) {
-        if taken && stage() < 2 && place::others() < 2 || stage() == 0 && place::others() == 0 && !p.through {
+    pub(super) fn placed(
+        &mut self,
+        p: &place::Placed,
+        taken: bool,
+        programs: &Programs,
+        step: usize,
+    ) {
+        if taken && stage() < 2 && place::others() < 2
+            || stage() == 0 && place::others() == 0 && !p.through
+        {
             return;
         }
         let (copy, span) = (Arc::as_ptr(&p.shadow) as usize, p.shadow.span());
         let (from, to, through) = (p.dst, p.dst + p.len, p.through);
-        KEPT.lock().unwrap_or_else(|e| e.into_inner()).push(Kept { from, to, copy, span, through, taken });
+        KEPT.lock().unwrap_or_else(|e| e.into_inner()).push(Kept {
+            from,
+            to,
+            copy,
+            span,
+            through,
+            taken,
+        });
         if stage() > 0 && !taken {
             self.writes.push(Write {
                 from,
@@ -431,7 +494,14 @@ impl Unlanded {
 
     /// Shaders of the list write `[at, at + len)` through `shadow`. (Not for
     /// the writes a copy at its place declares: [`of_a_copy`].)
-    pub(super) fn written(&mut self, shadow: &Arc<Shadow>, at: usize, len: usize, programs: &Programs, step: usize) {
+    pub(super) fn written(
+        &mut self,
+        shadow: &Arc<Shadow>,
+        at: usize,
+        len: usize,
+        programs: &Programs,
+        step: usize,
+    ) {
         let copy = Arc::as_ptr(shadow) as usize;
         if stage() < 2 || !self.seen.insert((copy, at, at + len)) {
             return;
@@ -459,17 +529,31 @@ impl Unlanded {
     }
 
     /// `[at, at + len)` of `shadow` is brought up to date.
-    pub(super) fn refreshed(&mut self, shadow: &Arc<Shadow>, at: usize, len: usize, programs: &Programs, step: usize) {
+    pub(super) fn refreshed(
+        &mut self,
+        shadow: &Arc<Shadow>,
+        at: usize,
+        len: usize,
+        programs: &Programs,
+        step: usize,
+    ) {
         if self.writes.is_empty() || !self.meets(at, at + len) || shadow.in_place() {
             return;
         }
         let own = Arc::as_ptr(shadow) as usize;
-        let others = || self.writes.iter().rev().filter(|w| w.copy != own && w.from < at + len && at < w.to);
+        let others = || {
+            self.writes
+                .iter()
+                .rev()
+                .filter(|w| w.copy != own && w.from < at + len && at < w.to)
+        };
         // (Not where this copy is written as well: its bytes there are the
         // card's, whatever title memory holds.)
         let itself = |w: &Write| {
             let (from, to) = (w.from.max(at), w.to.min(at + len));
-            self.writes.iter().any(|o| o.copy == own && o.from <= from && to <= o.to)
+            self.writes
+                .iter()
+                .any(|o| o.copy == own && o.from <= from && to <= o.to)
         };
         // (What a copy at its place put first: its flight declared it too.)
         let found = || others().filter(|w| !itself(w));
@@ -508,7 +592,13 @@ impl Unlanded {
         let early = |w: &&Write| w.from < to && from < w.to && !w.placed && (host || !w.flying);
         if let Some(w) = self.writes.iter().rev().find(early) {
             let kind = if w.flying { STEP_FLYING } else { kind };
-            say(kind, w, (from, to - from), (from as u64, (to - from) as u64), &programs.at(step));
+            say(
+                kind,
+                w,
+                (from, to - from),
+                (from as u64, (to - from) as u64),
+                &programs.at(step),
+            );
         }
     }
 }
@@ -551,7 +641,12 @@ fn say(kind: usize, w: &Write, read: (usize, usize), reader: (u64, u64), by: &st
         so_far = *n,
         frame = crate::frame::current(),
         write = format_args!("{:#x}+{:#x}", w.from, w.to - w.from),
-        through = format_args!("{:#x}+{:#x}{}", w.span.0, w.span.1, if w.in_place { " in place" } else { "" }),
+        through = format_args!(
+            "{:#x}+{:#x}{}",
+            w.span.0,
+            w.span.1,
+            if w.in_place { " in place" } else { "" }
+        ),
         by = w.by,
         read = format_args!("{:#x}+{:#x}", read.0, read.1),
         of = format_args!("{:#x}+{:#x}", reader.0, reader.1),
@@ -572,14 +667,21 @@ pub(super) fn log(frames: f64) {
             cut as f64 / frames
         );
     }
-    let t: [[u64; KINDS.len()]; 2] = [0, 1].map(|p: usize| COUNTS[p].each_ref().map(|c| c.swap(0, Ordering::Relaxed)));
+    let t: [[u64; KINDS.len()]; 2] =
+        [0, 1].map(|p: usize| COUNTS[p].each_ref().map(|c| c.swap(0, Ordering::Relaxed)));
     if stage() < 2 && t.iter().flatten().all(|&n| n == 0) {
         return;
     }
     let line = |t: &[u64; KINDS.len()]| {
         let found = t.iter().zip(KINDS).filter(|(n, _)| **n > 0);
-        let some: Vec<String> = found.map(|(&n, what)| format!("{:.2} {what}", n as f64 / frames)).collect();
-        if some.is_empty() { "none".to_owned() } else { some.join("; ") }
+        let some: Vec<String> = found
+            .map(|(&n, what)| format!("{:.2} {what}", n as f64 / frames))
+            .collect();
+        if some.is_empty() {
+            "none".to_owned()
+        } else {
+            some.join("; ")
+        }
     };
     tracing::info!(
         "read too early per frame (VICTORY_EARLY_READS={}): {}; of memory shaders write in place: {}",

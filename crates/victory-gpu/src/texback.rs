@@ -57,8 +57,7 @@ fn kinds() -> &'static [(u64, u32, u32)] {
 /// Whether title texture `resource` is of a kind copied back.
 pub(crate) fn wanted(resource: This) -> bool {
     let kinds = kinds();
-    !kinds.is_empty()
-        && crate::resource::texture_kind(resource).is_some_and(|k| kinds.contains(&k))
+    !kinds.is_empty() && crate::resource::texture_kind(resource).is_some_and(|k| kinds.contains(&k))
 }
 
 /// An outstanding write to a specific allocation. Mapping and resource
@@ -86,7 +85,11 @@ struct Tickets {
     longest: usize,
 }
 
-static TICKETS: Mutex<Tickets> = Mutex::new(Tickets { by_at: std::collections::BTreeMap::new(), next: 0, longest: 0 });
+static TICKETS: Mutex<Tickets> = Mutex::new(Tickets {
+    by_at: std::collections::BTreeMap::new(),
+    next: 0,
+    longest: 0,
+});
 static TRACKING: AtomicBool = AtomicBool::new(false);
 const PRUNE_EVERY: u64 = 256;
 
@@ -103,11 +106,19 @@ fn track(owner: usize, at: usize, end: usize) -> Arc<Ticket> {
 
 /// [`track`] in [`TICKETS`].
 fn track_by_at(owner: usize, at: usize, end: usize) -> Arc<Ticket> {
-    let ticket = Arc::new(Ticket { owner, at, end, valid: AtomicBool::new(true) });
+    let ticket = Arc::new(Ticket {
+        owner,
+        at,
+        end,
+        valid: AtomicBool::new(true),
+    });
     let mut tickets = TICKETS.lock().unwrap_or_else(|e| e.into_inner());
     tickets.next += 1;
     if tickets.next.is_multiple_of(PRUNE_EVERY) {
-        tickets.by_at.retain(|_, weak| weak.upgrade().is_some_and(|t| t.valid.load(Ordering::Relaxed)));
+        tickets.by_at.retain(|_, weak| {
+            weak.upgrade()
+                .is_some_and(|t| t.valid.load(Ordering::Relaxed))
+        });
     }
     let id = tickets.next;
     tickets.longest = tickets.longest.max(end.saturating_sub(at));
@@ -118,7 +129,11 @@ fn track_by_at(owner: usize, at: usize, end: usize) -> Arc<Ticket> {
 
 /// Makes invalid the tickets in `keys` (by [`Tickets::by_at`]) that `matches`
 /// says, and takes them and the dead ones out.
-fn invalidate_in(tickets: &mut Tickets, keys: Vec<(usize, u64)>, matches: impl Fn(&Ticket) -> bool) {
+fn invalidate_in(
+    tickets: &mut Tickets,
+    keys: Vec<(usize, u64)>,
+    matches: impl Fn(&Ticket) -> bool,
+) {
     for key in keys {
         let gone = match tickets.by_at.get(&key).and_then(Weak::upgrade) {
             Some(ticket) if matches(&ticket) => {
@@ -159,7 +174,11 @@ fn replaced_by_at(at: usize) {
         return;
     }
     let mut tickets = TICKETS.lock().unwrap_or_else(|e| e.into_inner());
-    let keys: Vec<(usize, u64)> = tickets.by_at.range((at, 0)..=(at, u64::MAX)).map(|(k, _)| *k).collect();
+    let keys: Vec<(usize, u64)> = tickets
+        .by_at
+        .range((at, 0)..=(at, u64::MAX))
+        .map(|(k, _)| *k)
+        .collect();
     invalidate_in(&mut tickets, keys, |ticket| ticket.at == at);
 }
 
@@ -179,8 +198,14 @@ fn remapped_by_at(at: usize, len: usize) {
     let mut tickets = TICKETS.lock().unwrap_or_else(|e| e.into_inner());
     // Those that start before `end` and late enough to reach past `at`.
     let from = at.saturating_sub(tickets.longest);
-    let keys: Vec<(usize, u64)> = tickets.by_at.range((from, 0)..(end, 0)).map(|(k, _)| *k).collect();
-    invalidate_in(&mut tickets, keys, |ticket| at < ticket.end && ticket.at < end);
+    let keys: Vec<(usize, u64)> = tickets
+        .by_at
+        .range((from, 0)..(end, 0))
+        .map(|(k, _)| *k)
+        .collect();
+    invalidate_in(&mut tickets, keys, |ticket| {
+        at < ticket.end && ticket.at < end
+    });
 }
 
 /// Copies asked for while a change of mapping was under way, not waited for
@@ -204,7 +229,11 @@ impl Target {
             let (layout, at, size) = crate::resource::title_texture(resource)?;
             let end = at.checked_add(size).filter(|&end| at != 0 && end > at)?;
             let ticket = legacy::track(resource as usize, at, end);
-            return Some(Self { copy, layout, ticket });
+            return Some(Self {
+                copy,
+                layout,
+                ticket,
+            });
         }
         // The change of mapping under way, if any, is not waited for
         // (`VICTORY_TEXBACK_NOWAIT`, on; 0: waited for, as before). The
@@ -234,10 +263,16 @@ impl Target {
         if reading.is_none() && (changes % 2 == 1 || crate::watch::changes() != changes) {
             AMID_CHANGE.fetch_add(1, Ordering::Relaxed);
         }
-        Some(Self { copy, layout, ticket })
+        Some(Self {
+            copy,
+            layout,
+            ticket,
+        })
     }
 
-    pub(crate) fn owner(&self) -> usize { self.ticket.owner }
+    pub(crate) fn owner(&self) -> usize {
+        self.ticket.owner
+    }
 }
 
 /// The readback resources and the allocation the pixels belong to.
@@ -300,18 +335,29 @@ pub(crate) fn record(list: &ID3D12GraphicsCommandList, target: Target) -> Option
             // SAFETY: a borrowed pointer the location never releases.
             pResource: unsafe { std::mem::transmute_copy(into) },
             Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
-            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: *footprint },
+            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                PlacedFootprint: *footprint,
+            },
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {
             // SAFETY: as above.
             pResource: unsafe { std::mem::transmute_copy(texture) },
             Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: i as u32 },
+            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                SubresourceIndex: i as u32,
+            },
         };
         // SAFETY: an open list; the texture is in the copy-source state.
         unsafe { list.CopyTextureRegion(&to, 0, 0, 0, &from, None) };
     }
-    Some(Back { buffer, footprints, rows, mips, layout: target.layout, ticket: target.ticket })
+    Some(Back {
+        buffer,
+        footprints,
+        rows,
+        mips,
+        layout: target.layout,
+        ticket: target.ticket,
+    })
 }
 
 /// What a texture copied back needs to be tiled into title memory, taken out
@@ -342,7 +388,6 @@ struct Tiled {
     landing: Option<Landing>,
 }
 
-
 /// Whether a texture copied back is tiled in on a thread of its own when the
 /// runtime is changing a mapping (`VICTORY_TEXBACK_ASIDE`, on; `0`: the relay
 /// waits for the mapping, as before). The relay landed every flight behind
@@ -354,7 +399,8 @@ fn aside() -> bool {
 }
 
 /// Landings waiting for the mapping lock, in order.
-static WAITING: Mutex<std::collections::VecDeque<Tiled>> = Mutex::new(std::collections::VecDeque::new());
+static WAITING: Mutex<std::collections::VecDeque<Tiled>> =
+    Mutex::new(std::collections::VecDeque::new());
 static WAITING_MOVED: std::sync::Condvar = std::sync::Condvar::new();
 /// Landings handed to that thread since the start.
 static ASIDE: AtomicU64 = AtomicU64::new(0);
@@ -367,8 +413,17 @@ static SUPERSEDED: AtomicU64 = AtomicU64::new(0);
 /// tickets kept now.
 pub fn waiting_now() -> [u64; 4] {
     let waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner()).len() as u64;
-    let tickets = TICKETS.lock().unwrap_or_else(|e| e.into_inner()).by_at.len() as u64;
-    [waiting, ASIDE.load(Ordering::Relaxed), SUPERSEDED.load(Ordering::Relaxed), tickets]
+    let tickets = TICKETS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .by_at
+        .len() as u64;
+    [
+        waiting,
+        ASIDE.load(Ordering::Relaxed),
+        SUPERSEDED.load(Ordering::Relaxed),
+        tickets,
+    ]
 }
 
 /// Once the list has run, tile its texels back into the same title allocation.
@@ -377,11 +432,16 @@ pub(crate) fn land(back: &Back) {
     if crate::soft::streaming_1155() {
         return legacy::land(back);
     }
-    let Some(landing) = take(back).and_then(tile) else { return };
+    let Some(landing) = take(back).and_then(tile) else {
+        return;
+    };
     if !aside() {
         let asking = std::time::Instant::now();
         let mapping = crate::watch::title_memory_reading();
-        crate::land::count(crate::land::stat::TEXBACK_WAIT_US, asking.elapsed().as_micros() as u64);
+        crate::land::count(
+            crate::land::stat::TEXBACK_WAIT_US,
+            asking.elapsed().as_micros() as u64,
+        );
         return land_now(&landing, mapping);
     }
     // In order: none goes ahead of those already waiting.
@@ -410,7 +470,9 @@ pub(crate) fn land(back: &Back) {
     let n = ASIDE.fetch_add(1, Ordering::Relaxed) + 1;
     static STARTED: std::sync::Once = std::sync::Once::new();
     STARTED.call_once(|| {
-        let _ = std::thread::Builder::new().name("victory-texback".into()).spawn(lander);
+        let _ = std::thread::Builder::new()
+            .name("victory-texback".into())
+            .spawn(lander);
     });
     if n == 1 || n.is_power_of_two() {
         tracing::info!(
@@ -429,12 +491,17 @@ fn lander() {
                 if let Some(landing) = waiting.pop_front() {
                     break landing;
                 }
-                waiting = WAITING_MOVED.wait(waiting).unwrap_or_else(|e| e.into_inner());
+                waiting = WAITING_MOVED
+                    .wait(waiting)
+                    .unwrap_or_else(|e| e.into_inner());
             }
         };
         let asking = std::time::Instant::now();
         let mapping = crate::watch::title_memory_reading();
-        crate::land::count(crate::land::stat::TEXBACK_WAIT_US, asking.elapsed().as_micros() as u64);
+        crate::land::count(
+            crate::land::stat::TEXBACK_WAIT_US,
+            asking.elapsed().as_micros() as u64,
+        );
         land_now(&landing, mapping);
     }
 }
@@ -445,7 +512,10 @@ fn take(back: &Back) -> Option<Landing> {
         .footprints
         .iter()
         .zip(&back.rows)
-        .map(|(f, &rows)| f.Offset as usize + f.Footprint.RowPitch as usize * rows as usize * f.Footprint.Depth as usize)
+        .map(|(f, &rows)| {
+            f.Offset as usize
+                + f.Footprint.RowPitch as usize * rows as usize * f.Footprint.Depth as usize
+        })
         .max()?;
     let mut data = std::ptr::null_mut();
     // SAFETY: our read-back buffer, written by the list that has run; the
@@ -468,14 +538,16 @@ fn take(back: &Back) -> Option<Landing> {
     })
 }
 
-
 static STALE: AtomicU64 = AtomicU64::new(0);
 
 /// A copy dropped because its title memory changed.
 fn stale() {
     let skipped = STALE.fetch_add(1, Ordering::Relaxed) + 1;
     if skipped.is_power_of_two() {
-        tracing::info!(skipped, "skipping texture readbacks whose title allocation changed");
+        tracing::info!(
+            skipped,
+            "skipping texture readbacks whose title allocation changed"
+        );
     }
 }
 
@@ -493,10 +565,18 @@ fn tile(landing: Landing) -> Option<Tiled> {
     }
     let ticket = landing.ticket.clone();
     if !tile_first() {
-        return Some(Tiled { ticket, bytes: None, landing: Some(landing) });
+        return Some(Tiled {
+            ticket,
+            bytes: None,
+            landing: Some(landing),
+        });
     }
     let bytes = tile_bytes(&landing)?;
-    Some(Tiled { ticket, bytes: Some(bytes), landing: None })
+    Some(Tiled {
+        ticket,
+        bytes: Some(bytes),
+        landing: None,
+    })
 }
 
 /// Reads the title bytes the subresources do not cover and tiles the
@@ -514,10 +594,18 @@ fn tile_bytes(landing: &Landing) -> Option<Vec<u8>> {
         let f = footprint.Footprint;
         let pitch = f.RowPitch as usize;
         let len = pitch * rows as usize * f.Depth as usize;
-        let linear = landing.linear.get(footprint.Offset as usize..footprint.Offset as usize + len)?;
-        if let Err(e) = landing.layout.tile(&mut tiled, mip, slice, linear, pitch, pitch * rows as usize) {
+        let linear = landing
+            .linear
+            .get(footprint.Offset as usize..footprint.Offset as usize + len)?;
+        if let Err(e) =
+            landing
+                .layout
+                .tile(&mut tiled, mip, slice, linear, pitch, pitch * rows as usize)
+        {
             static ONCE: std::sync::Once = std::sync::Once::new();
-            ONCE.call_once(|| tracing::warn!(?e, mip, slice, "a texture copied back could not be tiled"));
+            ONCE.call_once(|| {
+                tracing::warn!(?e, mip, slice, "a texture copied back could not be tiled")
+            });
             return None;
         }
     }
@@ -536,7 +624,9 @@ fn land_now(tiled: &Tiled, _mapping: crate::watch::Reading) {
             if !landing.ticket.valid.load(Ordering::Acquire) {
                 return stale();
             }
-            let Some(bytes) = tile_bytes(landing) else { return };
+            let Some(bytes) = tile_bytes(landing) else {
+                return;
+            };
             late = bytes;
             &late
         }
@@ -587,11 +677,26 @@ mod tests {
         remapped_by_at(0x80_0000, 0x1000);
         assert!(!long.valid.load(Ordering::Acquire));
         assert!(other.valid.load(Ordering::Acquire));
-        let key = |t: &Arc<Ticket>| TICKETS.lock().unwrap().by_at.values().any(|w| w.upgrade().is_some_and(|x| Arc::ptr_eq(&x, t)));
+        let key = |t: &Arc<Ticket>| {
+            TICKETS
+                .lock()
+                .unwrap()
+                .by_at
+                .values()
+                .any(|w| w.upgrade().is_some_and(|x| Arc::ptr_eq(&x, t)))
+        };
         assert!(!key(&long));
         assert!(key(&other));
         drop(other);
         remapped_by_at(0x95_0000, 0x1000);
-        assert!(TICKETS.lock().unwrap().by_at.range((0x95_0000, 0)..=(0x95_0000, u64::MAX)).next().is_none());
+        assert!(
+            TICKETS
+                .lock()
+                .unwrap()
+                .by_at
+                .range((0x95_0000, 0)..=(0x95_0000, u64::MAX))
+                .next()
+                .is_none()
+        );
     }
 }

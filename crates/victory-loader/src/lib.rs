@@ -32,24 +32,24 @@ pub mod glass_ssr;
 #[cfg(windows)]
 mod minidump;
 pub mod prepare;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod profile;
 pub(crate) mod publish;
+pub mod queue_hook;
 pub mod resolution;
 pub mod resolve;
 pub mod rt_preset;
-pub mod stream_limits;
-pub mod queue_hook;
 pub mod settings_hook;
-pub mod stream_pump;
-pub mod submit_merge;
-pub mod title_quality;
-#[cfg(all(windows, feature = "diagnostics"))]
-mod profile;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod stacks;
+pub mod stream_limits;
+pub mod stream_pump;
+pub mod submit_merge;
 #[cfg(windows)]
 mod threads;
 #[cfg(windows)]
 mod thunks;
+pub mod title_quality;
 #[cfg(windows)]
 mod tls;
 /// The title's TLS index and its rewritten TLS-array loads, for code of
@@ -57,24 +57,24 @@ mod tls;
 #[cfg(windows)]
 pub use tls::{image_tls_index, is_redirected_load, is_tls_load, redirect_code, same_code};
 #[cfg(windows)]
-pub mod write_sites;
-#[cfg(windows)]
 mod windows;
+#[cfg(windows)]
+pub mod write_sites;
 
+#[cfg(all(windows, feature = "diagnostics"))]
+pub use crash::save_on_crash;
 #[cfg(windows)]
 pub use crash::{
     locate, log_crash, log_crashes_to, note_title_output, report_crashes, report_unhandled,
 };
 #[cfg(windows)]
 pub use minidump::{watch_for_hangs, write_dumps_to};
-#[cfg(all(windows, feature = "diagnostics"))]
-pub use crash::save_on_crash;
 pub use prepare::{PrepareError, PreparedImage, prepare};
+#[cfg(all(windows, feature = "diagnostics"))]
+pub use profile::profile_on_schedule;
 pub use resolve::{ImportResolver, Provenance, Resolution};
 #[cfg(all(windows, feature = "diagnostics"))]
 pub use stacks::{dump_stacks, dump_stacks_on_schedule};
-#[cfg(all(windows, feature = "diagnostics"))]
-pub use profile::profile_on_schedule;
 #[cfg(windows)]
 pub use threads::{disable_thread_calls, set_before_thread_shutdown};
 #[cfg(windows)]

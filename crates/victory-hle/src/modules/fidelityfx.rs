@@ -234,13 +234,26 @@ const OTHER_KEPT: u32 = 240;
 fn chain(of: &CreateUpscale, host: &Host, id: u64) -> CreateChain {
     let mut description = Box::new(*of);
     let mut backend = Box::new(Backend {
-        header: Header { kind: HOST_BACKEND, next: null_mut() },
+        header: Header {
+            kind: HOST_BACKEND,
+            next: null_mut(),
+        },
         device: host.device.as_raw(),
     });
-    let mut version = Box::new(OverrideVersion { header: Header { kind: OVERRIDE_VERSION, next: null_mut() }, id });
+    let mut version = Box::new(OverrideVersion {
+        header: Header {
+            kind: OVERRIDE_VERSION,
+            next: null_mut(),
+        },
+        id,
+    });
     backend.header.next = &raw mut version.header;
     description.header.next = &raw mut backend.header;
-    CreateChain { description, _backend: backend, _version: version }
+    CreateChain {
+        description,
+        _backend: backend,
+        _version: version,
+    }
 }
 
 /// The provider the menu wants now, if it is not the title's context's.
@@ -249,7 +262,9 @@ fn wanted_other(host: &Host) -> Option<(u64, String)> {
         4 => FsrVersion::Fsr4,
         _ => FsrVersion::Fsr3_1,
     };
-    choose(host.offered.clone(), version).ok().filter(|(id, _)| *id != host.provider_id)
+    choose(host.offered.clone(), version)
+        .ok()
+        .filter(|(id, _)| *id != host.provider_id)
 }
 
 impl Context {
@@ -262,10 +277,15 @@ impl Context {
         let mut other = self.other.lock().unwrap_or_else(|e| e.into_inner());
         let wanted = wanted_other(host).filter(|(id, _)| REFUSED.load(Relaxed) != *id);
         let Some((id, name)) = wanted else {
-            let Some(o) = other.as_mut() else { return (None, false) };
+            let Some(o) = other.as_mut() else {
+                return (None, false);
+            };
             let changed = std::mem::replace(&mut o.used, false);
             if changed {
-                tracing::info!(version = host.provider_name, "FidelityFX: the upscaler the menu chose");
+                tracing::info!(
+                    version = host.provider_name,
+                    "FidelityFX: the upscaler the menu chose"
+                );
                 o.idle = 0;
             }
             o.idle += 1;
@@ -281,16 +301,28 @@ impl Context {
         let mut creation = chain(&self.creation.description, host, id);
         let mut handle = null_mut();
         // SAFETY: a PC chain of descriptions kept with the context.
-        let code = victory_gpu::external::measured_card("FidelityFX upscaler contexts", || unsafe {
-            (host.create)(&mut handle, &mut creation.description.header, null())
-        });
+        let code =
+            victory_gpu::external::measured_card("FidelityFX upscaler contexts", || unsafe {
+                (host.create)(&mut handle, &mut creation.description.header, null())
+            });
         if code != OK || handle.is_null() {
-            tracing::warn!(code, version = name, "FidelityFX: the upscaler the menu chose could not be made; the one before stays");
+            tracing::warn!(
+                code,
+                version = name,
+                "FidelityFX: the upscaler the menu chose could not be made; the one before stays"
+            );
             REFUSED.store(id, Relaxed);
             return (None, false);
         }
         tracing::info!(version = name, "FidelityFX: the upscaler the menu chose");
-        *other = Some(Other { id, name: name.clone(), handle, _creation: creation, used: true, idle: 0 });
+        *other = Some(Other {
+            id,
+            name: name.clone(),
+            handle,
+            _creation: creation,
+            used: true,
+            idle: 0,
+        });
         (Some((handle, name)), true)
     }
 }
@@ -577,7 +609,11 @@ fn choose(offered: Vec<(u64, String)>, wanted: FsrVersion) -> Result<(u64, Strin
         return Ok(offered.into_iter().nth(at).unwrap());
     }
     let names: Vec<&str> = offered.iter().map(|(_, name)| name.as_str()).collect();
-    let names = if names.is_empty() { "nothing".into() } else { names.join(", ") };
+    let names = if names.is_empty() {
+        "nothing".into()
+    } else {
+        names.join(", ")
+    };
     Err(match wanted {
         FsrVersion::Fsr3_1 => format!(
             "the SDK offers this adapter no FSR 3.1 (offered: {names}); try VICTORY_FSR_VERSION=4 (play.ps1 -FsrVersion 4), or run without -Fsr3/-Fsr4K (VICTORY_FSR_4K) for the title's own upscaling"
@@ -692,7 +728,9 @@ extern "C" fn ffxCreateContext(
             "FidelityFX created a different provider than the one requested"
         );
         // SAFETY: the PC provider just created the context with this allocator.
-        victory_gpu::external::measured_card("FidelityFX upscaler contexts", || unsafe { (host.destroy)(context, memory) });
+        victory_gpu::external::measured_card("FidelityFX upscaler contexts", || unsafe {
+            (host.destroy)(context, memory)
+        });
         return NO_PROVIDER;
     }
     // SAFETY: a successful SDK creation wrote an opaque context into this slot.
@@ -742,7 +780,9 @@ extern "C" fn ffxDestroyContext(context: *mut *mut c_void, memory: *const c_void
     // The guest releases a context after submitting its frames. The host
     // may still be executing their lists, even after guest Execute returns.
     victory_gpu::external::finish_submitted();
-    let code = victory_gpu::external::measured_card("FidelityFX upscaler contexts", || unsafe { (host.destroy)(context, memory) });
+    let code = victory_gpu::external::measured_card("FidelityFX upscaler contexts", || unsafe {
+        (host.destroy)(context, memory)
+    });
     if code == OK {
         *live = false;
         *ctx.other.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -869,11 +909,15 @@ extern "C" fn ffxDispatch(context: *mut *mut c_void, desc: *mut Header) -> u32 {
     let list = dispatch.list.cast::<Object>().cast_const();
     victory_gpu::external::record(list, |list| {
         let code = match other.as_mut() {
-            Some((handle, _)) => record_dispatch(list, host, handle, &ctx, &mut dispatch, output_size),
+            Some((handle, _)) => {
+                record_dispatch(list, host, handle, &ctx, &mut dispatch, output_size)
+            }
             None => record_dispatch(list, host, context, &ctx, &mut dispatch, output_size),
         };
         if changed && code == OK {
-            let name = other.as_ref().map_or(host.provider_name.as_str(), |(_, name)| name.as_str());
+            let name = other
+                .as_ref()
+                .map_or(host.provider_name.as_str(), |(_, name)| name.as_str());
             victory_gpu::overlay::set_upscaler(format!(
                 "AMD FSR {name} (PC FidelityFX) · {}×{} → {}×{}",
                 dispatch.render_size[0], dispatch.render_size[1], output_size[0], output_size[1]
@@ -1120,7 +1164,12 @@ mod tests {
     #[test]
     fn without_the_dll_the_titles_own_runs() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(load(dir.path(), FsrVersion::Fsr3_1).err().unwrap().contains(DLL));
+        assert!(
+            load(dir.path(), FsrVersion::Fsr3_1)
+                .err()
+                .unwrap()
+                .contains(DLL)
+        );
         assert!(!serving());
         let symbol = victory_pe::ImportSymbol::Name {
             hint: 0,
@@ -1134,7 +1183,11 @@ mod tests {
     }
 
     fn offered(names: &[&str]) -> Vec<(u64, String)> {
-        names.iter().zip(1..).map(|(name, id)| (id, name.to_string())).collect()
+        names
+            .iter()
+            .zip(1..)
+            .map(|(name, id)| (id, name.to_string()))
+            .collect()
     }
 
     /// Asked for 4: FSR 4.1.2 where the SDK offers it; otherwise the newest
@@ -1148,9 +1201,15 @@ mod tests {
         assert_eq!(four(&["2.3.4", "3.1.4", "3.1.5"]), Ok((3, "3.1.5".into())));
         assert_eq!(four(&["3.1.10", "3.1.9"]), Ok((1, "3.1.10".into())));
         // Other versions are not taken for either.
-        assert_eq!(four(&["4.1.20", "3.1.5", "3.10.0"]), Ok((2, "3.1.5".into())));
+        assert_eq!(
+            four(&["4.1.20", "3.1.5", "3.10.0"]),
+            Ok((2, "3.1.5".into()))
+        );
         let none = four(&["2.3.4", "4.0.3"]).unwrap_err();
-        assert!(none.contains("2.3.4, 4.0.3") && none.contains("-Fsr4K"), "{none}");
+        assert!(
+            none.contains("2.3.4, 4.0.3") && none.contains("-Fsr4K"),
+            "{none}"
+        );
         assert!(four(&[]).unwrap_err().contains("nothing"));
         assert_eq!(fsr_3_1_patch("3.1.5"), Some(5));
         assert_eq!(fsr_3_1_patch("3.1.5-beta"), Some(5));
@@ -1165,14 +1224,29 @@ mod tests {
     fn asked_for_3_1_the_provider_is_the_newest_3_1_even_beside_4() {
         let three = |names: &[&str]| choose(offered(names), FsrVersion::Fsr3_1);
         assert_eq!(three(&["4.1.2", "3.1.5", "2.3.4"]), Ok((2, "3.1.5".into())));
-        assert_eq!(three(&["4.1.2", "4.0.3", "3.1.4", "3.1.5"]), Ok((4, "3.1.5".into())));
-        assert_eq!(three(&["3.1.9", "4.1.2", "3.1.10"]), Ok((3, "3.1.10".into())));
+        assert_eq!(
+            three(&["4.1.2", "4.0.3", "3.1.4", "3.1.5"]),
+            Ok((4, "3.1.5".into()))
+        );
+        assert_eq!(
+            three(&["3.1.9", "4.1.2", "3.1.10"]),
+            Ok((3, "3.1.10".into()))
+        );
         // Names as some SDK builds spell them.
-        assert_eq!(three(&["FSR 4.1.2", "FSR 3.1.5"]), Ok((2, "FSR 3.1.5".into())));
+        assert_eq!(
+            three(&["FSR 4.1.2", "FSR 3.1.5"]),
+            Ok((2, "FSR 3.1.5".into()))
+        );
         assert_eq!(three(&["v3.1.4"]), Ok((1, "v3.1.4".into())));
-        assert_eq!(choose(offered(&["FSR 4.1.2", "FSR 3.1.5"]), FsrVersion::Fsr4), Ok((1, "FSR 4.1.2".into())));
+        assert_eq!(
+            choose(offered(&["FSR 4.1.2", "FSR 3.1.5"]), FsrVersion::Fsr4),
+            Ok((1, "FSR 4.1.2".into()))
+        );
         let none = three(&["4.1.2", "2.3.4", "3.10.0"]).unwrap_err();
-        assert!(none.contains("no FSR 3.1") && none.contains("4.1.2, 2.3.4, 3.10.0"), "{none}");
+        assert!(
+            none.contains("no FSR 3.1") && none.contains("4.1.2, 2.3.4, 3.10.0"),
+            "{none}"
+        );
         assert!(none.contains("VICTORY_FSR_VERSION=4"), "{none}");
         assert!(three(&[]).unwrap_err().contains("nothing"));
     }
@@ -1187,7 +1261,12 @@ mod tests {
             assert_eq!(FsrVersion::parse(Some(v)), Ok(FsrVersion::Fsr4), "{v:?}");
         }
         for v in ["2", "3.0", "5", "quality", "3.1.5"] {
-            assert!(FsrVersion::parse(Some(v)).unwrap_err().contains("expected 3"), "{v:?}");
+            assert!(
+                FsrVersion::parse(Some(v))
+                    .unwrap_err()
+                    .contains("expected 3"),
+                "{v:?}"
+            );
         }
     }
 

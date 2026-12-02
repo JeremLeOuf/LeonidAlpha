@@ -546,7 +546,11 @@ pub extern "system" fn ReadFile(
     // The kernel found a streamed page of it not there after all: through a
     // buffer of ours, put there by the processor, which a page not there faults
     // and so gets.
-    if done == 0 && no_access(error) && overlapped.is_null() && super::xmem::streamed(buffer as usize, len as usize) {
+    if done == 0
+        && no_access(error)
+        && overlapped.is_null()
+        && super::xmem::streamed(buffer as usize, len as usize)
+    {
         refused("ReadFile", buffer as usize, len as usize, error);
         let mut beside = vec![0u8; len as usize];
         let mut n = 0u32;
@@ -568,13 +572,23 @@ pub extern "system" fn ReadFile(
     // refresh that guards its blocks before it does will not see it.
     if done == 0 && error == windows_sys::Win32::Foundation::ERROR_IO_PENDING {
         static ONCE: std::sync::Once = std::sync::Once::new();
-        ONCE.call_once(|| tracing::info!(len, "ReadFile: a read of the title's goes on after the call"));
+        ONCE.call_once(|| {
+            tracing::info!(
+                len,
+                "ReadFile: a read of the title's goes on after the call"
+            )
+        });
     }
     if done == 0 && error == windows_sys::Win32::Foundation::ERROR_NOACCESS {
         static FAILED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = FAILED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         if n.is_power_of_two() {
-            tracing::warn!(n, buffer = format_args!("{buffer:p}"), len, "ReadFile: the title's buffer could not be written");
+            tracing::warn!(
+                n,
+                buffer = format_args!("{buffer:p}"),
+                len,
+                "ReadFile: the title's buffer could not be written"
+            );
         }
     }
     drop(writing);
@@ -612,9 +626,19 @@ fn refused(what: &'static str, buffer: usize, len: usize, error: u32) {
     }
     let mut frames = [std::ptr::null_mut::<c_void>(); 24];
     // SAFETY: room for as many frames as said.
-    let got = unsafe { RtlCaptureStackBackTrace(0, frames.len() as u32, frames.as_mut_ptr(), std::ptr::null_mut()) };
+    let got = unsafe {
+        RtlCaptureStackBackTrace(
+            0,
+            frames.len() as u32,
+            frames.as_mut_ptr(),
+            std::ptr::null_mut(),
+        )
+    };
     let image = crate::runtime::main_image().unwrap_or(usize::MAX);
-    let caller = frames[..got as usize].iter().map(|&at| at as usize).find(|&at| at >= image && at - image < 1 << 30);
+    let caller = frames[..got as usize]
+        .iter()
+        .map(|&at| at as usize)
+        .find(|&at| at >= image && at - image < 1 << 30);
     tracing::warn!(
         n,
         buffer = format_args!("{buffer:#x}"),
@@ -666,7 +690,12 @@ pub extern "system" fn WriteFile(
                 done = host_write(file, beside.as_ptr(), len, written, overlapped);
                 error = windows_sys::Win32::Foundation::GetLastError();
             }
-            tracing::warn!(len, done, error, "WriteFile: written through a buffer of ours instead");
+            tracing::warn!(
+                len,
+                done,
+                error,
+                "WriteFile: written through a buffer of ours instead"
+            );
         }
     }
     // SAFETY: as above.
@@ -717,7 +746,9 @@ fn segments(list: *const u64, len: u32) -> Vec<usize> {
         return Vec::new();
     }
     // SAFETY: the title passes an address for each page of `len` bytes.
-    (0..(len as usize).div_ceil(4096)).map(|i| unsafe { list.add(i).read_unaligned() } as usize).collect()
+    (0..(len as usize).div_ceil(4096))
+        .map(|i| unsafe { list.add(i).read_unaligned() } as usize)
+        .collect()
 }
 
 pub extern "system" fn WriteFileGather(
@@ -750,7 +781,10 @@ pub extern "system" fn ReadFileScatter(
     }
     super::xmem::before_kernel_read(list as usize, (len as usize).div_ceil(4096) * 8);
     before_overlapped(overlapped);
-    let _writing: Vec<_> = pages.iter().map(|&page| victory_gpu::kernel_writing(page, 4096)).collect();
+    let _writing: Vec<_> = pages
+        .iter()
+        .map(|&page| victory_gpu::kernel_writing(page, 4096))
+        .collect();
     host!("kernel32.dll", "ReadFileScatter": extern "system" fn(*mut c_void, *const u64, u32, *mut u32, *mut c_void) -> i32)(
         file, list, len, reserved, overlapped,
     )
@@ -780,7 +814,9 @@ pub extern "system" fn DeviceIoControl(
 pub extern "C" fn fwrite(buffer: *const u8, size: usize, count: usize, stream: File) -> usize {
     let len = size.saturating_mul(count);
     super::xmem::before_kernel_read(buffer as usize, len);
-    let n = host!("ucrtbase.dll", "fwrite": extern "C" fn(*const u8, usize, usize, File) -> usize)(buffer, size, count, stream);
+    let n = host!("ucrtbase.dll", "fwrite": extern "C" fn(*const u8, usize, usize, File) -> usize)(
+        buffer, size, count, stream,
+    );
     if n != count && size != 0 && super::xmem::streamed(buffer as usize, len) {
         refused("fwrite", buffer as usize, len, n as u32);
     }
@@ -795,7 +831,9 @@ pub extern "C" fn setvbuf(stream: File, buffer: *mut c_char, mode: i32, size: us
         refused("setvbuf", buffer as usize, size, 0);
         super::xmem::before_kernel_write(buffer as usize, size);
     }
-    host!("ucrtbase.dll", "setvbuf": extern "C" fn(File, *mut c_char, i32, usize) -> i32)(stream, buffer, mode, size)
+    host!("ucrtbase.dll", "setvbuf": extern "C" fn(File, *mut c_char, i32, usize) -> i32)(
+        stream, buffer, mode, size,
+    )
 }
 
 /// The host CRT reads large requests straight into the caller's buffer
@@ -1021,7 +1059,10 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn close(file: File) {
-        assert_eq!(host!("ucrtbase.dll", "fclose": extern "C" fn(File) -> i32)(file), 0);
+        assert_eq!(
+            host!("ucrtbase.dll", "fclose": extern "C" fn(File) -> i32)(file),
+            0
+        );
     }
 
     #[test]
@@ -1033,7 +1074,10 @@ pub(crate) mod tests {
         let file = std::fs::File::open(&path).unwrap();
         let (mut out, mut n) = ([0u8; 10], 0);
         let handle = file.as_raw_handle().cast();
-        assert_ne!(ReadFile(handle, out.as_mut_ptr(), 10, &mut n, std::ptr::null_mut()), 0);
+        assert_ne!(
+            ReadFile(handle, out.as_mut_ptr(), 10, &mut n, std::ptr::null_mut()),
+            0
+        );
         assert_eq!((&out, n), (b"0123456789", 10));
     }
 
@@ -1042,7 +1086,9 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("data.bin");
         // Over two chunks, and not a whole number of 3-byte items.
-        let bytes: Vec<u8> = (0..(5 << 19) + 1).map(|i| (i * 7 + i / 251) as u8).collect();
+        let bytes: Vec<u8> = (0..(5 << 19) + 1)
+            .map(|i| (i * 7 + i / 251) as u8)
+            .collect();
         std::fs::write(&path, &bytes).unwrap();
         let fclose = host!("ucrtbase.dll", "fclose": extern "C" fn(File) -> i32);
         let open = || {
@@ -1056,8 +1102,15 @@ pub(crate) mod tests {
         let mut out = vec![0xaau8; bytes.len() + 64];
         let items = fread(out.as_mut_ptr(), 3, out.len() / 3, f);
         assert_eq!(items, bytes.len() / 3);
-        assert_eq!(&out[..bytes.len()], &bytes[..], "the partial last item's bytes too");
-        assert!(out[bytes.len()..].iter().all(|&b| b == 0xaa), "nothing past what was read");
+        assert_eq!(
+            &out[..bytes.len()],
+            &bytes[..],
+            "the partial last item's bytes too"
+        );
+        assert!(
+            out[bytes.len()..].iter().all(|&b| b == 0xaa),
+            "nothing past what was read"
+        );
         fclose(f);
 
         // Exact reads continue where the last one stopped.

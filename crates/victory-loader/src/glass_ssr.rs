@@ -63,7 +63,10 @@ unsafe fn apply_at(base: usize, size: usize, site_at: usize) -> Patched {
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
     let done = (|| {
-        if site_at.checked_add(EXPECTED.len()).is_none_or(|end| end > size) {
+        if site_at
+            .checked_add(EXPECTED.len())
+            .is_none_or(|end| end > size)
+        {
             return Patched::Failed("outside the image");
         }
         let at = base + site_at;
@@ -136,13 +139,22 @@ mod tests {
         let mut buf = [0x90u8; 64];
         let at = 16usize;
         buf[at..at + EXPECTED.len()].copy_from_slice(&EXPECTED);
-        assert_eq!(unsafe { apply(buf.as_ptr() as usize, buf.len()) }, Patched::Failed("outside the image"));
-        assert_eq!(unsafe { apply_at(buf.as_ptr() as usize, buf.len(), at) }, Patched::Done);
+        assert_eq!(
+            unsafe { apply(buf.as_ptr() as usize, buf.len()) },
+            Patched::Failed("outside the image")
+        );
+        assert_eq!(
+            unsafe { apply_at(buf.as_ptr() as usize, buf.len(), at) },
+            Patched::Done
+        );
         let mut want = EXPECTED;
         want[MASK_OFFSET] = MASK_WITH_GLASS;
         assert_eq!(&buf[at..at + EXPECTED.len()], &want);
         // Applying again sees 0x07 != 0x05 and leaves bytes untouched.
-        assert_eq!(unsafe { apply_at(buf.as_ptr() as usize, buf.len(), at) }, Patched::Differs);
+        assert_eq!(
+            unsafe { apply_at(buf.as_ptr() as usize, buf.len(), at) },
+            Patched::Differs
+        );
         assert_eq!(&buf[at..at + EXPECTED.len()], &want);
     }
 }

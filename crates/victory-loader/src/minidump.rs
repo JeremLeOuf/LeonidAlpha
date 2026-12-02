@@ -122,7 +122,11 @@ pub(crate) unsafe fn write_to(
         ExceptionPointers: exception.cast_mut(),
         ClientPointers: 0,
     };
-    let info_ptr = if exception.is_null() { std::ptr::null() } else { &raw const info };
+    let info_ptr = if exception.is_null() {
+        std::ptr::null()
+    } else {
+        &raw const info
+    };
     // SAFETY: our own process and an open file; `info` lives across the call.
     let ok = unsafe {
         MiniDumpWriteDump(
@@ -154,7 +158,13 @@ pub(crate) struct Stall {
 
 impl Stall {
     pub(crate) fn new(after: Duration, now: Instant) -> Self {
-        Self { after, last: 0, since: now, dumped: false, dumps: 0 }
+        Self {
+            after,
+            last: 0,
+            since: now,
+            dumped: false,
+            dumps: 0,
+        }
     }
 
     /// Takes the progress counter's value at `now`; true once per stall of
@@ -182,8 +192,12 @@ impl Stall {
 
 /// `VICTORY_HANG_DUMP`: seconds without progress before a hang dump; 0 off.
 pub(crate) fn hang_after(value: Option<&str>) -> Option<Duration> {
-    let seconds = value.and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(20.0);
-    (seconds > 0.0).then(|| Duration::try_from_secs_f64(seconds).ok()).flatten()
+    let seconds = value
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .unwrap_or(20.0);
+    (seconds > 0.0)
+        .then(|| Duration::try_from_secs_f64(seconds).ok())
+        .flatten()
 }
 
 /// Starts a thread that writes a `hang` dump (and says so in the crash log)
@@ -285,7 +299,12 @@ mod tests {
             .expect("dump written");
         blocked.wait();
         waiter.join().unwrap();
-        assert!(path.file_name().unwrap().to_string_lossy().ends_with("-test.dmp"));
+        assert!(
+            path.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .ends_with("-test.dmp")
+        );
         let bytes = std::fs::read(&path).unwrap();
         assert_eq!(&bytes[..4], b"MDMP");
         // The stream directory names a thread list (stream type 3).

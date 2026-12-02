@@ -502,8 +502,10 @@ pub(super) fn removal_data(device: &ID3D12Device) -> String {
             lists += 1;
             let done = p.pLastBreadcrumbValue.as_ref().copied().unwrap_or(0);
             if done < p.BreadcrumbCount && !p.pCommandHistory.is_null() {
-                let history = std::slice::from_raw_parts(p.pCommandHistory, p.BreadcrumbCount as usize);
-                let around: Vec<String> = (done.saturating_sub(3)..(done + 4).min(p.BreadcrumbCount))
+                let history =
+                    std::slice::from_raw_parts(p.pCommandHistory, p.BreadcrumbCount as usize);
+                let around: Vec<String> = (done.saturating_sub(3)
+                    ..(done + 4).min(p.BreadcrumbCount))
                     .map(|i| {
                         let mark = if i == done { "*" } else { "" };
                         format!("{mark}{i}:{}", op_name(history[i as usize]))
@@ -512,7 +514,10 @@ pub(super) fn removal_data(device: &ID3D12Device) -> String {
                 let _ = write!(
                     text,
                     "; list \"{}\" stopped at {done} of {} ({})",
-                    name(p.pCommandListDebugNameW, windows::core::PCSTR(p.pCommandListDebugNameA)),
+                    name(
+                        p.pCommandListDebugNameW,
+                        windows::core::PCSTR(p.pCommandListDebugNameA)
+                    ),
                     p.BreadcrumbCount,
                     around.join(" ")
                 );

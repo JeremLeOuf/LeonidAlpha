@@ -699,7 +699,15 @@ impl Player {
                 barriers(list, &before);
                 for (id, m) in &known {
                     let o = &objects[id];
-                    master_copy(device, list, o, &resources[o.index].desc, m, flat.contains(id), save);
+                    master_copy(
+                        device,
+                        list,
+                        o,
+                        &resources[o.index].desc,
+                        m,
+                        flat.contains(id),
+                        save,
+                    );
                 }
                 barriers(list, &after);
             }
@@ -866,7 +874,9 @@ impl Player {
                 self.go(&unit, s.wait_all)?;
                 let now = words(self)?;
                 if now != was {
-                    say(format!("submission {i} (its lists not recorded): its copies of what the CPU wrote"));
+                    say(format!(
+                        "submission {i} (its lists not recorded): its copies of what the CPU wrote"
+                    ));
                     say_changes(&was, &now, say);
                     was = now;
                 }
@@ -1461,7 +1471,10 @@ mod tests {
     fn the_watch_says_changed_words_by_offset() {
         let was = vec![vec![0, 1, 2], vec![7]];
         let now = vec![vec![0, 5, 2], vec![7]];
-        assert_eq!(changes(&was, &now), vec!["    part 0: +0x4: 1 -> 5".to_string()]);
+        assert_eq!(
+            changes(&was, &now),
+            vec!["    part 0: +0x4: 1 -> 5".to_string()]
+        );
         assert!(changes(&was, &was).is_empty());
     }
 }

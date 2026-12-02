@@ -77,7 +77,8 @@ fn switched_off(name: &str) -> bool {
     }
     let mut value = [0u16; 8];
     // SAFETY: a terminated name and a buffer of the size given.
-    let n = unsafe { GetEnvironmentVariableW(wide.as_ptr(), value.as_mut_ptr(), value.len() as u32) };
+    let n =
+        unsafe { GetEnvironmentVariableW(wide.as_ptr(), value.as_mut_ptr(), value.len() as u32) };
     n == 1 && value[0] == u16::from(b'0')
 }
 
@@ -107,11 +108,15 @@ struct Kept {
     bytes: usize,
 }
 
-static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept { blocks: [(0, 0); KEPT_PLACES], bytes: 0 });
+static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept {
+    blocks: [(0, 0); KEPT_PLACES],
+    bytes: 0,
+});
 
 /// Since the start: big blocks taken from the kept ones, made, kept, given
 /// back.
-pub(crate) static KEPT_COUNTS: [std::sync::atomic::AtomicU64; 4] = [const { std::sync::atomic::AtomicU64::new(0) }; 4];
+pub(crate) static KEPT_COUNTS: [std::sync::atomic::AtomicU64; 4] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 4];
 
 fn kept() -> std::sync::MutexGuard<'static, Kept> {
     KEPT.lock().unwrap_or_else(|e| e.into_inner())
@@ -120,7 +125,10 @@ fn kept() -> std::sync::MutexGuard<'static, Kept> {
 /// A kept block of exactly `size` bytes (a class size), if there is one.
 fn take_kept(size: usize) -> Option<*mut u8> {
     let mut kept = kept();
-    let place = kept.blocks.iter().position(|&(at, s)| at != 0 && s == size)?;
+    let place = kept
+        .blocks
+        .iter()
+        .position(|&(at, s)| at != 0 && s == size)?;
     let (at, _) = std::mem::replace(&mut kept.blocks[place], (0, 0));
     kept.bytes -= size;
     Some(at as *mut u8)
@@ -187,7 +195,13 @@ pub(crate) unsafe fn alloc(layout: Layout, zeroed: bool) -> *mut u8 {
         return make(layout.size(), zeroed);
     }
     // SAFETY: the caller's contract, passed on.
-    unsafe { if zeroed { System.alloc_zeroed(layout) } else { System.alloc(layout) } }
+    unsafe {
+        if zeroed {
+            System.alloc_zeroed(layout)
+        } else {
+            System.alloc(layout)
+        }
+    }
 }
 
 /// [`GlobalAlloc::dealloc`].
@@ -233,9 +247,19 @@ pub(crate) unsafe fn realloc(at: *mut u8, layout: Layout, size: usize) -> *mut u
 
 #[cfg(windows)]
 fn system_alloc(size: usize) -> *mut u8 {
-    use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc};
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc,
+    };
     // SAFETY: a fresh reservation and commit of our own.
-    unsafe { VirtualAlloc(std::ptr::null(), size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE).cast() }
+    unsafe {
+        VirtualAlloc(
+            std::ptr::null(),
+            size,
+            MEM_COMMIT | MEM_RESERVE,
+            PAGE_READWRITE,
+        )
+        .cast()
+    }
 }
 
 #[cfg(windows)]
@@ -301,7 +325,10 @@ mod tests {
         assert_eq!(class(2 * BIG - 1), 2 * BIG);
         assert_eq!(class(5 * BIG), 5 * BIG);
         for size in [BIG, BIG + 4095, 3 * BIG + 1, 33 * BIG + 5, 1000 * BIG + 3] {
-            assert!(class(size) >= size && class(size) <= size + size / 4, "{size}");
+            assert!(
+                class(size) >= size && class(size) <= size + size / 4,
+                "{size}"
+            );
         }
     }
 
@@ -321,7 +348,10 @@ mod tests {
             assert_eq!(grown, at, "the same class");
             dealloc(grown, Layout::from_size_align(3 * BIG + 200, 16).unwrap());
             let again = alloc(Layout::from_size_align(3 * BIG + 50, 16).unwrap(), true);
-            assert!((0..3 * BIG + 50).step_by(4093).all(|i| *again.add(i) == 0), "zeroed");
+            assert!(
+                (0..3 * BIG + 50).step_by(4093).all(|i| *again.add(i) == 0),
+                "zeroed"
+            );
             dealloc(again, Layout::from_size_align(3 * BIG + 50, 16).unwrap());
         }
     }

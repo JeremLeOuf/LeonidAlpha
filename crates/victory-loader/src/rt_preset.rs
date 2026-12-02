@@ -240,8 +240,12 @@ mod tests {
 
     #[test]
     fn preset_fields_match_expected_layout() {
-        let u32_at = |b: &[u8; PRESET_LEN], off: usize| u32::from_le_bytes(b[off..off + 4].try_into().unwrap());
-        let f32_at = |b: &[u8; PRESET_LEN], off: usize| f32::from_le_bytes(b[off..off + 4].try_into().unwrap());
+        let u32_at = |b: &[u8; PRESET_LEN], off: usize| {
+            u32::from_le_bytes(b[off..off + 4].try_into().unwrap())
+        };
+        let f32_at = |b: &[u8; PRESET_LEN], off: usize| {
+            f32::from_le_bytes(b[off..off + 4].try_into().unwrap())
+        };
 
         assert_eq!(u32_at(&EXPECTED_PRESET1, 0x00), 32);
         assert_eq!(u32_at(&EXPECTED_PRESET1, 0x04), 4);
@@ -292,7 +296,14 @@ mod tests {
         assert_eq!(r1, Patched::Done);
         assert_eq!(&fake[64..64 + PRESET_LEN], &Preset::Balanced.bytes());
         // Applying a second time must refuse because bytes no longer match stock.
-        let r2 = unsafe { apply_at(fake.as_mut_ptr() as usize, fake.len(), 64, Preset::Performance) };
+        let r2 = unsafe {
+            apply_at(
+                fake.as_mut_ptr() as usize,
+                fake.len(),
+                64,
+                Preset::Performance,
+            )
+        };
         assert_eq!(r2, Patched::Differs);
     }
 }

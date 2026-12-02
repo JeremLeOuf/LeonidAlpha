@@ -139,8 +139,12 @@ pub(crate) mod access {
         | COPY_SOURCE;
     /// Accesses only textures have, whose hazards the host's state changes
     /// cover.
-    pub(crate) const TEXTURE_ONLY: u32 =
-        RENDER_TARGET | DEPTH_STENCIL_WRITE | DEPTH_STENCIL_READ | RESOLVE_DEST | RESOLVE_SOURCE | SHADING_RATE_SOURCE;
+    pub(crate) const TEXTURE_ONLY: u32 = RENDER_TARGET
+        | DEPTH_STENCIL_WRITE
+        | DEPTH_STENCIL_READ
+        | RESOLVE_DEST
+        | RESOLVE_SOURCE
+        | SHADING_RATE_SOURCE;
     /// Fixed-function writes to targets.
     pub(crate) const TARGET_WRITES: u32 = RENDER_TARGET | DEPTH_STENCIL_WRITE | RESOLVE_DEST;
     /// Writes among [`BUFFER`].
@@ -265,7 +269,9 @@ pub(crate) unsafe fn blobs<'a>(count: u32, groups: *const Group) -> Option<Vec<&
     }
     let mut out = Vec::with_capacity(count as usize + 1);
     // SAFETY: the caller's.
-    out.push(unsafe { std::slice::from_raw_parts(groups.cast::<u8>(), count as usize * size_of::<Group>()) });
+    out.push(unsafe {
+        std::slice::from_raw_parts(groups.cast::<u8>(), count as usize * size_of::<Group>())
+    });
     let mut total = 0usize;
     for g in 0..count as usize {
         // SAFETY: the caller's.
@@ -304,7 +310,11 @@ pub(crate) fn rebuild(count: u32, words: &[u64]) -> Option<Vec<Group>> {
         if at + len > words.len() {
             return None;
         }
-        group.barriers = if group.count == 0 { std::ptr::null() } else { words[at..].as_ptr().cast() };
+        group.barriers = if group.count == 0 {
+            std::ptr::null()
+        } else {
+            words[at..].as_ptr().cast()
+        };
         at += len;
         groups.push(group);
     }
@@ -417,7 +427,15 @@ pub(crate) fn widen(scope: u32) -> u32 {
         return ALL;
     }
     let mut out = scope;
-    if scope & (DRAW | INDEX_INPUT | VERTEX_SHADING | PIXEL_SHADING | DEPTH_STENCIL | RENDER_TARGET | EXECUTE_INDIRECT) != 0
+    if scope
+        & (DRAW
+            | INDEX_INPUT
+            | VERTEX_SHADING
+            | PIXEL_SHADING
+            | DEPTH_STENCIL
+            | RENDER_TARGET
+            | EXECUTE_INDIRECT)
+        != 0
     {
         out |= COMPUTE_SHADING;
     }
@@ -454,23 +472,36 @@ pub(crate) fn widen_access(a: u32) -> u32 {
 /// enhanced barriers specification's table, as the runtime checks it.
 const COMPATIBLE: [(u32, u32); 15] = {
     use sync::*;
-    const SHADERS: u32 = DRAW | VERTEX_SHADING | PIXEL_SHADING | COMPUTE_SHADING | ALL_SHADING | NON_PIXEL_SHADING;
+    const SHADERS: u32 =
+        DRAW | VERTEX_SHADING | PIXEL_SHADING | COMPUTE_SHADING | ALL_SHADING | NON_PIXEL_SHADING;
     [
-        (access::VERTEX_BUFFER, DRAW | VERTEX_SHADING | ALL_SHADING | NON_PIXEL_SHADING),
+        (
+            access::VERTEX_BUFFER,
+            DRAW | VERTEX_SHADING | ALL_SHADING | NON_PIXEL_SHADING,
+        ),
         (access::CONSTANT_BUFFER, SHADERS),
         (access::INDEX_BUFFER, DRAW | INDEX_INPUT),
         (access::RENDER_TARGET, DRAW | RENDER_TARGET),
-        (access::UNORDERED_ACCESS, SHADERS | CLEAR_UNORDERED_ACCESS_VIEW),
+        (
+            access::UNORDERED_ACCESS,
+            SHADERS | CLEAR_UNORDERED_ACCESS_VIEW,
+        ),
         (access::DEPTH_STENCIL_WRITE, DRAW | DEPTH_STENCIL),
         (access::DEPTH_STENCIL_READ, DRAW | DEPTH_STENCIL),
         (access::SHADER_RESOURCE, SHADERS),
-        (access::STREAM_OUTPUT, DRAW | VERTEX_SHADING | ALL_SHADING | NON_PIXEL_SHADING),
+        (
+            access::STREAM_OUTPUT,
+            DRAW | VERTEX_SHADING | ALL_SHADING | NON_PIXEL_SHADING,
+        ),
         (access::INDIRECT_ARGUMENT, DRAW | EXECUTE_INDIRECT),
         (access::COPY_DEST, COPY),
         (access::COPY_SOURCE, COPY),
         (access::RESOLVE_DEST, RESOLVE),
         (access::RESOLVE_SOURCE, RESOLVE),
-        (access::SHADING_RATE_SOURCE, DRAW | PIXEL_SHADING | ALL_SHADING),
+        (
+            access::SHADING_RATE_SOURCE,
+            DRAW | PIXEL_SHADING | ALL_SHADING,
+        ),
     ]
 };
 
@@ -584,7 +615,12 @@ pub(crate) fn valid(s: Scopes) -> Option<Scopes> {
     if ab == access::COMMON || aa == access::COMMON {
         (sb, ab, sa, aa) = (sync::ALL, access::COMMON, sync::ALL, access::COMMON);
     }
-    let v = Scopes { sync_before: sb, sync_after: sa, access_before: ab, access_after: aa };
+    let v = Scopes {
+        sync_before: sb,
+        sync_after: sa,
+        access_before: ab,
+        access_after: aa,
+    };
     scopes_valid(&v).then_some(v)
 }
 
@@ -603,7 +639,11 @@ enum Side {
 fn side(sync: u32, access: u32) -> Side {
     // (Global barriers the title merges may hold `NO_ACCESS` beside other
     // accesses: those count.)
-    let access = if access == access::NO_ACCESS { access } else { access & !access::NO_ACCESS };
+    let access = if access == access::NO_ACCESS {
+        access
+    } else {
+        access & !access::NO_ACCESS
+    };
     if sync == sync::NONE || access == access::NO_ACCESS {
         Side::No
     } else if access == access::COMMON {
@@ -636,7 +676,8 @@ fn needs(s: &Scopes, texture: bool, targets: bool) -> Result<Option<(Side, Side)
             return Err(Why::Target);
         }
         // Nothing after (a discard): nothing to order.
-        let written = s.access_before & (access::BUFFER | access::RENDER_TARGET | access::RESOLVE_DEST);
+        let written =
+            s.access_before & (access::BUFFER | access::RENDER_TARGET | access::RESOLVE_DEST);
         return Ok((after != Side::No).then_some((Side::Targets(written), after)));
     }
     let hazard = match (before, after) {
@@ -673,8 +714,15 @@ impl Joined {
             Side::Targets(a) => {
                 // The target writes' own sync (a resolve may be a host
                 // shader's: `widen` adds that), the title's other bits.
-                let own = if a & access::RENDER_TARGET != 0 { sync::RENDER_TARGET } else { 0 }
-                    | if a & access::RESOLVE_DEST != 0 { sync::RESOLVE } else { 0 };
+                let own = if a & access::RENDER_TARGET != 0 {
+                    sync::RENDER_TARGET
+                } else {
+                    0
+                } | if a & access::RESOLVE_DEST != 0 {
+                    sync::RESOLVE
+                } else {
+                    0
+                };
                 self.sync |= widen(title_sync | own);
                 self.access |= widen_access(a);
             }
@@ -684,7 +732,11 @@ impl Joined {
 
     /// Sync and access.
     fn get(&self) -> (u32, u32) {
-        if self.every { (sync::ALL, access::COMMON) } else { (self.sync, self.access) }
+        if self.every {
+            (sync::ALL, access::COMMON)
+        } else {
+            (self.sync, self.access)
+        }
     }
 }
 
@@ -696,7 +748,12 @@ pub(crate) fn plan(items: &[Item], enhanced: bool, texture: impl Fn(This) -> Tex
 
 /// [`plan`], and with `targets` ([`targets`]; enhanced barriers only) a
 /// texture's target writes before go into the global barrier.
-pub(crate) fn plan_with(items: &[Item], enhanced: bool, targets: bool, texture: impl Fn(This) -> Texture) -> Plan {
+pub(crate) fn plan_with(
+    items: &[Item],
+    enhanced: bool,
+    targets: bool,
+    texture: impl Fn(This) -> Texture,
+) -> Plan {
     let (mut before, mut after, mut any) = (Joined::default(), Joined::default(), false);
     let mut uav: Vec<This> = Vec::new();
     for item in items {
@@ -717,11 +774,16 @@ pub(crate) fn plan_with(items: &[Item], enhanced: bool, targets: bool, texture: 
             continue;
         }
         let Item::Texture(t) = item else {
-            return Plan::Drain(if matches!(item, Item::Global(_)) { Why::Global } else { Why::Buffer });
+            return Plan::Drain(if matches!(item, Item::Global(_)) {
+                Why::Global
+            } else {
+                Why::Buffer
+            });
         };
         // Without enhanced barriers: shader writes before, and nothing else
         // to order, are an unordered access barrier on the texture.
-        let uav_only = matches!(need.0, Side::Some(b) if b & access::WRITES == access::UNORDERED_ACCESS);
+        let uav_only =
+            matches!(need.0, Side::Some(b) if b & access::WRITES == access::UNORDERED_ACCESS);
         if !uav_only {
             return Plan::Drain(Why::Texture);
         }
@@ -737,8 +799,14 @@ pub(crate) fn plan_with(items: &[Item], enhanced: bool, targets: bool, texture: 
         }
     }
     if any {
-        let ((sync_before, access_before), (sync_after, access_after)) = (before.get(), after.get());
-        match valid(Scopes { sync_before, sync_after, access_before, access_after }) {
+        let ((sync_before, access_before), (sync_after, access_after)) =
+            (before.get(), after.get());
+        match valid(Scopes {
+            sync_before,
+            sync_after,
+            access_before,
+            access_after,
+        }) {
             Some(s) => Plan::Global(s),
             None => Plan::Drain(Why::Invalid),
         }
@@ -800,7 +868,11 @@ pub(crate) fn drained() {
 pub(crate) fn line(frames: f64) {
     let take = |a: &AtomicU64| a.swap(0, Relaxed) as f64 / frames;
     let (nothing, global, uav) = (take(&STATS.nothing), take(&STATS.global), take(&STATS.uav));
-    let drained: Vec<(Why, f64)> = Why::ALL.iter().zip(&STATS.drained).map(|(w, a)| (*w, take(a))).collect();
+    let drained: Vec<(Why, f64)> = Why::ALL
+        .iter()
+        .zip(&STATS.drained)
+        .map(|(w, a)| (*w, take(a)))
+        .collect();
     let drains = take(&STATS.drains);
     let targets_global = take(&STATS.targets);
     let fell: f64 = drained.iter().map(|d| d.1).sum();
@@ -829,11 +901,21 @@ mod tests {
     const SRV: u32 = access::SHADER_RESOURCE;
 
     fn scopes(sync_before: u32, access_before: u32, sync_after: u32, access_after: u32) -> Scopes {
-        Scopes { sync_before, sync_after, access_before, access_after }
+        Scopes {
+            sync_before,
+            sync_after,
+            access_before,
+            access_after,
+        }
     }
 
     fn buffer(s: Scopes, resource: usize) -> BufferBarrier {
-        BufferBarrier { scopes: s, resource: resource as This, offset: 0, size: u64::MAX }
+        BufferBarrier {
+            scopes: s,
+            resource: resource as This,
+            offset: 0,
+            size: u64::MAX,
+        }
     }
 
     fn texture(s: Scopes, layouts: (u32, u32), resource: usize) -> TextureBarrier {
@@ -855,7 +937,13 @@ mod tests {
             let from = words.len();
             words.resize(from + blob.len().div_ceil(8), 0);
             // SAFETY: room made above.
-            unsafe { std::ptr::copy_nonoverlapping(blob.as_ptr(), words.as_mut_ptr().add(from).cast(), blob.len()) };
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    blob.as_ptr(),
+                    words.as_mut_ptr().add(from).cast(),
+                    blob.len(),
+                )
+            };
         }
         words
     }
@@ -873,18 +961,54 @@ mod tests {
         fn new() -> Box<Self> {
             let mut call = Box::new(Call {
                 buffers: vec![
-                    buffer(scopes(sync::ALL_SHADING, UAV, sync::COMPUTE_SHADING, SRV), 0x1000),
-                    buffer(scopes(sync::ALL_SHADING, UAV, sync::EXECUTE_INDIRECT, access::INDIRECT_ARGUMENT), 0x2000),
+                    buffer(
+                        scopes(sync::ALL_SHADING, UAV, sync::COMPUTE_SHADING, SRV),
+                        0x1000,
+                    ),
+                    buffer(
+                        scopes(
+                            sync::ALL_SHADING,
+                            UAV,
+                            sync::EXECUTE_INDIRECT,
+                            access::INDIRECT_ARGUMENT,
+                        ),
+                        0x2000,
+                    ),
                 ],
-                textures: vec![texture(scopes(sync::ALL_SHADING, UAV, sync::ALL_SHADING, SRV), (3, 6), 0x3000)],
-                globals: vec![scopes(sync::COPY, access::COPY_DEST, sync::ALL_SHADING, SRV)],
+                textures: vec![texture(
+                    scopes(sync::ALL_SHADING, UAV, sync::ALL_SHADING, SRV),
+                    (3, 6),
+                    0x3000,
+                )],
+                globals: vec![scopes(
+                    sync::COPY,
+                    access::COPY_DEST,
+                    sync::ALL_SHADING,
+                    SRV,
+                )],
                 groups: Vec::new(),
             });
             call.groups = vec![
-                Group { kind: BUFFER, count: 2, barriers: call.buffers.as_ptr().cast() },
-                Group { kind: TEXTURE, count: 1, barriers: call.textures.as_ptr().cast() },
-                Group { kind: GLOBAL, count: 0, barriers: std::ptr::null() },
-                Group { kind: GLOBAL, count: 1, barriers: call.globals.as_ptr().cast() },
+                Group {
+                    kind: BUFFER,
+                    count: 2,
+                    barriers: call.buffers.as_ptr().cast(),
+                },
+                Group {
+                    kind: TEXTURE,
+                    count: 1,
+                    barriers: call.textures.as_ptr().cast(),
+                },
+                Group {
+                    kind: GLOBAL,
+                    count: 0,
+                    barriers: std::ptr::null(),
+                },
+                Group {
+                    kind: GLOBAL,
+                    count: 1,
+                    barriers: call.globals.as_ptr().cast(),
+                },
             ];
             call
         }
@@ -905,20 +1029,40 @@ mod tests {
         // SAFETY: a call made above.
         let items = unsafe { items(call.groups.len() as u32, call.groups.as_ptr()) }.unwrap();
         assert_eq!(items.len(), 4);
-        assert!(matches!(items[0], Item::Buffer(b) if b.resource as usize == 0x1000 && b.size == u64::MAX));
-        assert!(matches!(items[1], Item::Buffer(b) if b.scopes.access_after == access::INDIRECT_ARGUMENT));
-        assert!(matches!(items[2], Item::Texture(t) if t.layout_before == 3 && t.layout_after == 6));
+        assert!(
+            matches!(items[0], Item::Buffer(b) if b.resource as usize == 0x1000 && b.size == u64::MAX)
+        );
+        assert!(
+            matches!(items[1], Item::Buffer(b) if b.scopes.access_after == access::INDIRECT_ARGUMENT)
+        );
+        assert!(
+            matches!(items[2], Item::Texture(t) if t.layout_before == 3 && t.layout_after == 6)
+        );
         assert!(matches!(items[3], Item::Global(s) if s.access_before == access::COPY_DEST));
         // SAFETY: null.
         assert!(unsafe { super::items(1, std::ptr::null()) }.is_none());
-        let odd = [Group { kind: 7, count: 1, barriers: call.globals.as_ptr().cast() }];
+        let odd = [Group {
+            kind: 7,
+            count: 1,
+            barriers: call.globals.as_ptr().cast(),
+        }];
         // SAFETY: a group made above.
-        assert!(unsafe { super::items(1, odd.as_ptr()) }.is_none(), "an unknown kind is not read");
+        assert!(
+            unsafe { super::items(1, odd.as_ptr()) }.is_none(),
+            "an unknown kind is not read"
+        );
         // SAFETY: as above.
-        assert!(unsafe { blobs(1, odd.as_ptr()) }.is_none(), "nor carried (the translator drains)");
+        assert!(
+            unsafe { blobs(1, odd.as_ptr()) }.is_none(),
+            "nor carried (the translator drains)"
+        );
         // SAFETY: null.
         assert!(unsafe { blobs(1, std::ptr::null()) }.is_none());
-        let lost = [Group { kind: BUFFER, count: 1, barriers: std::ptr::null() }];
+        let lost = [Group {
+            kind: BUFFER,
+            count: 1,
+            barriers: std::ptr::null(),
+        }];
         // SAFETY: a group made above (its barriers missing).
         assert!(unsafe { blobs(1, lost.as_ptr()) }.is_none());
     }
@@ -948,7 +1092,10 @@ mod tests {
         assert_eq!(widen(sync::NONE), sync::NONE);
         assert_eq!(widen(sync::COMPUTE_SHADING), sync::COMPUTE_SHADING);
         assert_eq!(widen(sync::ALL_SHADING), sync::ALL_SHADING);
-        assert_eq!(widen(sync::PIXEL_SHADING), sync::PIXEL_SHADING | sync::COMPUTE_SHADING);
+        assert_eq!(
+            widen(sync::PIXEL_SHADING),
+            sync::PIXEL_SHADING | sync::COMPUTE_SHADING
+        );
         assert_eq!(
             widen(sync::EXECUTE_INDIRECT),
             sync::EXECUTE_INDIRECT | sync::COMPUTE_SHADING | sync::COPY
@@ -969,12 +1116,17 @@ mod tests {
         let call = Call::new();
         // SAFETY: a call made above.
         let items = unsafe { items(call.groups.len() as u32, call.groups.as_ptr()) }.unwrap();
-        let plan = plan(&items, true, |_| unreachable!("resources are not looked at"));
+        let plan = plan(&items, true, |_| {
+            unreachable!("resources are not looked at")
+        });
         assert_eq!(
             plan,
             Plan::Global(Scopes {
                 sync_before: sync::ALL_SHADING | sync::COPY,
-                sync_after: sync::ALL_SHADING | sync::EXECUTE_INDIRECT | sync::COMPUTE_SHADING | sync::COPY,
+                sync_after: sync::ALL_SHADING
+                    | sync::EXECUTE_INDIRECT
+                    | sync::COMPUTE_SHADING
+                    | sync::COPY,
                 access_before: UAV | access::COPY_DEST,
                 access_after: SRV | access::INDIRECT_ARGUMENT | access::COPY_SOURCE,
             })
@@ -984,9 +1136,23 @@ mod tests {
     #[test]
     fn reads_before_reads_need_nothing() {
         let items = [
-            Item::Buffer(buffer(scopes(sync::COMPUTE_SHADING, SRV, sync::EXECUTE_INDIRECT, access::INDIRECT_ARGUMENT), 1)),
-            Item::Buffer(buffer(scopes(sync::NONE, access::NO_ACCESS, sync::COMPUTE_SHADING, UAV), 2)),
-            Item::Buffer(buffer(scopes(sync::ALL_SHADING, UAV, sync::NONE, access::NO_ACCESS), 3)),
+            Item::Buffer(buffer(
+                scopes(
+                    sync::COMPUTE_SHADING,
+                    SRV,
+                    sync::EXECUTE_INDIRECT,
+                    access::INDIRECT_ARGUMENT,
+                ),
+                1,
+            )),
+            Item::Buffer(buffer(
+                scopes(sync::NONE, access::NO_ACCESS, sync::COMPUTE_SHADING, UAV),
+                2,
+            )),
+            Item::Buffer(buffer(
+                scopes(sync::ALL_SHADING, UAV, sync::NONE, access::NO_ACCESS),
+                3,
+            )),
         ];
         assert_eq!(plan(&items, true, |_| Texture::Plain), Plan::Nothing);
         assert_eq!(plan(&items, false, |_| Texture::Plain), Plan::Nothing);
@@ -996,12 +1162,18 @@ mod tests {
     fn a_read_before_a_write_waits_without_flushing() {
         // The title's state 2 to state 5: compute reads, then all shaders
         // write.
-        let items = [Item::Buffer(buffer(scopes(sync::COMPUTE_SHADING, SRV, sync::ALL_SHADING, UAV), 1))];
+        let items = [Item::Buffer(buffer(
+            scopes(sync::COMPUTE_SHADING, SRV, sync::ALL_SHADING, UAV),
+            1,
+        ))];
         assert_eq!(
             plan(&items, true, |_| Texture::Plain),
             Plan::Global(scopes(sync::COMPUTE_SHADING, SRV, sync::ALL_SHADING, UAV))
         );
-        assert_eq!(plan(&items, false, |_| Texture::Plain), Plan::Drain(Why::Buffer));
+        assert_eq!(
+            plan(&items, false, |_| Texture::Plain),
+            Plan::Drain(Why::Buffer)
+        );
     }
 
     #[test]
@@ -1009,19 +1181,34 @@ mod tests {
         // Read, then written as a target: the host moves its copy to the
         // target state, which waits for the reads.
         let to_target = Item::Texture(texture(
-            scopes(sync::PIXEL_SHADING, SRV, sync::RENDER_TARGET, access::RENDER_TARGET),
+            scopes(
+                sync::PIXEL_SHADING,
+                SRV,
+                sync::RENDER_TARGET,
+                access::RENDER_TARGET,
+            ),
             (6, 2),
             1,
         ));
         // Written by a shader, then a target.
         let uav_to_target = Item::Texture(texture(
-            scopes(sync::ALL_SHADING, UAV, sync::RENDER_TARGET, access::RENDER_TARGET),
+            scopes(
+                sync::ALL_SHADING,
+                UAV,
+                sync::RENDER_TARGET,
+                access::RENDER_TARGET,
+            ),
             (3, 2),
             2,
         ));
         // Discarded.
         let discard = Item::Texture(texture(
-            scopes(sync::NONE, access::NO_ACCESS, sync::RENDER_TARGET, access::RENDER_TARGET),
+            scopes(
+                sync::NONE,
+                access::NO_ACCESS,
+                sync::RENDER_TARGET,
+                access::RENDER_TARGET,
+            ),
             (0xffff_ffff, 2),
             3,
         ));
@@ -1033,40 +1220,72 @@ mod tests {
     #[test]
     fn target_writes_before_stay_a_drain() {
         let items = [Item::Texture(texture(
-            scopes(sync::RENDER_TARGET, access::RENDER_TARGET, sync::PIXEL_SHADING, SRV),
+            scopes(
+                sync::RENDER_TARGET,
+                access::RENDER_TARGET,
+                sync::PIXEL_SHADING,
+                SRV,
+            ),
             (2, 6),
             1,
         ))];
-        assert_eq!(plan(&items, true, |_| Texture::Plain), Plan::Drain(Why::Target));
-        assert_eq!(plan(&items, false, |_| Texture::Plain), Plan::Drain(Why::Target));
+        assert_eq!(
+            plan(&items, true, |_| Texture::Plain),
+            Plan::Drain(Why::Target)
+        );
+        assert_eq!(
+            plan(&items, false, |_| Texture::Plain),
+            Plan::Drain(Why::Target)
+        );
         // Without enhanced barriers the switch changes nothing.
-        assert_eq!(plan_with(&items, false, true, |_| Texture::Plain), Plan::Drain(Why::Target));
+        assert_eq!(
+            plan_with(&items, false, true, |_| Texture::Plain),
+            Plan::Drain(Why::Target)
+        );
     }
 
     #[test]
     fn target_writes_before_go_into_the_global_barrier_with_the_switch() {
         let rt = Item::Texture(texture(
-            scopes(sync::RENDER_TARGET, access::RENDER_TARGET, sync::PIXEL_SHADING, SRV),
+            scopes(
+                sync::RENDER_TARGET,
+                access::RENDER_TARGET,
+                sync::PIXEL_SHADING,
+                SRV,
+            ),
             (2, 6),
             1,
         ));
         let Plan::Global(s) = plan_with(&[rt], true, true, |_| Texture::Plain) else {
             panic!("not a global barrier");
         };
-        assert_eq!((s.sync_before, s.access_before), (sync::RENDER_TARGET, access::RENDER_TARGET));
+        assert_eq!(
+            (s.sync_before, s.access_before),
+            (sync::RENDER_TARGET, access::RENDER_TARGET)
+        );
         assert_eq!(s.access_after, SRV);
         assert!(s.sync_after & sync::PIXEL_SHADING != 0);
         assert!(scopes_valid(&s));
         // Joined with a buffer's compute writes in the same call.
-        let compute = Item::Buffer(buffer(scopes(sync::COMPUTE_SHADING, UAV, sync::COMPUTE_SHADING, SRV), 2));
+        let compute = Item::Buffer(buffer(
+            scopes(sync::COMPUTE_SHADING, UAV, sync::COMPUTE_SHADING, SRV),
+            2,
+        ));
         let Plan::Global(s) = plan_with(&[rt, compute], true, true, |_| Texture::Plain) else {
             panic!("not a global barrier");
         };
         assert_eq!(s.access_before, access::RENDER_TARGET | UAV);
-        assert!(s.sync_before & sync::RENDER_TARGET != 0 && s.sync_before & sync::COMPUTE_SHADING != 0);
+        assert!(
+            s.sync_before & sync::RENDER_TARGET != 0 && s.sync_before & sync::COMPUTE_SHADING != 0
+        );
         // A resolve destination, then read.
         let resolved = Item::Texture(texture(
-            scopes(sync::RESOLVE, access::RESOLVE_DEST, sync::PIXEL_SHADING, SRV),
+            scopes(
+                sync::RESOLVE,
+                access::RESOLVE_DEST,
+                sync::PIXEL_SHADING,
+                SRV,
+            ),
             (0x21, 6),
             3,
         ));
@@ -1076,52 +1295,111 @@ mod tests {
         assert!(s.access_before & access::RESOLVE_DEST != 0 && s.sync_before & sync::RESOLVE != 0);
         // Depth writes before: the runtime refuses them, still a drain.
         let depth = Item::Texture(texture(
-            scopes(sync::DEPTH_STENCIL, access::DEPTH_STENCIL_WRITE, sync::PIXEL_SHADING, SRV),
+            scopes(
+                sync::DEPTH_STENCIL,
+                access::DEPTH_STENCIL_WRITE,
+                sync::PIXEL_SHADING,
+                SRV,
+            ),
             (0xf, 6),
             4,
         ));
-        assert_eq!(plan_with(&[depth], true, true, |_| Texture::Plain), Plan::Drain(Why::Target));
+        assert_eq!(
+            plan_with(&[depth], true, true, |_| Texture::Plain),
+            Plan::Drain(Why::Target)
+        );
         // Written as a target, then discarded: nothing to order.
         let discarded = Item::Texture(texture(
-            scopes(sync::RENDER_TARGET, access::RENDER_TARGET, sync::NONE, access::NO_ACCESS),
+            scopes(
+                sync::RENDER_TARGET,
+                access::RENDER_TARGET,
+                sync::NONE,
+                access::NO_ACCESS,
+            ),
             (2, 0xffff_ffff),
             5,
         ));
-        assert_eq!(plan_with(&[discarded], true, true, |_| Texture::Plain), Plan::Nothing);
+        assert_eq!(
+            plan_with(&[discarded], true, true, |_| Texture::Plain),
+            Plan::Nothing
+        );
     }
 
     #[test]
     fn legacy_textures_get_their_own_barriers() {
         let written = |r| {
-            Item::Texture(texture(scopes(sync::ALL_SHADING, UAV, sync::COMPUTE_SHADING, SRV), (3, 6), r))
+            Item::Texture(texture(
+                scopes(sync::ALL_SHADING, UAV, sync::COMPUTE_SHADING, SRV),
+                (3, 6),
+                r,
+            ))
         };
         let items = [written(1), written(2), written(1)];
-        assert_eq!(plan(&items, false, |_| Texture::Plain), Plan::Uav(vec![1 as This, 2 as This]));
+        assert_eq!(
+            plan(&items, false, |_| Texture::Plain),
+            Plan::Uav(vec![1 as This, 2 as This])
+        );
         let kind = |r: This| match r as usize {
             1 => Texture::Plain,
             _ => Texture::Twin,
         };
         assert_eq!(plan(&items, false, kind), Plan::Drain(Why::Twin));
-        assert_eq!(plan(&items, false, |_| Texture::Alias), Plan::Drain(Why::Alias));
-        assert_eq!(plan(&items, false, |_| Texture::Missing), Plan::Drain(Why::Unresolved));
+        assert_eq!(
+            plan(&items, false, |_| Texture::Alias),
+            Plan::Drain(Why::Alias)
+        );
+        assert_eq!(
+            plan(&items, false, |_| Texture::Missing),
+            Plan::Drain(Why::Unresolved)
+        );
         // A copy into a texture, then read: more than a UAV barrier.
         let copied = [Item::Texture(texture(
             scopes(sync::COPY, access::COPY_DEST, sync::PIXEL_SHADING, SRV),
             (8, 6),
             1,
         ))];
-        assert_eq!(plan(&copied, false, |_| Texture::Plain), Plan::Drain(Why::Texture));
-        assert!(matches!(plan(&copied, true, |_| Texture::Plain), Plan::Global(_)));
+        assert_eq!(
+            plan(&copied, false, |_| Texture::Plain),
+            Plan::Drain(Why::Texture)
+        );
+        assert!(matches!(
+            plan(&copied, true, |_| Texture::Plain),
+            Plan::Global(_)
+        ));
     }
 
     #[test]
     fn what_is_not_understood_is_a_drain() {
-        let split = [Item::Global(scopes(sync::ALL_SHADING, UAV, sync::SPLIT, SRV))];
-        assert_eq!(plan(&split, true, |_| Texture::Plain), Plan::Drain(Why::Split));
-        let rtas = [Item::Global(scopes(sync::ALL_SHADING, 0x8000, sync::ALL_SHADING, SRV))];
-        assert_eq!(plan(&rtas, true, |_| Texture::Plain), Plan::Drain(Why::Unknown));
-        let global = [Item::Global(scopes(sync::ALL_SHADING, UAV, sync::ALL_SHADING, UAV))];
-        assert_eq!(plan(&global, false, |_| Texture::Plain), Plan::Drain(Why::Global));
+        let split = [Item::Global(scopes(
+            sync::ALL_SHADING,
+            UAV,
+            sync::SPLIT,
+            SRV,
+        ))];
+        assert_eq!(
+            plan(&split, true, |_| Texture::Plain),
+            Plan::Drain(Why::Split)
+        );
+        let rtas = [Item::Global(scopes(
+            sync::ALL_SHADING,
+            0x8000,
+            sync::ALL_SHADING,
+            SRV,
+        ))];
+        assert_eq!(
+            plan(&rtas, true, |_| Texture::Plain),
+            Plan::Drain(Why::Unknown)
+        );
+        let global = [Item::Global(scopes(
+            sync::ALL_SHADING,
+            UAV,
+            sync::ALL_SHADING,
+            UAV,
+        ))];
+        assert_eq!(
+            plan(&global, false, |_| Texture::Plain),
+            Plan::Drain(Why::Global)
+        );
     }
 
     #[test]
@@ -1129,8 +1407,14 @@ mod tests {
         // The title's unknown states: sync all, access common. (The runtime
         // takes common access before only with common access after.)
         let items = [
-            Item::Buffer(buffer(scopes(sync::ALL, access::COMMON, sync::COMPUTE_SHADING, SRV), 1)),
-            Item::Buffer(buffer(scopes(sync::ALL_SHADING, UAV, sync::ALL_SHADING, UAV), 2)),
+            Item::Buffer(buffer(
+                scopes(sync::ALL, access::COMMON, sync::COMPUTE_SHADING, SRV),
+                1,
+            )),
+            Item::Buffer(buffer(
+                scopes(sync::ALL_SHADING, UAV, sync::ALL_SHADING, UAV),
+                2,
+            )),
         ];
         assert_eq!(
             plan(&items, true, |_| Texture::Plain),
@@ -1143,14 +1427,23 @@ mod tests {
         );
         // The other order joins the same.
         let swapped = [items[1], items[0]];
-        assert_eq!(plan(&swapped, true, |_| Texture::Plain), plan(&items, true, |_| Texture::Plain));
+        assert_eq!(
+            plan(&swapped, true, |_| Texture::Plain),
+            plan(&items, true, |_| Texture::Plain)
+        );
     }
 
     /// What the runtime (Windows 11, RX 9070 XT) took of one side, the
     /// other side `(ALL_SHADING, UNORDERED_ACCESS)`: per access bit, the
     /// sync bits it closed with, of those tried.
     const MEASURED: [(u32, &[u32]); 16] = [
-        (0x0, &[0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x8000]),
+        (
+            0x0,
+            &[
+                0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x200, 0x400, 0x800, 0x1000, 0x2000,
+                0x8000,
+            ],
+        ),
         (0x1, &[0x1, 0x2, 0x8, 0x1000, 0x2000]),
         (0x2, &[0x1, 0x2, 0x8, 0x10, 0x80, 0x1000, 0x2000]),
         (0x4, &[0x1, 0x2, 0x4]),
@@ -1167,13 +1460,19 @@ mod tests {
         (0x2000, &[0x1, 0x400]),
         (0x10000, &[0x1, 0x2, 0x10, 0x1000]),
     ];
-    const TRIED: [u32; 14] = [0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x8000];
+    const TRIED: [u32; 14] = [
+        0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x8000,
+    ];
 
     #[test]
     fn the_compatibility_table_is_the_measured_one() {
         for (a, took) in MEASURED {
             for s in TRIED {
-                assert_eq!(side_valid(s, a), took.contains(&s), "sync {s:#x} with access {a:#x}");
+                assert_eq!(
+                    side_valid(s, a),
+                    took.contains(&s),
+                    "sync {s:#x} with access {a:#x}"
+                );
             }
         }
     }
@@ -1203,7 +1502,12 @@ mod tests {
         assert!(scopes_valid(&scopes(sync::ALL, 0, sync::ALL, 0)));
         assert!(!scopes_valid(&scopes(sync::ALL, 0, sync::ALL_SHADING, SRV)));
         assert!(scopes_valid(&scopes(sync::ALL_SHADING, UAV, sync::ALL, 0)));
-        assert!(!scopes_valid(&scopes(sync::DEPTH_STENCIL, access::DEPTH_STENCIL_WRITE, sync::ALL_SHADING, UAV)));
+        assert!(!scopes_valid(&scopes(
+            sync::DEPTH_STENCIL,
+            access::DEPTH_STENCIL_WRITE,
+            sync::ALL_SHADING,
+            UAV
+        )));
     }
 
     #[test]
@@ -1238,10 +1542,23 @@ mod tests {
         // The title's depth-and-shader-read state on a buffer: the depth
         // sync goes with the depth read, which a global barrier leaves out
         // (the compute sync the depth stage widened to stays).
-        let read = Item::Buffer(buffer(scopes(sync::ALL_SHADING | sync::DEPTH_STENCIL, access::DEPTH_STENCIL_READ | SRV, sync::ALL_SHADING, UAV), 1));
+        let read = Item::Buffer(buffer(
+            scopes(
+                sync::ALL_SHADING | sync::DEPTH_STENCIL,
+                access::DEPTH_STENCIL_READ | SRV,
+                sync::ALL_SHADING,
+                UAV,
+            ),
+            1,
+        ));
         assert_eq!(
             plan(&[read], true, |_| Texture::Plain),
-            Plan::Global(scopes(sync::ALL_SHADING | sync::COMPUTE_SHADING, SRV, sync::ALL_SHADING, UAV))
+            Plan::Global(scopes(
+                sync::ALL_SHADING | sync::COMPUTE_SHADING,
+                SRV,
+                sync::ALL_SHADING,
+                UAV
+            ))
         );
     }
 }
@@ -1278,14 +1595,26 @@ mod gpu {
     const ELEMENTS: u32 = 1 << 18;
     const PASSES: u32 = 200;
 
-    fn buffer(device: &ID3D12Device, bytes: u64, heap: D3D12_HEAP_TYPE, flags: D3D12_RESOURCE_FLAGS) -> ID3D12Resource {
+    fn buffer(
+        device: &ID3D12Device,
+        bytes: u64,
+        heap: D3D12_HEAP_TYPE,
+        flags: D3D12_RESOURCE_FLAGS,
+    ) -> ID3D12Resource {
         let mut out: Option<ID3D12Resource> = None;
-        let state = if heap == D3D12_HEAP_TYPE_READBACK { D3D12_RESOURCE_STATE_COPY_DEST } else { D3D12_RESOURCE_STATE_COMMON };
+        let state = if heap == D3D12_HEAP_TYPE_READBACK {
+            D3D12_RESOURCE_STATE_COPY_DEST
+        } else {
+            D3D12_RESOURCE_STATE_COMMON
+        };
         // SAFETY: plain creation.
         unsafe {
             device
                 .CreateCommittedResource(
-                    &D3D12_HEAP_PROPERTIES { Type: heap, ..Default::default() },
+                    &D3D12_HEAP_PROPERTIES {
+                        Type: heap,
+                        ..Default::default()
+                    },
                     D3D12_HEAP_FLAG_NONE,
                     &D3D12_RESOURCE_DESC {
                         Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
@@ -1294,7 +1623,10 @@ mod gpu {
                         DepthOrArraySize: 1,
                         MipLevels: 1,
                         Format: DXGI_FORMAT_UNKNOWN,
-                        SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                        SampleDesc: DXGI_SAMPLE_DESC {
+                            Count: 1,
+                            Quality: 0,
+                        },
                         Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
                         Flags: flags,
                         ..Default::default()
@@ -1310,7 +1642,11 @@ mod gpu {
 
     #[test]
     fn a_planned_global_barrier_orders_compute_passes() {
-        let Ok(code) = crate::host::compile(SOURCE, windows::core::s!("main"), windows::core::s!("cs_5_1")) else {
+        let Ok(code) = crate::host::compile(
+            SOURCE,
+            windows::core::s!("main"),
+            windows::core::s!("cs_5_1"),
+        ) else {
             return;
         };
         // SAFETY: objects of our own device, used on this thread; each list
@@ -1363,24 +1699,49 @@ mod gpu {
             let pso: ID3D12PipelineState = device
                 .CreateComputePipelineState(&D3D12_COMPUTE_PIPELINE_STATE_DESC {
                     pRootSignature: std::mem::transmute_copy(&root),
-                    CS: D3D12_SHADER_BYTECODE { pShaderBytecode: code.as_ptr().cast(), BytecodeLength: code.len() },
+                    CS: D3D12_SHADER_BYTECODE {
+                        pShaderBytecode: code.as_ptr().cast(),
+                        BytecodeLength: code.len(),
+                    },
                     ..Default::default()
                 })
                 .unwrap();
             let bytes = u64::from(ELEMENTS) * 4;
-            let words = buffer(&device, 2 * bytes, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
-            let back = buffer(&device, 2 * bytes, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE);
-            let stamps_back = buffer(&device, 16, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_FLAG_NONE);
+            let words = buffer(
+                &device,
+                2 * bytes,
+                D3D12_HEAP_TYPE_DEFAULT,
+                D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+            );
+            let back = buffer(
+                &device,
+                2 * bytes,
+                D3D12_HEAP_TYPE_READBACK,
+                D3D12_RESOURCE_FLAG_NONE,
+            );
+            let stamps_back = buffer(
+                &device,
+                16,
+                D3D12_HEAP_TYPE_READBACK,
+                D3D12_RESOURCE_FLAG_NONE,
+            );
             let mut stamps: Option<ID3D12QueryHeap> = None;
             device
                 .CreateQueryHeap(
-                    &D3D12_QUERY_HEAP_DESC { Type: D3D12_QUERY_HEAP_TYPE_TIMESTAMP, Count: 2, NodeMask: 0 },
+                    &D3D12_QUERY_HEAP_DESC {
+                        Type: D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
+                        Count: 2,
+                        NodeMask: 0,
+                    },
                     &mut stamps,
                 )
                 .unwrap();
             let stamps = stamps.unwrap();
             let queue: ID3D12CommandQueue = device
-                .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC { Type: D3D12_COMMAND_LIST_TYPE_DIRECT, ..Default::default() })
+                .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
+                    Type: D3D12_COMMAND_LIST_TYPE_DIRECT,
+                    ..Default::default()
+                })
                 .unwrap();
             let frequency = queue.GetTimestampFrequency().unwrap() as f64;
             let fence: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE).unwrap();
@@ -1396,10 +1757,12 @@ mod gpu {
             // Each pass adds 1 to every word: with the passes kept in order
             // every word grows by the number of passes.
             let run = |precise: bool, round: u64| -> (Vec<u32>, f64) {
-                let allocator: ID3D12CommandAllocator =
-                    device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT).unwrap();
-                let list: ID3D12GraphicsCommandList =
-                    device.CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, &pso).unwrap();
+                let allocator: ID3D12CommandAllocator = device
+                    .CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)
+                    .unwrap();
+                let list: ID3D12GraphicsCommandList = device
+                    .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, &pso)
+                    .unwrap();
                 let rec = crate::host::rec::Rec::new(list.clone());
                 list.SetComputeRootSignature(&root);
                 list.SetComputeRootUnorderedAccessView(0, words.GetGPUVirtualAddress());
@@ -1449,7 +1812,10 @@ mod gpu {
             };
             // (A committed buffer starts as zeros.)
             let (first, precise_ms) = run(true, 1);
-            assert!(first.iter().all(|&w| w == PASSES), "every pass saw the one before");
+            assert!(
+                first.iter().all(|&w| w == PASSES),
+                "every pass saw the one before"
+            );
             let (second, drain_ms) = run(false, 2);
             assert!(second.iter().all(|&w| w == 2 * PASSES));
             let (third, again_ms) = run(true, 3);
@@ -1485,8 +1851,9 @@ mod gpu {
             if !enhanced {
                 return;
             }
-            let allocator: ID3D12CommandAllocator =
-                device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT).unwrap();
+            let allocator: ID3D12CommandAllocator = device
+                .CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)
+                .unwrap();
             // (A list that did not close cannot be reset: one each.)
             let closes = |s: &Scopes| -> bool {
                 let list: ID3D12GraphicsCommandList7 = device
@@ -1501,19 +1868,34 @@ mod gpu {
                 list.Barrier(&[D3D12_BARRIER_GROUP {
                     Type: D3D12_BARRIER_TYPE_GLOBAL,
                     NumBarriers: 1,
-                    Anonymous: D3D12_BARRIER_GROUP_0 { pGlobalBarriers: barrier.as_ptr() },
+                    Anonymous: D3D12_BARRIER_GROUP_0 {
+                        pGlobalBarriers: barrier.as_ptr(),
+                    },
                 }]);
                 list.Close().is_ok()
             };
             let made = super::title::planned();
-            let refused: Vec<String> = made.iter().filter(|s| !closes(s)).map(|s| format!("{s:x?}")).collect();
-            eprintln!("{} global barriers planned, {} refused", made.len(), refused.len());
+            let refused: Vec<String> = made
+                .iter()
+                .filter(|s| !closes(s))
+                .map(|s| format!("{s:x?}"))
+                .collect();
+            eprintln!(
+                "{} global barriers planned, {} refused",
+                made.len(),
+                refused.len()
+            );
             assert!(refused.is_empty(), "refused: {refused:#?}");
             // And what the sanitizer passes of anything at all.
             let mut wild = 0;
             for &(sb, ab) in super::title::SIDES.iter() {
                 for &(sa, aa) in super::title::SIDES.iter() {
-                    let s = Scopes { sync_before: sb, sync_after: sa, access_before: ab, access_after: aa };
+                    let s = Scopes {
+                        sync_before: sb,
+                        sync_after: sa,
+                        access_before: ab,
+                        access_after: aa,
+                    };
                     if let Some(v) = valid(s) {
                         wild += 1;
                         assert!(closes(&v), "sanitized {s:x?} into {v:x?}, refused");
@@ -1542,8 +1924,20 @@ mod title {
             0xe | 0x1d => 0x40,
             0xf..=0x12 | 0x1e => 0x20,
             0x13 => 0x1020,
-            0x14 => if p { 0x20 } else { 0x1000 },
-            0x15 => if p { 0x1000 } else { 0x20 },
+            0x14 => {
+                if p {
+                    0x20
+                } else {
+                    0x1000
+                }
+            }
+            0x15 => {
+                if p {
+                    0x1000
+                } else {
+                    0x20
+                }
+            }
             0x16 | 0x1c => 0,
             0x17 => 0x10,
             0x18..=0x1b => 0x200,
@@ -1565,11 +1959,35 @@ mod title {
             0xe | 0x1d => 8,
             0xf | 0x1e => 0x20,
             0x10 => 0x40,
-            0x11 => if p { 0x20 } else { 0x40 },
-            0x12 => if p { 0x40 } else { 0x20 },
+            0x11 => {
+                if p {
+                    0x20
+                } else {
+                    0x40
+                }
+            }
+            0x12 => {
+                if p {
+                    0x40
+                } else {
+                    0x20
+                }
+            }
             0x13 => 0xc0,
-            0x14 => if p { 0x20 } else { 0xc0 },
-            0x15 => if p { 0xc0 } else { 0x20 },
+            0x14 => {
+                if p {
+                    0x20
+                } else {
+                    0xc0
+                }
+            }
+            0x15 => {
+                if p {
+                    0xc0
+                } else {
+                    0x20
+                }
+            }
             0x16 | 0x1c => 0x8000_0000,
             0x17 => 0x10000,
             0x18 | 0x1a => 0x800,
@@ -1621,8 +2039,18 @@ mod title {
         let mut out = Vec::new();
         for &(sb, ab) in &sides {
             for &(sa, aa) in &sides {
-                let s = Scopes { sync_before: sb, sync_after: sa, access_before: ab, access_after: aa };
-                out.push(Item::Buffer(BufferBarrier { scopes: s, resource: 1 as This, offset: 0, size: u64::MAX }));
+                let s = Scopes {
+                    sync_before: sb,
+                    sync_after: sa,
+                    access_before: ab,
+                    access_after: aa,
+                };
+                out.push(Item::Buffer(BufferBarrier {
+                    scopes: s,
+                    resource: 1 as This,
+                    offset: 0,
+                    size: u64::MAX,
+                }));
                 out.push(Item::Texture(TextureBarrier {
                     scopes: s,
                     layout_before: 0,
@@ -1655,17 +2083,29 @@ mod title {
         let items = items();
         let mut useful = Vec::new();
         for item in &items {
-            if add(&mut made, plan(std::slice::from_ref(item), true, |_| Texture::Plain)) {
+            if add(
+                &mut made,
+                plan(std::slice::from_ref(item), true, |_| Texture::Plain),
+            ) {
                 useful.push(*item);
             }
             // With target writes before in the barrier (VICTORY_TARGET_BARRIERS).
-            if add(&mut made, plan_with(std::slice::from_ref(item), true, true, |_| Texture::Plain)) {
+            if add(
+                &mut made,
+                plan_with(std::slice::from_ref(item), true, true, |_| Texture::Plain),
+            ) {
                 useful.push(*item);
             }
         }
         let globals: Vec<Scopes> = items
             .iter()
-            .filter_map(|i| if let Item::Global(s) = i { Some(*s) } else { None })
+            .filter_map(|i| {
+                if let Item::Global(s) = i {
+                    Some(*s)
+                } else {
+                    None
+                }
+            })
             .collect();
         for (i, a) in globals.iter().enumerate().step_by(7) {
             for b in globals.iter().skip(i).step_by(5) {
@@ -1675,13 +2115,19 @@ mod title {
                     access_before: a.access_before | b.access_before,
                     access_after: a.access_after | b.access_after,
                 };
-                add(&mut made, plan(&[Item::Global(merged)], true, |_| Texture::Plain));
+                add(
+                    &mut made,
+                    plan(&[Item::Global(merged)], true, |_| Texture::Plain),
+                );
             }
         }
         for (i, a) in useful.iter().enumerate().step_by(3) {
             for b in useful.iter().skip(i).step_by(11) {
                 add(&mut made, plan(&[*a, *b], true, |_| Texture::Plain));
-                add(&mut made, plan_with(&[*a, *b], true, true, |_| Texture::Plain));
+                add(
+                    &mut made,
+                    plan_with(&[*a, *b], true, true, |_| Texture::Plain),
+                );
             }
         }
         made

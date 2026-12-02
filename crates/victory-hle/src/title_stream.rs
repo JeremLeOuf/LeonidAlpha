@@ -89,30 +89,105 @@ pub(crate) const LIST_DUE: usize = 0x88;
 const SITES: [Site; 15] = [
     // +0x221c0c0 (the pool's reserve): add rsi, [used] ; mov rax, [limit] ;
     // cmp [peak], rsi ; mov byte [over], 1.
-    Site { at: 0x221_c0d5, bytes: &[0x48, 0x03, 0x35, 0xfc, 0x65, 0x6b, 0x07], disp: 3, global: POOL_USED },
-    Site { at: 0x221_c0dc, bytes: &[0x48, 0x8b, 0x05, 0x7d, 0x1f, 0xa2, 0x07], disp: 3, global: POOL_LIMIT },
-    Site { at: 0x221_c0ef, bytes: &[0x48, 0x39, 0x35, 0xa2, 0x1a, 0x3c, 0x05], disp: 3, global: POOL_PEAK },
-    Site { at: 0x221_c101, bytes: &[0xc6, 0x05, 0xc8, 0x65, 0x6b, 0x07, 0x01], disp: 2, global: POOL_OVER },
+    Site {
+        at: 0x221_c0d5,
+        bytes: &[0x48, 0x03, 0x35, 0xfc, 0x65, 0x6b, 0x07],
+        disp: 3,
+        global: POOL_USED,
+    },
+    Site {
+        at: 0x221_c0dc,
+        bytes: &[0x48, 0x8b, 0x05, 0x7d, 0x1f, 0xa2, 0x07],
+        disp: 3,
+        global: POOL_LIMIT,
+    },
+    Site {
+        at: 0x221_c0ef,
+        bytes: &[0x48, 0x39, 0x35, 0xa2, 0x1a, 0x3c, 0x05],
+        disp: 3,
+        global: POOL_PEAK,
+    },
+    Site {
+        at: 0x221_c101,
+        bytes: &[0xc6, 0x05, 0xc8, 0x65, 0x6b, 0x07, 0x01],
+        disp: 2,
+        global: POOL_OVER,
+    },
     // +0x4f2a440 (the ring's budget): mov rax, [submitted] ; mov rdx,
     // [reserved] ; lock add [slots], edi.
-    Site { at: 0x4f2_a45d, bytes: &[0x48, 0x8b, 0x05, 0x14, 0x3c, 0xd1, 0x04], disp: 3, global: RING_SUBMITTED },
-    Site { at: 0x4f2_a476, bytes: &[0x48, 0x8b, 0x15, 0xf3, 0xc4, 0x9c, 0x02], disp: 3, global: RING_RESERVED },
-    Site { at: 0x4f2_a48c, bytes: &[0xf0, 0x01, 0x3d, 0xd5, 0xc4, 0x9c, 0x02], disp: 3, global: RING_SLOTS },
+    Site {
+        at: 0x4f2_a45d,
+        bytes: &[0x48, 0x8b, 0x05, 0x14, 0x3c, 0xd1, 0x04],
+        disp: 3,
+        global: RING_SUBMITTED,
+    },
+    Site {
+        at: 0x4f2_a476,
+        bytes: &[0x48, 0x8b, 0x15, 0xf3, 0xc4, 0x9c, 0x02],
+        disp: 3,
+        global: RING_RESERVED,
+    },
+    Site {
+        at: 0x4f2_a48c,
+        bytes: &[0xf0, 0x01, 0x3d, 0xd5, 0xc4, 0x9c, 0x02],
+        disp: 3,
+        global: RING_SLOTS,
+    },
     // +0x65c0 (retire): mov rax, [retired] ; +0x1940c0: mov rax, [begun].
-    Site { at: 0x65f4, bytes: &[0x48, 0x8b, 0x05, 0xa5, 0x7a, 0xc3, 0x09], disp: 3, global: RING_RETIRED },
-    Site { at: 0x194_0c0, bytes: &[0x48, 0x8b, 0x05, 0xe1, 0x9f, 0xaa, 0x09], disp: 3, global: RING_BEGUN },
+    Site {
+        at: 0x65f4,
+        bytes: &[0x48, 0x8b, 0x05, 0xa5, 0x7a, 0xc3, 0x09],
+        disp: 3,
+        global: RING_RETIRED,
+    },
+    Site {
+        at: 0x194_0c0,
+        bytes: &[0x48, 0x8b, 0x05, 0xe1, 0x9f, 0xaa, 0x09],
+        disp: 3,
+        global: RING_BEGUN,
+    },
     // +0x20cf700 (a free list taken): mov rsi, [free].
-    Site { at: 0x20c_f715, bytes: &[0x48, 0x8b, 0x35, 0xf4, 0xe9, 0xb6, 0x07], disp: 3, global: LISTS_FREE },
+    Site {
+        at: 0x20c_f715,
+        bytes: &[0x48, 0x8b, 0x35, 0xf4, 0xe9, 0xb6, 0x07],
+        disp: 3,
+        global: LISTS_FREE,
+    },
     // +0x4fd22d0 (the issuing), its end: mov rax, [issued] ; or rax,
     // [waiting] ; cmp qword [retiring], 0. (Not its start, which
     // `VICTORY_TITLE_PUMP_RETIRE` changes.)
-    Site { at: 0x4fd_25aa, bytes: &[0x48, 0x8b, 0x05, 0x67, 0xb2, 0xc6, 0x04], disp: 3, global: LISTS_ISSUED },
-    Site { at: 0x4fd_25b1, bytes: &[0x48, 0x0b, 0x05, 0x50, 0xb2, 0xc6, 0x04], disp: 3, global: LISTS_WAITING },
-    Site { at: 0x4fd_25bc, bytes: &[0x48, 0x83, 0x3d, 0x64, 0xb2, 0xc6, 0x04, 0x00], disp: 3, global: LISTS_RETIRING },
+    Site {
+        at: 0x4fd_25aa,
+        bytes: &[0x48, 0x8b, 0x05, 0x67, 0xb2, 0xc6, 0x04],
+        disp: 3,
+        global: LISTS_ISSUED,
+    },
+    Site {
+        at: 0x4fd_25b1,
+        bytes: &[0x48, 0x0b, 0x05, 0x50, 0xb2, 0xc6, 0x04],
+        disp: 3,
+        global: LISTS_WAITING,
+    },
+    Site {
+        at: 0x4fd_25bc,
+        bytes: &[0x48, 0x83, 0x3d, 0x64, 0xb2, 0xc6, 0x04, 0x00],
+        disp: 3,
+        global: LISTS_RETIRING,
+    },
     // The same, its frame test: mov ecx, [frame].
-    Site { at: 0x4fd_2321, bytes: &[0x8b, 0x0d, 0x85, 0x14, 0x97, 0x05], disp: 2, global: FRAME },
+    Site {
+        at: 0x4fd_2321,
+        bytes: &[0x8b, 0x0d, 0x85, 0x14, 0x97, 0x05],
+        disp: 2,
+        global: FRAME,
+    },
     // +0x3bddca0 (the lists made): mov [pool], rax.
-    Site { at: 0x3bd_e1ab, bytes: &[0x48, 0x89, 0x05, 0x9e, 0x9d, 0x6c, 0x05], disp: 3, global: LIST_POOL },
+    Site {
+        at: 0x3bd_e1ab,
+        bytes: &[0x48, 0x89, 0x05, 0x9e, 0x9d, 0x6c, 0x05],
+        disp: 3,
+        global: LIST_POOL,
+    },
 ];
 
 /// `n` bytes at `address` of our own process, if they can be read.
@@ -126,7 +201,13 @@ fn peek(address: usize, n: usize) -> Option<u64> {
     // SAFETY: the kernel copies at most eight bytes into `value`, and fails
     // where there is nothing to read.
     let ok = unsafe {
-        ReadProcessMemory(GetCurrentProcess(), address as *const _, value.as_mut_ptr().cast(), n, std::ptr::null_mut())
+        ReadProcessMemory(
+            GetCurrentProcess(),
+            address as *const _,
+            value.as_mut_ptr().cast(),
+            n,
+            std::ptr::null_mut(),
+        )
     };
     (ok != 0).then(|| u64::from_le_bytes(value))
 }
@@ -134,7 +215,11 @@ fn peek(address: usize, n: usize) -> Option<u64> {
 /// Whether every site's bytes are the title's (the first that is not, if one).
 fn verify(base: usize) -> Result<(), usize> {
     for site in SITES.iter().chain(&crate::title_pump::SITES) {
-        let same = site.bytes.iter().enumerate().all(|(i, &b)| peek(base + site.at + i, 1) == Some(u64::from(b)));
+        let same = site
+            .bytes
+            .iter()
+            .enumerate()
+            .all(|(i, &b)| peek(base + site.at + i, 1) == Some(u64::from(b)));
         if !same || site.target() != Some(site.global) {
             return Err(site.at);
         }
@@ -199,7 +284,11 @@ fn look(base: usize) -> Option<Look> {
         retiring: g(LISTS_RETIRING, 8).and_then(|h| chain(h, pool)),
         free: g(LISTS_FREE, 8).and_then(|h| chain(h, pool)),
         first,
-        first_due: if first == 0 { 0 } else { peek(first as usize + LIST_DUE, 4).unwrap_or(0) },
+        first_due: if first == 0 {
+            0
+        } else {
+            peek(first as usize + LIST_DUE, 4).unwrap_or(0)
+        },
     })
 }
 
@@ -264,14 +353,30 @@ impl Window {
         let share = |n: u64| n as f64 * 100.0 / self.looks.max(1) as f64;
         let mean = |sum: u64| sum as f64 / self.looks.max(1) as f64;
         let rows = vec![
-            ("Title frames".to_owned(), format!("{:.1} a second", end.frame.wrapping_sub(start.frame) as f64 / seconds)),
+            (
+                "Title frames".to_owned(),
+                format!(
+                    "{:.1} a second",
+                    end.frame.wrapping_sub(start.frame) as f64 / seconds
+                ),
+            ),
             (
                 "Texture level pool".to_owned(),
-                format!("{} MB in use (most {}, peak {}) of {} MB", mb(end.used), mb(self.max_used), mb(end.peak), mb(end.limit)),
+                format!(
+                    "{} MB in use (most {}, peak {}) of {} MB",
+                    mb(end.used),
+                    mb(self.max_used),
+                    mb(end.peak),
+                    mb(end.limit)
+                ),
             ),
             (
                 "Over the limit".to_owned(),
-                format!("mark set at {:.0}% of looks, within 2% at {:.0}%", share(self.over), share(self.near_limit)),
+                format!(
+                    "mark set at {:.0}% of looks, within 2% at {:.0}%",
+                    share(self.over),
+                    share(self.near_limit)
+                ),
             ),
             (
                 "Batch ring".to_owned(),
@@ -292,7 +397,8 @@ impl Window {
                     mean(self.issued.0),
                     self.issued.1,
                     mean(self.retiring),
-                    self.min_free.map_or_else(|| "?".to_string(), |n| n.to_string())
+                    self.min_free
+                        .map_or_else(|| "?".to_string(), |n| n.to_string())
                 ),
             ),
             (
@@ -333,7 +439,8 @@ impl Window {
             mean(self.issued.0),
             self.issued.1,
             mean(self.retiring),
-            self.min_free.map_or_else(|| "?".to_string(), |n| n.to_string()),
+            self.min_free
+                .map_or_else(|| "?".to_string(), |n| n.to_string()),
             share(self.held),
             self.held_frames,
             share(self.not_due),
@@ -350,7 +457,9 @@ pub(crate) fn start(base: usize) {
     }
     static STARTED: std::sync::Once = std::sync::Once::new();
     STARTED.call_once(|| {
-        let _ = std::thread::Builder::new().name("victory-title-stream".into()).spawn(move || run(base));
+        let _ = std::thread::Builder::new()
+            .name("victory-title-stream".into())
+            .spawn(move || run(base));
     });
 }
 
@@ -365,7 +474,9 @@ fn run(base: usize) {
     // Until the title has made its lists (its streaming started).
     let mut start = loop {
         std::thread::sleep(Duration::from_secs(1));
-        if let Some(look) = look(base).filter(|l| l.limit != 0 && peek(base + LIST_POOL, 8).is_some_and(|p| p != 0)) {
+        if let Some(look) =
+            look(base).filter(|l| l.limit != 0 && peek(base + LIST_POOL, 8).is_some_and(|p| p != 0))
+        {
             break look;
         }
     };
@@ -389,7 +500,9 @@ fn run(base: usize) {
             if now.begun != start.begun || now.waiting.is_some_and(|n| n > 0) {
                 window.line(&start, &now, seconds);
                 if let Some(pump) = crate::title_pump::line() {
-                    tracing::info!("title pump (VICTORY_TITLE_PUMP_POLL, VICTORY_TITLE_PUMP_WHY): {pump}");
+                    tracing::info!(
+                        "title pump (VICTORY_TITLE_PUMP_POLL, VICTORY_TITLE_PUMP_WHY): {pump}"
+                    );
                 }
             }
             start = now;
@@ -431,9 +544,19 @@ mod tests {
     #[test]
     fn a_due_first_list_that_stays_is_held() {
         let mut w = Window::default();
-        let a = Look { frame: 10, first: 0x1000, first_due: 9, ..Look::default() };
+        let a = Look {
+            frame: 10,
+            first: 0x1000,
+            first_due: 9,
+            ..Look::default()
+        };
         let b = Look { frame: 12, ..a };
-        let c = Look { frame: 13, first: 0x2000, first_due: 20, ..a };
+        let c = Look {
+            frame: 13,
+            first: 0x2000,
+            first_due: 20,
+            ..a
+        };
         w.add(&a, None);
         w.add(&b, Some(&a));
         w.add(&c, Some(&b));

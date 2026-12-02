@@ -96,16 +96,22 @@ fn share() -> f64 {
     })
 }
 
-const DEFAULT_NAMES: &str = "tree,foliage,veg,leaf,leaves,speedtree,grass,plant,bush,branch,frond,palm";
+const DEFAULT_NAMES: &str =
+    "tree,foliage,veg,leaf,leaves,speedtree,grass,plant,bush,branch,frond,palm";
 
 /// The parts of program names that mark vegetation, lower case.
 fn names() -> &'static [String] {
     static NAMES: OnceLock<Vec<String>> = OnceLock::new();
-    NAMES.get_or_init(|| parse_names(&std::env::var("VICTORY_FLASH_NAMES").unwrap_or_else(|_| DEFAULT_NAMES.into())))
+    NAMES.get_or_init(|| {
+        parse_names(&std::env::var("VICTORY_FLASH_NAMES").unwrap_or_else(|_| DEFAULT_NAMES.into()))
+    })
 }
 
 fn parse_names(text: &str) -> Vec<String> {
-    text.split(',').map(|t| t.trim().to_lowercase()).filter(|t| !t.is_empty()).collect()
+    text.split(',')
+        .map(|t| t.trim().to_lowercase())
+        .filter(|t| !t.is_empty())
+        .collect()
 }
 
 fn is_vegetation(label: &str, names: &[String]) -> bool {
@@ -123,7 +129,12 @@ const CHUNK: u64 = 256 << 10;
 static LABELS: Mutex<Option<HashMap<usize, (Arc<str>, bool)>>> = Mutex::new(None);
 
 fn label_of(pipeline: usize) -> Option<(Arc<str>, bool)> {
-    LABELS.lock().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(&pipeline).cloned()
+    LABELS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()?
+        .get(&pipeline)
+        .cloned()
 }
 
 /// Names `p` (once): its stages' program names and hashes.
@@ -133,8 +144,18 @@ fn label(pipeline: usize, p: &HostPipeline) {
     if labels.contains_key(&pipeline) {
         return;
     }
-    let text: Vec<String> =
-        p.stages.iter().map(|s| format!("{} {} {}", s.shader.stage, s.shader.program_name(), s.shader.hash)).collect();
+    let text: Vec<String> = p
+        .stages
+        .iter()
+        .map(|s| {
+            format!(
+                "{} {} {}",
+                s.shader.stage,
+                s.shader.program_name(),
+                s.shader.hash
+            )
+        })
+        .collect();
     let text = text.join(" + ");
     let veg = is_vegetation(&text, names());
     if veg {
@@ -183,7 +204,11 @@ fn copy_text(bits: u8) -> String {
             parts.push(name);
         }
     }
-    if parts.is_empty() { "plain".into() } else { parts.join(", ") }
+    if parts.is_empty() {
+        "plain".into()
+    } else {
+        parts.join(", ")
+    }
 }
 
 struct Exec {
@@ -266,7 +291,10 @@ pub(crate) fn executed(
             (args.unwatched(), UNWATCHED),
             (args.on_card(), CARD),
             (args.shader_written(), SHADER_WRITTEN),
-            (args.writes_pending_in(arguments as usize, (arguments + len) as usize), PENDING),
+            (
+                args.writes_pending_in(arguments as usize, (arguments + len) as usize),
+                PENDING,
+            ),
         ] {
             if on {
                 bits |= bit;
@@ -274,13 +302,27 @@ pub(crate) fn executed(
         }
         bits
     };
-    let exec = Exec { pipeline, kind, stride, arguments, copy: args.id(), bits, place: Place::Unread };
+    let exec = Exec {
+        pipeline,
+        kind,
+        stride,
+        arguments,
+        copy: args.id(),
+        bits,
+        place: Place::Unread,
+    };
     note(list, exec, max, (scratch, at), batched);
 }
 
 /// [`executed`] once the pipeline and the copy are told by `exec` (its
 /// place to be found here).
-fn note(list: &HostList, mut exec: Exec, max: u32, (scratch, at): (&ID3D12Resource, u64), batched: bool) {
+fn note(
+    list: &HostList,
+    mut exec: Exec,
+    max: u32,
+    (scratch, at): (&ID3D12Resource, u64),
+    batched: bool,
+) {
     let stride = exec.stride;
     let mut inner = list.flash.0.lock().unwrap_or_else(|e| e.into_inner());
     if inner.frame.is_none() {
@@ -290,7 +332,11 @@ fn note(list: &HostList, mut exec: Exec, max: u32, (scratch, at): (&ID3D12Resour
     }
     let place = if batched {
         let raw = scratch.as_raw() as usize;
-        let which = match inner.batch_buffers.iter().position(|(b, _)| b.as_raw() as usize == raw) {
+        let which = match inner
+            .batch_buffers
+            .iter()
+            .position(|(b, _)| b.as_raw() as usize == raw)
+        {
             Some(i) => i,
             None => {
                 inner.batch_buffers.push((scratch.clone(), 0));
@@ -322,7 +368,11 @@ fn note(list: &HostList, mut exec: Exec, max: u32, (scratch, at): (&ID3D12Resour
                         D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
                     )]);
                 }
-                Place::Copied { chunk, at: to, records }
+                Place::Copied {
+                    chunk,
+                    at: to,
+                    records,
+                }
             }
             None => Place::Unread,
         }
@@ -339,7 +389,8 @@ pub(crate) fn closing(list: &HostList) {
         return;
     }
     let wanted: Vec<u64> = inner.batch_buffers.iter().map(|b| b.1).collect();
-    let copies: Vec<Option<(usize, u64)>> = wanted.iter().map(|&bytes| inner.space(bytes)).collect();
+    let copies: Vec<Option<(usize, u64)>> =
+        wanted.iter().map(|&bytes| inner.space(bytes)).collect();
     let buffers: Vec<(&ID3D12Resource, u64, (usize, u64))> = inner
         .batch_buffers
         .iter()
@@ -349,11 +400,23 @@ pub(crate) fn closing(list: &HostList) {
     if !buffers.is_empty() {
         let to: Vec<D3D12_RESOURCE_BARRIER> = buffers
             .iter()
-            .map(|(b, ..)| transition(b, D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT, D3D12_RESOURCE_STATE_COPY_SOURCE))
+            .map(|(b, ..)| {
+                transition(
+                    b,
+                    D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
+                    D3D12_RESOURCE_STATE_COPY_SOURCE,
+                )
+            })
             .collect();
         let back: Vec<D3D12_RESOURCE_BARRIER> = buffers
             .iter()
-            .map(|(b, ..)| transition(b, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT))
+            .map(|(b, ..)| {
+                transition(
+                    b,
+                    D3D12_RESOURCE_STATE_COPY_SOURCE,
+                    D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
+                )
+            })
             .collect();
         // SAFETY: an open list; the batch buffers this recording used are
         // readable as arguments until the list's close moves them to common
@@ -361,7 +424,8 @@ pub(crate) fn closing(list: &HostList) {
         unsafe {
             list.list.ResourceBarrier(&to);
             for (b, bytes, (chunk, at)) in &buffers {
-                list.list.CopyBufferRegion(&*inner.chunks[*chunk].0, *at, *b, 0, *bytes);
+                list.list
+                    .CopyBufferRegion(&*inner.chunks[*chunk].0, *at, *b, 0, *bytes);
             }
             list.list.ResourceBarrier(&back);
         }
@@ -386,7 +450,11 @@ pub(crate) fn ran(list: &HostList) {
     if inner.frame.is_none() {
         return;
     }
-    finish(inner, list.budget_notes(), std::ptr::from_ref(list) as usize);
+    finish(
+        inner,
+        list.budget_notes(),
+        std::ptr::from_ref(list) as usize,
+    );
 }
 
 /// A value wait was recorded, met already or not.
@@ -407,7 +475,10 @@ fn work(kind: u32, words: [u32; 3]) -> u64 {
 /// The bytes of a mapped read-back chunk.
 fn read_chunk(back: &ReadBack, used: u64) -> Option<Vec<u8>> {
     let mut data = std::ptr::null_mut();
-    let range = D3D12_RANGE { Begin: 0, End: used as usize };
+    let range = D3D12_RANGE {
+        Begin: 0,
+        End: used as usize,
+    };
     // SAFETY: a read-back buffer of ours that a finished list copied into;
     // `used` bytes of it are inside it.
     unsafe {
@@ -422,7 +493,11 @@ fn read_chunk(back: &ReadBack, used: u64) -> Option<Vec<u8>> {
 }
 
 fn words_at(bytes: &[u8], at: usize) -> Option<[u32; 3]> {
-    let w = |i: usize| Some(u32::from_le_bytes(bytes.get(at + i * 4..at + i * 4 + 4)?.try_into().ok()?));
+    let w = |i: usize| {
+        Some(u32::from_le_bytes(
+            bytes.get(at + i * 4..at + i * 4 + 4)?.try_into().ok()?,
+        ))
+    };
     Some([w(0)?, w(1)?, w(2)?])
 }
 
@@ -437,23 +512,33 @@ fn finish(inner: Inner, notes: Option<[u32; 5]>, id: usize) {
         });
         return;
     };
-    let chunks: Vec<Option<Vec<u8>>> = inner.chunks.iter().map(|(b, used, _)| read_chunk(b, *used)).collect();
+    let chunks: Vec<Option<Vec<u8>>> = inner
+        .chunks
+        .iter()
+        .map(|(b, used, _)| read_chunk(b, *used))
+        .collect();
     let read = |place: Place, stride: u32| -> Option<Vec<[u32; 3]>> {
         match place {
             Place::Batch { which, at } => {
                 let (chunk, base) = (*inner.batch_copies.get(which)?)?;
-                Some(vec![words_at(chunks.get(chunk)?.as_ref()?, (base + at) as usize)?])
+                Some(vec![words_at(
+                    chunks.get(chunk)?.as_ref()?,
+                    (base + at) as usize,
+                )?])
             }
             Place::Copied { chunk, at, records } => {
                 let bytes = chunks.get(chunk)?.as_ref()?;
-                (0..records).map(|r| words_at(bytes, (at + u64::from(r) * u64::from(stride)) as usize)).collect()
+                (0..records)
+                    .map(|r| words_at(bytes, (at + u64::from(r) * u64::from(stride)) as usize))
+                    .collect()
             }
             Place::Unread => None,
         }
     };
     let ran = crate::frame::current();
     let batches = {
-        let jobs = u64::from(crate::indirect::batch::Shape::current().jobs * crate::indirect::batch::SLOT);
+        let jobs =
+            u64::from(crate::indirect::batch::Shape::current().jobs * crate::indirect::batch::SLOT);
         let mut seen: Vec<(usize, u64)> = inner
             .execs
             .iter()
@@ -574,7 +659,10 @@ fn with_frame(frame: u64, f: impl FnOnce(&mut FrameAgg)) {
     {
         return;
     }
-    f(frames.entry(frame).or_insert_with(|| FrameAgg { ms: crate::host::now_ms(), ..FrameAgg::default() }));
+    f(frames.entry(frame).or_insert_with(|| FrameAgg {
+        ms: crate::host::now_ms(),
+        ..FrameAgg::default()
+    }));
 }
 
 /// A pipeline that ran far less work in a frame than in both neighbours.
@@ -593,14 +681,21 @@ fn floor(kind: u32) -> u64 {
 
 /// The pipelines of `now` flagged against `before` and `after`, the most
 /// work lost first.
-fn dropped(before: &HashMap<usize, PipeAgg>, now: &HashMap<usize, PipeAgg>, after: &HashMap<usize, PipeAgg>, share: f64) -> Vec<Dropped> {
+fn dropped(
+    before: &HashMap<usize, PipeAgg>,
+    now: &HashMap<usize, PipeAgg>,
+    after: &HashMap<usize, PipeAgg>,
+    share: f64,
+) -> Vec<Dropped> {
     let mut out: Vec<Dropped> = now
         .iter()
         .filter_map(|(&pipeline, n)| {
             let (b, a) = (before.get(&pipeline)?, after.get(&pipeline)?);
             let least = b.work.min(a.work);
             let issued = f64::from(b.execs.min(a.execs));
-            let flagged = least >= floor(n.kind) && f64::from(n.execs) >= 0.8 * issued && (n.work as f64) < share * least as f64;
+            let flagged = least >= floor(n.kind)
+                && f64::from(n.execs) >= 0.8 * issued
+                && (n.work as f64) < share * least as f64;
             flagged.then_some(Dropped {
                 pipeline,
                 work: [b.work, n.work, a.work],
@@ -649,7 +744,11 @@ fn not_issued(before: &FrameAgg, now: &FrameAgg, after: &FrameAgg, share: f64) -
 pub(crate) fn direct(p: &HostPipeline, vertices: u32, instances: u32) {
     let pipeline = p.pso.as_raw() as usize;
     label(pipeline, p);
-    let (kind, work) = if p.mesh { (10, u64::from(vertices)) } else { (0, u64::from(vertices) * u64::from(instances)) };
+    let (kind, work) = if p.mesh {
+        (10, u64::from(vertices))
+    } else {
+        (0, u64::from(vertices) * u64::from(instances))
+    };
     with_frame(crate::frame::current(), |f| {
         f.direct_draws += 1;
         let d = f.direct.entry(pipeline).or_default();
@@ -691,7 +790,10 @@ pub(crate) fn presented() {
     }
     // Kept: the frame before the first not looked at, and what is recent.
     while let Some((&first, _)) = frames.first_key_value() {
-        let second_looked = frames.range(first + 1..).next().is_none_or(|(_, x)| x.looked);
+        let second_looked = frames
+            .range(first + 1..)
+            .next()
+            .is_none_or(|(_, x)| x.looked);
         if frames[&first].looked && second_looked && first + 8 < now {
             frames.remove(&first);
         } else {
@@ -721,7 +823,9 @@ fn sums(frame: &FrameAgg, of: &[usize]) -> BTreeMap<(u32, u64, u8), ListSum> {
     let mut out: BTreeMap<(u32, u64, u8), ListSum> = BTreeMap::new();
     for (&(pipeline, at), s) in &frame.execs {
         if of.contains(&pipeline) {
-            let e = out.entry((s.list, s.copy, s.bits)).or_insert((0, 0, 0, u64::MAX, 0));
+            let e = out
+                .entry((s.list, s.copy, s.bits))
+                .or_insert((0, 0, 0, u64::MAX, 0));
             e.0 += 1;
             e.1 += u32::from(s.work == 0);
             e.2 += s.work;
@@ -757,13 +861,24 @@ fn by_list(frames: &BTreeMap<u64, FrameAgg>, f: u64, found: &[Dropped]) {
     let mut all: Vec<(usize, u64, u64, u64, u32)> = n
         .pipes
         .iter()
-        .map(|(&p, x)| (p, b.pipes.get(&p).map_or(0, |y| y.work), x.work, a.pipes.get(&p).map_or(0, |y| y.work), x.kind))
+        .map(|(&p, x)| {
+            (
+                p,
+                b.pipes.get(&p).map_or(0, |y| y.work),
+                x.work,
+                a.pipes.get(&p).map_or(0, |y| y.work),
+                x.kind,
+            )
+        })
         .filter(|&(_, wb, _, wa, _)| wb.min(wa) >= 16)
         .collect();
     all.sort_by_key(|&(_, wb, ..)| std::cmp::Reverse(wb));
     for (p, wb, wn, wa, kind) in all.into_iter().take(60) {
         let name = label_of(p).map_or_else(|| "unnamed".into(), |l| l.0);
-        tracing::warn!("flash watch:   [all] kind {kind} {wb} / {wn} / {wa} ({:.0} %) {name}", wn as f64 * 100.0 / wb.min(wa) as f64);
+        tracing::warn!(
+            "flash watch:   [all] kind {kind} {wb} / {wn} / {wa} ({:.0} %) {name}",
+            wn as f64 * 100.0 / wb.min(wa) as f64
+        );
     }
 }
 
@@ -861,7 +976,8 @@ fn look(frames: &BTreeMap<u64, FrameAgg>, f: u64) {
         a.waits[0],
         a.waits[1],
     );
-    let jobs = u64::from(crate::indirect::batch::Shape::current().jobs * crate::indirect::batch::SLOT);
+    let jobs =
+        u64::from(crate::indirect::batch::Shape::current().jobs * crate::indirect::batch::SLOT);
     for (d, (label, veg)) in found.iter().zip(&labels).take(if lost { 40 } else { 8 }) {
         tracing::warn!(
             "flash watch:   {}{label} kind {}: work {} / {} / {}, executions {} / {} / {}, empty {} / {} / {}",
@@ -883,7 +999,10 @@ fn look(frames: &BTreeMap<u64, FrameAgg>, f: u64) {
             .iter()
             .filter(|((p, _), _)| *p == d.pipeline)
             .filter_map(|(key, s)| {
-                let (wb, wa) = (b.execs.get(key).map_or(0, |x| x.work), a.execs.get(key).map_or(0, |x| x.work));
+                let (wb, wa) = (
+                    b.execs.get(key).map_or(0, |x| x.work),
+                    a.execs.get(key).map_or(0, |x| x.work),
+                );
                 ((s.work as f64) < share() * wb.max(wa) as f64).then_some((key, s, wb, wa))
             })
             .collect();
@@ -891,7 +1010,12 @@ fn look(frames: &BTreeMap<u64, FrameAgg>, f: u64) {
         let total = lost.len();
         for ((_, at), s, wb, wa) in lost.into_iter().take(12) {
             let place = match s.place {
-                Place::Batch { which, at } => format!("batch {}/{} slot {}", which, at / jobs, at % jobs / u64::from(crate::indirect::batch::SLOT)),
+                Place::Batch { which, at } => format!(
+                    "batch {}/{} slot {}",
+                    which,
+                    at / jobs,
+                    at % jobs / u64::from(crate::indirect::batch::SLOT)
+                ),
                 Place::Copied { .. } => "clamped alone".into(),
                 Place::Unread => "not read".into(),
             };
@@ -915,7 +1039,10 @@ fn look(frames: &BTreeMap<u64, FrameAgg>, f: u64) {
             );
         }
         if total > 12 {
-            tracing::warn!("flash watch:     ({} more executions of it ran less)", total - 12);
+            tracing::warn!(
+                "flash watch:     ({} more executions of it ran less)",
+                total - 12
+            );
         }
     }
 }
@@ -925,21 +1052,53 @@ mod tests {
     use super::*;
 
     fn pipes(list: &[(usize, u32, u32, u64)]) -> HashMap<usize, PipeAgg> {
-        list.iter().map(|&(p, kind, execs, work)| (p, PipeAgg { kind, execs, empty: 0, work })).collect()
+        list.iter()
+            .map(|&(p, kind, execs, work)| {
+                (
+                    p,
+                    PipeAgg {
+                        kind,
+                        execs,
+                        empty: 0,
+                        work,
+                    },
+                )
+            })
+            .collect()
     }
 
     #[test]
     fn a_pipeline_that_loses_its_work_for_one_frame_is_flagged() {
-        let before = pipes(&[(1, 10, 40, 5000), (2, 10, 40, 5000), (3, 0, 10, 100_000), (4, 10, 40, 10)]);
+        let before = pipes(&[
+            (1, 10, 40, 5000),
+            (2, 10, 40, 5000),
+            (3, 0, 10, 100_000),
+            (4, 10, 40, 10),
+        ]);
         // 1 loses its groups with as many executions (a flash); 2 its
         // executions too (moved to another frame); 3 is a draw that keeps
         // most of its work; 4 is too little to judge.
-        let now = pipes(&[(1, 10, 40, 300), (2, 10, 4, 300), (3, 0, 10, 70_000), (4, 10, 40, 0)]);
-        let after = pipes(&[(1, 10, 40, 4800), (2, 10, 40, 5200), (3, 0, 10, 90_000), (4, 10, 40, 12)]);
+        let now = pipes(&[
+            (1, 10, 40, 300),
+            (2, 10, 4, 300),
+            (3, 0, 10, 70_000),
+            (4, 10, 40, 0),
+        ]);
+        let after = pipes(&[
+            (1, 10, 40, 4800),
+            (2, 10, 40, 5200),
+            (3, 0, 10, 90_000),
+            (4, 10, 40, 12),
+        ]);
         let found = dropped(&before, &now, &after, 0.6);
         assert_eq!(
             found,
-            vec![Dropped { pipeline: 1, work: [5000, 300, 4800], execs: [40, 40, 40], empty: [0, 0, 0] }]
+            vec![Dropped {
+                pipeline: 1,
+                work: [5000, 300, 4800],
+                execs: [40, 40, 40],
+                empty: [0, 0, 0]
+            }]
         );
         // A drop in one neighbour alone is no flash.
         let later = pipes(&[(1, 10, 40, 300)]);
@@ -950,25 +1109,50 @@ mod tests {
     /// pipelines asked for alone.
     #[test]
     fn executions_are_summed_by_list_and_copy() {
-        let seen = |list: u32, copy: u64, work: u64| Seen { work, place: Place::Unread, copy, bits: 0, list, words: [0; 3] };
+        let seen = |list: u32, copy: u64, work: u64| Seen {
+            work,
+            place: Place::Unread,
+            copy,
+            bits: 0,
+            list,
+            words: [0; 3],
+        };
         let mut frame = FrameAgg::default();
         frame.execs.insert((1, 0x100), seen(0, 7, 10));
         frame.execs.insert((1, 0x120), seen(0, 7, 0));
         frame.execs.insert((1, 0x900), seen(2, 8, 0));
         frame.execs.insert((2, 0x140), seen(0, 7, 99));
         let got: Vec<_> = sums(&frame, &[1]).into_iter().collect();
-        assert_eq!(got, vec![((0, 7, 0), (2, 1, 10, 0x100, 0x120)), ((2, 8, 0), (1, 1, 0, 0x900, 0x900))]);
+        assert_eq!(
+            got,
+            vec![
+                ((0, 7, 0), (2, 1, 10, 0x100, 0x120)),
+                ((2, 8, 0), (1, 1, 0, 0x900, 0x900))
+            ]
+        );
     }
 
     #[test]
     fn direct_work_the_title_left_out_for_one_frame_is_flagged() {
-        let frame = |calls: u64, list: &[(usize, u32, u32, u64)]| FrameAgg { direct: pipes(list), direct_draws: calls, ..FrameAgg::default() };
+        let frame = |calls: u64, list: &[(usize, u32, u32, u64)]| FrameAgg {
+            direct: pipes(list),
+            direct_draws: calls,
+            ..FrameAgg::default()
+        };
         let before = frame(1000, &[(1, 10, 30, 3000), (2, 0, 5, 50_000)]);
         let after = frame(1010, &[(1, 10, 30, 2900), (2, 0, 5, 52_000)]);
         // The trees' mesh program not issued at all; the draws kept.
         let now = frame(990, &[(2, 0, 5, 49_000)]);
         let found = not_issued(&before, &now, &after, 0.6);
-        assert_eq!(found, vec![Dropped { pipeline: 1, work: [3000, 0, 2900], execs: [30, 0, 30], empty: [0; 3] }]);
+        assert_eq!(
+            found,
+            vec![Dropped {
+                pipeline: 1,
+                work: [3000, 0, 2900],
+                execs: [30, 0, 30],
+                empty: [0; 3]
+            }]
+        );
         // A frame the CPU side split elsewhere (far fewer calls) says nothing.
         let split = frame(400, &[(2, 0, 5, 49_000)]);
         assert!(not_issued(&before, &split, &after, 0.6).is_empty());
@@ -982,15 +1166,26 @@ mod tests {
         let Some(host) = host() else { return };
         let Ok(list) = host.new_list() else { return };
         let _ = host.log_messages();
-        let Some((src, ptr)) = host.shared_buffer(64) else { return };
+        let Some((src, ptr)) = host.shared_buffer(64) else {
+            return;
+        };
         // A dispatch of 5 x 2 x 1 groups, an empty one, a mesh dispatch of 7.
         let words: [u32; 9] = [5, 2, 1, 0, 1, 1, 7, 1, 1];
         // SAFETY: a mapped buffer of 64 bytes; nothing runs yet.
         unsafe { std::ptr::copy_nonoverlapping(words.as_ptr().cast::<u8>(), ptr, 36) };
         let id = 0xf1a5_0000_0000;
         let (pipe, mesh) = (0xf1a5_0001usize, 0xf1a5_0002usize);
-        let exec = |pipeline, kind, arguments| Exec { pipeline, kind, stride: 12, arguments, copy: id, bits: 0, place: Place::Unread };
-        let (mut table, scratch) = crate::indirect::open_batch(&list, (id, &src), &[]).expect("a batch");
+        let exec = |pipeline, kind, arguments| Exec {
+            pipeline,
+            kind,
+            stride: 12,
+            arguments,
+            copy: id,
+            bits: 0,
+            place: Place::Unread,
+        };
+        let (mut table, scratch) =
+            crate::indirect::open_batch(&list, (id, &src), &[]).expect("a batch");
         let a = table.place(id, 0, 2).expect("room");
         let b = table.place(id, 12, 2).expect("room");
         note(&list, exec(pipe, 2, 0x1000), 1, (&scratch, a), true);
@@ -1005,12 +1200,43 @@ mod tests {
         ran(&list);
         list.reset();
         let frames = FRAMES.lock().unwrap_or_else(|e| e.into_inner());
-        let f = frames.values().find(|f| f.pipes.contains_key(&pipe)).expect("the frame of the executions");
-        assert_eq!(f.pipes[&pipe], PipeAgg { kind: 2, execs: 2, empty: 1, work: 10 });
-        assert_eq!(f.pipes[&mesh], PipeAgg { kind: 10, execs: 1, empty: 0, work: 7 });
-        assert_eq!((f.execs[&(pipe, 0x1000)].words, f.execs[&(pipe, 0x100c)].work), ([5, 2, 1], 0));
-        assert!(matches!(f.execs[&(pipe, 0x1000)].place, Place::Batch { .. }));
-        assert!(matches!(f.execs[&(mesh, 0x1018)].place, Place::Copied { .. }));
+        let f = frames
+            .values()
+            .find(|f| f.pipes.contains_key(&pipe))
+            .expect("the frame of the executions");
+        assert_eq!(
+            f.pipes[&pipe],
+            PipeAgg {
+                kind: 2,
+                execs: 2,
+                empty: 1,
+                work: 10
+            }
+        );
+        assert_eq!(
+            f.pipes[&mesh],
+            PipeAgg {
+                kind: 10,
+                execs: 1,
+                empty: 0,
+                work: 7
+            }
+        );
+        assert_eq!(
+            (
+                f.execs[&(pipe, 0x1000)].words,
+                f.execs[&(pipe, 0x100c)].work
+            ),
+            ([5, 2, 1], 0)
+        );
+        assert!(matches!(
+            f.execs[&(pipe, 0x1000)].place,
+            Place::Batch { .. }
+        ));
+        assert!(matches!(
+            f.execs[&(mesh, 0x1018)].place,
+            Place::Copied { .. }
+        ));
     }
 
     #[test]
@@ -1024,8 +1250,14 @@ mod tests {
         assert!(is_vegetation("mesh MS_SpeedTree_Leaves deadbeef", &names));
         assert!(is_vegetation("pixel PS_FoliageCards 1234", &names));
         assert!(!is_vegetation("mesh MS_Building 1234", &names));
-        assert_eq!(parse_names(" Tree, ,GRASS "), vec!["tree".to_string(), "grass".to_string()]);
+        assert_eq!(
+            parse_names(" Tree, ,GRASS "),
+            vec!["tree".to_string(), "grass".to_string()]
+        );
         assert_eq!(copy_text(0), "plain");
-        assert_eq!(copy_text(copy_bits::CARD | copy_bits::PENDING), "card memory, shader writes in flight");
+        assert_eq!(
+            copy_text(copy_bits::CARD | copy_bits::PENDING),
+            "card memory, shader writes in flight"
+        );
     }
 }

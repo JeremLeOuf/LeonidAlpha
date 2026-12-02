@@ -15,33 +15,25 @@
 //! share, [`console`] which console model the title sees. Planned:
 //! `present` (swap chain).
 
+#[cfg(all(windows, feature = "diagnostics"))]
+mod ab;
 #[cfg(windows)]
 mod ambient;
 #[cfg(windows)]
-mod lightprobe;
-#[cfg(windows)]
-mod texlate;
-#[cfg(windows)]
-mod texstore;
-#[cfg(all(windows, feature = "diagnostics"))]
-mod late;
-#[cfg(all(windows, feature = "diagnostics"))]
-mod capture;
-#[cfg(windows)]
-mod compose;
-pub mod console;
+mod bake;
 #[cfg(windows)]
 mod bigalloc;
 #[cfg(all(windows, feature = "diagnostics"))]
-mod copystat;
+mod book;
 #[cfg(all(windows, feature = "diagnostics"))]
-mod faultbook;
-#[cfg(all(windows, feature = "diagnostics"))]
-mod flash;
-#[cfg(all(windows, feature = "diagnostics"))]
-mod flashrec;
+mod capture;
 #[cfg(windows)]
-mod bake;
+mod commit;
+#[cfg(windows)]
+mod compose;
+pub mod console;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod copystat;
 #[cfg(windows)]
 mod cores;
 pub mod descriptor;
@@ -51,18 +43,46 @@ mod draw;
 pub mod dxgi;
 #[cfg(windows)]
 pub mod external;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod faultbook;
 pub mod fence;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod flash;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod flashrec;
 pub mod frame;
 #[cfg(windows)]
 pub mod framegen;
-#[cfg(all(windows, feature = "diagnostics"))]
-mod book;
 #[cfg(windows)]
 mod host;
 #[cfg(windows)]
 mod indirect;
 #[cfg(windows)]
 mod inplace;
+#[cfg(windows)]
+mod land;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod late;
+#[cfg(windows)]
+mod ledger;
+#[cfg(windows)]
+mod lightprobe;
+pub mod list;
+mod live;
+#[cfg(windows)]
+mod memory;
+pub mod object;
+#[cfg(windows)]
+mod others;
+#[cfg(windows)]
+pub mod overlay;
+#[cfg(windows)]
+mod picked;
+pub mod pipeline;
+#[cfg(windows)]
+mod pool;
+#[cfg(all(windows, feature = "diagnostics"))]
+mod popwatch;
 #[cfg(windows)]
 mod port;
 #[cfg(windows)]
@@ -72,22 +92,6 @@ pub mod port_descriptors;
 #[cfg(windows)]
 mod port_journal;
 #[cfg(windows)]
-mod land;
-#[cfg(windows)]
-mod ledger;
-pub mod list;
-mod live;
-pub mod object;
-#[cfg(windows)]
-pub mod overlay;
-pub mod pipeline;
-#[cfg(windows)]
-mod picked;
-#[cfg(windows)]
-mod pool;
-#[cfg(all(windows, feature = "diagnostics"))]
-mod popwatch;
-#[cfg(windows)]
 mod primitive;
 pub mod query;
 pub mod queue;
@@ -95,8 +99,6 @@ pub mod queue;
 pub mod replay;
 #[cfg(windows)]
 mod residency;
-#[cfg(windows)]
-mod commit;
 pub mod resource;
 pub mod root;
 #[cfg(windows)]
@@ -106,21 +108,23 @@ mod sampler;
 #[cfg(windows)]
 pub mod shader_cache;
 #[cfg(windows)]
-mod memory;
-#[cfg(windows)]
 mod shadow;
+pub mod signature;
 #[cfg(windows)]
 mod soft;
-#[cfg(windows)]
-mod tiles;
-pub mod signature;
 mod switch;
-#[cfg(all(windows, feature = "diagnostics"))]
-mod ab;
 #[cfg(windows)]
 mod tdr;
 #[cfg(windows)]
+mod texback;
+#[cfg(windows)]
+mod texlate;
+#[cfg(windows)]
+mod texstore;
+#[cfg(windows)]
 mod texture;
+#[cfg(windows)]
+mod tiles;
 pub mod timeline;
 #[cfg(windows)]
 pub mod titlewrite;
@@ -129,13 +133,9 @@ mod upload;
 #[cfg(windows)]
 mod vram;
 #[cfg(windows)]
-mod others;
-#[cfg(windows)]
 mod watch;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod watchdraw;
-#[cfg(windows)]
-mod texback;
 
 #[cfg(windows)]
 pub use cores::{title_named_processors, title_names_processors};
@@ -170,21 +170,26 @@ pub fn frames_begun() -> u64 {
     frame::current()
 }
 #[cfg(windows)]
-pub use inplace::{title_memory_freeing, title_memory_section, title_memory_section_gone, title_memory_view};
-#[cfg(windows)]
-pub use soft::{
-    Coming, SoftHooks, soft_counts, soft_pages_level, soft_told, title_memory_asking, title_memory_coming, title_memory_leaving, title_memory_soft,
-    title_memory_soft_mapped, title_memory_soft_shown, title_memory_there, title_memory_unchanged, use_soft_pages, use_soft_pages_batch,
+pub use inplace::{
+    title_memory_freeing, title_memory_section, title_memory_section_gone, title_memory_view,
 };
 /// DirectStorage's bytes are at an address the title sees them at (counts,
 /// diagnostics builds: `late`).
 #[cfg(all(windows, feature = "diagnostics"))]
 pub use late::landed as title_memory_landed;
 #[cfg(windows)]
+pub use soft::{
+    Coming, SoftHooks, soft_counts, soft_pages_level, soft_told, title_memory_asking,
+    title_memory_coming, title_memory_leaving, title_memory_soft, title_memory_soft_mapped,
+    title_memory_soft_shown, title_memory_there, title_memory_unchanged, use_soft_pages,
+    use_soft_pages_batch,
+};
+#[cfg(windows)]
 pub use texback::waiting_now as texback_waiting;
 #[cfg(windows)]
 pub use watch::{
-    kernel_writing, title_memory_allocated, title_memory_freed, title_memory_reading, title_memory_remapped,
-    title_memory_remapping, title_memory_splitting, title_memory_unmapping, title_memory_written,
-    title_memory_gpu_only, title_memory_streamed, title_memory_write_combined, writing as kernel_will_write,
+    kernel_writing, title_memory_allocated, title_memory_freed, title_memory_gpu_only,
+    title_memory_reading, title_memory_remapped, title_memory_remapping, title_memory_splitting,
+    title_memory_streamed, title_memory_unmapping, title_memory_write_combined,
+    title_memory_written, writing as kernel_will_write,
 };

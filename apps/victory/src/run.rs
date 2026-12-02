@@ -255,10 +255,24 @@ pub fn run(
         let size = image.info().size_of_image as usize;
         // SAFETY: the image stays mapped, nothing of it has run yet, and the
         // marks are a static.
-        let done = unsafe { apply(image.base(), size, victory_hle::port_descriptors::marks_address(), &SITES) };
+        let done = unsafe {
+            apply(
+                image.base(),
+                size,
+                victory_hle::port_descriptors::marks_address(),
+                &SITES,
+            )
+        };
         let patched = done.iter().filter(|d| **d == Hooked::Done).count();
-        println!("renderer port 2: {patched} of {} descriptor record stores of the title patched", SITES.len());
-        tracing::info!(patched, of = SITES.len(), "renderer port 2: descriptor record stores of the title patched");
+        println!(
+            "renderer port 2: {patched} of {} descriptor record stores of the title patched",
+            SITES.len()
+        );
+        tracing::info!(
+            patched,
+            of = SITES.len(),
+            "renderer port 2: descriptor record stores of the title patched"
+        );
         // All or nothing: a store left alone (another build) writes records
         // no mark tells of, and only the slow check would find them. With
         // fewer than all the port stays off (the patched stores mark nothing
@@ -267,8 +281,14 @@ pub fn run(
             patched
         } else {
             if patched > 0 {
-                println!("renderer port 2: off, as not every store was patched (another build of the title?)");
-                tracing::warn!(patched, of = SITES.len(), "renderer port 2: off, as not every store was patched");
+                println!(
+                    "renderer port 2: off, as not every store was patched (another build of the title?)"
+                );
+                tracing::warn!(
+                    patched,
+                    of = SITES.len(),
+                    "renderer port 2: off, as not every store was patched"
+                );
             }
             0
         };
@@ -297,14 +317,25 @@ pub fn run(
                 if asked.is_none() {
                     let base = image.base();
                     victory_hle::modules::fidelityfx::on_frame_interval(move |ms| {
-                        let Some(rate) = title_rate(ms, None) else { return };
+                        let Some(rate) = title_rate(ms, None) else {
+                            return;
+                        };
                         // SAFETY: the image stays mapped for the run.
-                        let done = unsafe { victory_loader::frame_rate::set_rate(base, size, rate, &SITES) };
-                        tracing::info!(ms, rate, done, "the title's frame rate follows the menu's cap");
+                        let done = unsafe {
+                            victory_loader::frame_rate::set_rate(base, size, rate, &SITES)
+                        };
+                        tracing::info!(
+                            ms,
+                            rate,
+                            done,
+                            "the title's frame rate follows the menu's cap"
+                        );
                     });
                 }
             }
-            None => println!("frame rate: our clock {ms} ms; the title's own rate (30) left as it is"),
+            None => {
+                println!("frame rate: our clock {ms} ms; the title's own rate (30) left as it is")
+            }
         }
     }
     // The title's per-frame constant ring (VICTORY_TITLE_CBV_ALIGN,
@@ -499,7 +530,11 @@ fn timers(base: usize, size: usize) {
     if std::env::var("VICTORY_TIMER_LOG").ok().as_deref() != Some("1") {
         return;
     }
-    if TIMERS.iter().chain([&FRAME_US, &LIMITER_ON]).any(|&rva| rva + 0x14 > size) {
+    if TIMERS
+        .iter()
+        .chain([&FRAME_US, &LIMITER_ON])
+        .any(|&rva| rva + 0x14 > size)
+    {
         return;
     }
     std::thread::spawn(move || {
@@ -514,7 +549,12 @@ fn timers(base: usize, size: usize) {
                 .iter()
                 .map(|&t| {
                     let step = f32::from_bits(u32_at(t + 0xc));
-                    format!("{} {} {step:.4} {}", u32_at(t), u32_at(t + 4), u32_at(t + 0x10))
+                    format!(
+                        "{} {} {step:.4} {}",
+                        u32_at(t),
+                        u32_at(t + 4),
+                        u32_at(t + 0x10)
+                    )
                 })
                 .collect();
             eprintln!(

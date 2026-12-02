@@ -127,7 +127,9 @@ pub(crate) enum Use {
     Reads,
     /// Stores by address, as the structure builder; `back`: its results in
     /// small title buffers come back.
-    Builds { back: bool },
+    Builds {
+        back: bool,
+    },
 }
 
 /// A page of title memory in an arena.
@@ -293,7 +295,9 @@ impl Memory {
         // Zeroed, and watched for writes as the title's memory is.
         let entries = crate::upload::reserve(bytes as usize)?;
         let directory = crate::shadow::by_address(entries as u64, bytes)?;
-        crate::host::name(&directory.buffer, || "title memory by address: directory".into());
+        crate::host::name(&directory.buffer, || {
+            "title memory by address: directory".into()
+        });
         let (faults, data) = host.shared_buffer(u64::from(MEMORY_FAULTS) * 4)?;
         crate::host::name(&faults, || "title memory by address: faults".into());
         // SAFETY: a fresh mapping of at least that many bytes.
@@ -425,7 +429,12 @@ impl Memory {
         }
         if self.views.len() >= COPIES as usize {
             static ONCE: std::sync::Once = std::sync::Once::new();
-            ONCE.call_once(|| tracing::warn!(COPIES, "title memory by address: no number left for another copy; its pages read zeros"));
+            ONCE.call_once(|| {
+                tracing::warn!(
+                    COPIES,
+                    "title memory by address: no number left for another copy; its pages read zeros"
+                )
+            });
             return None;
         }
         // SAFETY: a live buffer.
@@ -501,7 +510,12 @@ impl Memory {
         }
         if self.pages.len() >= MOST {
             static ONCE: std::sync::Once = std::sync::Once::new();
-            ONCE.call_once(|| tracing::warn!(MOST, "title memory by address: no more pages are taken; others read zeros"));
+            ONCE.call_once(|| {
+                tracing::warn!(
+                    MOST,
+                    "title memory by address: no more pages are taken; others read zeros"
+                )
+            });
             return false;
         }
         if let Some(fp) = self.pop_free() {
@@ -557,14 +571,23 @@ impl Memory {
         if !one_arena() {
             return None;
         }
-        let pool_idx = match self.arena_pools.iter().position(|p| p.next_chunk < ARENA_POOL_CHUNKS) {
+        let pool_idx = match self
+            .arena_pools
+            .iter()
+            .position(|p| p.next_chunk < ARENA_POOL_CHUNKS)
+        {
             Some(i) => i,
             None => {
                 if self.views.len() >= COPIES as usize {
                     return None;
                 }
                 let buffer = host()?.reserved_uav_buffer(ARENA_POOL_BYTES)?;
-                crate::host::name(&buffer, || format!("title memory by address: arena pool {}", self.arena_pools.len()));
+                crate::host::name(&buffer, || {
+                    format!(
+                        "title memory by address: arena pool {}",
+                        self.arena_pools.len()
+                    )
+                });
                 let slot = self.views.len();
                 self.views.push((buffer.clone(), ARENA_POOL_BYTES));
                 self.slot_shadows.push(None);
@@ -587,7 +610,8 @@ impl Memory {
             let p = &self.arena_pools[pool_idx];
             (p.buffer.clone(), p.slot, p.next_chunk as u64 * ARENA)
         };
-        let (shadow, heap) = crate::shadow::by_address_in(at as u64, ARENA, reserved, chunk_offset)?;
+        let (shadow, heap) =
+            crate::shadow::by_address_in(at as u64, ARENA, reserved, chunk_offset)?;
         let pool = &mut self.arena_pools[pool_idx];
         pool.next_chunk += 1;
         pool._heaps.push(heap);
@@ -620,13 +644,14 @@ impl Memory {
         };
         self.arenas.push((shadow.clone(), at));
         // The lowest first.
-        self.free.extend((0..(ARENA / PAGE) as usize).rev().map(|i| FreePage {
-            slot,
-            gpu_offset: chunk_offset + i as u64 * PAGE,
-            chunk,
-            at: at + i * PAGE as usize,
-            shadow: shadow.clone(),
-        }));
+        self.free
+            .extend((0..(ARENA / PAGE) as usize).rev().map(|i| FreePage {
+                slot,
+                gpu_offset: chunk_offset + i as u64 * PAGE,
+                chunk,
+                at: at + i * PAGE as usize,
+                shadow: shadow.clone(),
+            }));
         true
     }
 
@@ -656,10 +681,14 @@ impl Memory {
     /// The packed structure at `address` is gone: the pages it alone had are
     /// given back.
     fn gone(&mut self, address: u64) {
-        let Some(packed) = self.packed.remove(&address) else { return };
+        let Some(packed) = self.packed.remove(&address) else {
+            return;
+        };
         let mut cleared = false;
         for page in address / PAGE..=(address + packed.len - 1) / PAGE {
-            let Some(held) = self.pages.get_mut(&page) else { continue };
+            let Some(held) = self.pages.get_mut(&page) else {
+                continue;
+            };
             held.owners = held.owners.saturating_sub(1);
             if held.owners == 0 && held.theirs {
                 let chunk = held.chunk;
@@ -693,7 +722,9 @@ impl Memory {
         let mut header = [0u8; 8];
         crate::texture::committed(address as *const u8, 8) && {
             crate::host::copy_mapped(header.as_mut_ptr(), address as *const u8, 8, false);
-            self.packed.get(&address).is_some_and(|p| p.header == u64::from_le_bytes(header))
+            self.packed
+                .get(&address)
+                .is_some_and(|p| p.header == u64::from_le_bytes(header))
         }
     }
 
@@ -728,7 +759,11 @@ impl Memory {
     /// A dispatch of the builder was given `address` to write: if it is in a
     /// title buffer's copy, stores by address reach that from here on.
     fn opens(&mut self, address: u64) {
-        let Some(n) = self.map(address / PAGE).then(|| self.copy_of(address / PAGE)).flatten() else {
+        let Some(n) = self
+            .map(address / PAGE)
+            .then(|| self.copy_of(address / PAGE))
+            .flatten()
+        else {
             return;
         };
         if self.pages.contains_key(&(address / PAGE)) || !self.open.insert(n) {
@@ -788,9 +823,10 @@ impl Memory {
             }
             held.looked = frame;
             self.stats.looked += 1;
-            let wrote = answer
-                .as_ref()
-                .map(|(_, w)| w.binary_search_by_key(&(page as usize), |w| w.0).map_or(0, |i| w[i].1));
+            let wrote = answer.as_ref().map(|(_, w)| {
+                w.binary_search_by_key(&(page as usize), |w| w.0)
+                    .map_or(0, |i| w[i].1)
+            });
             let now = answer.as_ref().map_or(1, |a| a.0);
             let stale = held.taken == 0 || wrote.is_none_or(|w| w > held.taken);
             if !stale {
@@ -803,12 +839,18 @@ impl Memory {
             let shadow = held.shadow.clone();
             // Read the whole 64 KiB page in one `copy_mapped` call instead of
             // 16 separate 4 KiB calls (16x fewer soft-page / SEH lookups).
-            crate::host::copy_mapped(self.bring_buf.as_mut_ptr(), (page * PAGE) as *const u8, PAGE as usize, false);
+            crate::host::copy_mapped(
+                self.bring_buf.as_mut_ptr(),
+                (page * PAGE) as *const u8,
+                PAGE as usize,
+                false,
+            );
             let mut page_changed = 0u64;
             for piece in (0..PAGE as usize).step_by(PIECE) {
                 let title: &[u8; PIECE] = self.bring_buf[piece..piece + PIECE].try_into().unwrap();
                 // SAFETY: a page of an arena of ours, under the mutex.
-                let ours = unsafe { std::slice::from_raw_parts_mut((held_at + piece) as *mut u8, PIECE) };
+                let ours =
+                    unsafe { std::slice::from_raw_parts_mut((held_at + piece) as *mut u8, PIECE) };
                 page_changed += merge(title, ours, never) as u64;
             }
             self.stats.changed += page_changed * 4;
@@ -847,7 +889,11 @@ impl Memory {
         let Some((len, header)) = self.packed_at(address) else {
             // Anything else: what came since its page was first taken.
             for page in page..=(address + VIEW - 1) / PAGE {
-                if self.pages.get(&page).is_some_and(|h| h.born + YOUNG >= self.frame) {
+                if self
+                    .pages
+                    .get(&page)
+                    .is_some_and(|h| h.born + YOUNG >= self.frame)
+                {
                     self.take(page, 0, PAGE as usize, false);
                 }
             }
@@ -865,7 +911,14 @@ impl Memory {
         }
         let last = (address + len - 1) / PAGE;
         if !self.packed.contains_key(&address) {
-            self.packed.insert(address, Packed { frame: self.frame, len, header });
+            self.packed.insert(
+                address,
+                Packed {
+                    frame: self.frame,
+                    len,
+                    header,
+                },
+            );
             self.packed_order.push(address);
             for page in page..=last {
                 let new = self.copy_of(page).is_none();
@@ -911,7 +964,9 @@ impl Memory {
     /// a submission; `whole`: sent whether they differ from those last taken
     /// or not.
     fn take(&mut self, page: u64, from: usize, to: usize, whole: bool) {
-        let Some(held) = self.pages.get(&page) else { return };
+        let Some(held) = self.pages.get(&page) else {
+            return;
+        };
         let shadow = held.shadow.clone();
         let held_at = held.at;
         let chunk = held.chunk;
@@ -921,7 +976,12 @@ impl Memory {
         let mut wrote = whole;
         while at < to {
             let n = (PIECE - at % PIECE).min(to - at);
-            crate::host::copy_mapped(title.as_mut_ptr(), (page as usize * PAGE as usize + at) as *const u8, n, false);
+            crate::host::copy_mapped(
+                title.as_mut_ptr(),
+                (page as usize * PAGE as usize + at) as *const u8,
+                n,
+                false,
+            );
             // SAFETY: a page of an arena of ours, under the mutex.
             let ours = unsafe { std::slice::from_raw_parts_mut((held_at + at) as *mut u8, n) };
             if *ours != title[..n] {
@@ -965,7 +1025,11 @@ impl Memory {
         pages.sort_unstable();
         let mut made = 0;
         for &page in &pages {
-            if made < FAULTS && self.faulted < FAULTS_ALL && self.copy_of(page).is_none() && self.map(page) {
+            if made < FAULTS
+                && self.faulted < FAULTS_ALL
+                && self.copy_of(page).is_none()
+                && self.map(page)
+            {
                 made += 1;
                 self.faulted += 1;
                 self.bring(page, page + 1);
@@ -1014,7 +1078,9 @@ impl Memory {
                 let page = word / PAGE;
                 // Skip already-mapped pages that were already looked at this
                 // frame with zero heap allocation or hashing.
-                if self.copy_of(page).is_none() || self.pages.get(&page).is_some_and(|h| h.looked != frame) {
+                if self.copy_of(page).is_none()
+                    || self.pages.get(&page).is_some_and(|h| h.looked != frame)
+                {
                     to_check.push(page);
                 }
             }
@@ -1069,7 +1135,9 @@ impl Memory {
             shadow.refresh(list, start, len);
         }
         for chunk in &self.arena_chunks {
-            if (has_land && chunk.free_pages > 0) || self.frame <= chunk.dirty_frame.saturating_add(DIRTY_WINDOW) {
+            if (has_land && chunk.free_pages > 0)
+                || self.frame <= chunk.dirty_frame.saturating_add(DIRTY_WINDOW)
+            {
                 let (start, len) = chunk.shadow.span();
                 chunk.shadow.refresh(list, start, len);
             }
@@ -1153,7 +1221,9 @@ fn sizes_wait() -> bool {
 fn asks_size(written: &[u64], constants: &[u32], threads: Option<[u32; 3]>) -> bool {
     threads == Some([1, 1, 1])
         && matches!(*constants, [_, hi, 1..=3, ..] if (1..0x20).contains(&hi))
-        && written.first().is_some_and(|&at| crate::shadow::in_buffer(at, 1).is_some_and(|b| b.1 <= BACK))
+        && written
+            .first()
+            .is_some_and(|&at| crate::shadow::in_buffer(at, 1).is_some_and(|b| b.1 <= BACK))
 }
 
 /// Whether one of `lists` asks for sizes.
@@ -1164,7 +1234,11 @@ pub(crate) fn asked_sizes<'a>(lists: impl Iterator<Item = &'a HostList>) -> bool
         static TIMES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = TIMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         if n.is_power_of_two() || n.is_multiple_of(100) {
-            tracing::info!(n, frame = crate::frame::current(), "submissions that ask for structures' sizes, waited for");
+            tracing::info!(
+                n,
+                frame = crate::frame::current(),
+                "submissions that ask for structures' sizes, waited for"
+            );
         }
     }
     asked
@@ -1250,7 +1324,8 @@ pub(crate) fn ready(
     }
     #[cfg(feature = "diagnostics")]
     if use_ != Use::Reads {
-        m.trace.dispatch(frame, list, addresses, written, constants, threads);
+        m.trace
+            .dispatch(frame, list, addresses, written, constants, threads);
     }
     let builds = use_ != Use::Reads;
     if builds && sizes_wait() && asks_size(written, constants, threads) {
@@ -1265,7 +1340,8 @@ pub(crate) fn ready(
     // Once per list and page named: the builder dispatches hundreds of times
     // a frame with the same arguments.
     const READ: usize = usize::MAX - 0x6d;
-    let named = |kind: usize, at: u64| list.first_use(usize::MAX - (kind << 26) - (at / PAGE) as usize);
+    let named =
+        |kind: usize, at: u64| list.first_use(usize::MAX - (kind << 26) - (at / PAGE) as usize);
     // A title address in two constants (low dword, then bits 32 to 39), or
     // in one in 256-byte units (the builder's alone). A constant that only
     // looks like one names memory nothing reads; one that is not the title's
@@ -1330,7 +1406,10 @@ pub(crate) fn ready(
             });
             m.bring_up(list, true);
         }
-        if builds && written.contains(&at) && list.first_use(usize::MAX - (4 << 33) - (at >> 2 & 0x7FFF_FFFF) as usize) {
+        if builds
+            && written.contains(&at)
+            && list.first_use(usize::MAX - (4 << 33) - (at >> 2 & 0x7FFF_FFFF) as usize)
+        {
             if let Some((start, len)) = lookup_buf()
                 && len <= BACK
                 && use_ == (Use::Builds { back: true })
@@ -1513,7 +1592,9 @@ mod trace {
                 }
             } else if threads == Some([32, 1, 1])
                 && let [from, to] = *written
-                && [from, to].iter().all(|&a| a >= 1 << 32 && crate::shadow::in_buffer(a, 1).is_none())
+                && [from, to]
+                    .iter()
+                    .all(|&a| a >= 1 << 32 && crate::shadow::in_buffer(a, 1).is_none())
             {
                 let known = self.sizes.get(&from).copied();
                 self.say(format!("frame {frame} list {list:x}: copies {from:#x} to {to:#x} constants {:x?}, its size was {known:x?}", &constants[..constants.len().min(4)]));
@@ -1551,10 +1632,16 @@ mod dump {
 
     fn folder() -> Option<&'static std::path::PathBuf> {
         static FOLDER: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
-        FOLDER.get_or_init(|| std::env::var_os("VICTORY_MEMORY_DUMP").map(Into::into)).as_ref()
+        FOLDER
+            .get_or_init(|| std::env::var_os("VICTORY_MEMORY_DUMP").map(Into::into))
+            .as_ref()
     }
 
-    fn turn(buffer: &ID3D12Resource, before: D3D12_RESOURCE_STATES, after: D3D12_RESOURCE_STATES) -> D3D12_RESOURCE_BARRIER {
+    fn turn(
+        buffer: &ID3D12Resource,
+        before: D3D12_RESOURCE_STATES,
+        after: D3D12_RESOURCE_STATES,
+    ) -> D3D12_RESOURCE_BARRIER {
         D3D12_RESOURCE_BARRIER {
             Type: D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
             Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
@@ -1604,10 +1691,14 @@ mod dump {
                 for (n, (_, data)) in copies.iter().enumerate() {
                     // SAFETY: a mapping of an arena's bytes; the copies ran
                     // frames ago.
-                    let bytes = unsafe { std::slice::from_raw_parts(*data as *const u8, ARENA as usize) };
+                    let bytes =
+                        unsafe { std::slice::from_raw_parts(*data as *const u8, ARENA as usize) };
                     let _ = std::fs::write(folder.join(format!("arena-{n}.bin")), bytes);
                 }
-                tracing::info!(arenas = copies.len(), "title memory by address: the arenas are written out");
+                tracing::info!(
+                    arenas = copies.len(),
+                    "title memory by address: the arenas are written out"
+                );
                 return;
             }
             if self.dump.done || !folder.join("go").exists() {
@@ -1619,13 +1710,23 @@ mod dump {
             for (shadow, _) in &self.arenas {
                 let buffer = &shadow.buffer;
                 let offset = shadow.card_offset();
-                let Some((to, data)) = host.shared_buffer(ARENA) else { break };
+                let Some((to, data)) = host.shared_buffer(ARENA) else {
+                    break;
+                };
                 // SAFETY: an open list; live buffers of those sizes. The list
                 // has not used the arena yet.
                 unsafe {
-                    list.list.ResourceBarrier(&[turn(buffer, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_SOURCE)]);
+                    list.list.ResourceBarrier(&[turn(
+                        buffer,
+                        D3D12_RESOURCE_STATE_COMMON,
+                        D3D12_RESOURCE_STATE_COPY_SOURCE,
+                    )]);
                     list.list.CopyBufferRegion(&to, 0, buffer, offset, ARENA);
-                    list.list.ResourceBarrier(&[turn(buffer, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COMMON)]);
+                    list.list.ResourceBarrier(&[turn(
+                        buffer,
+                        D3D12_RESOURCE_STATE_COPY_SOURCE,
+                        D3D12_RESOURCE_STATE_COMMON,
+                    )]);
                 }
                 list.keep(&to);
                 copies.push((to, data as usize));
@@ -1668,7 +1769,9 @@ mod tests {
     fn reserved_arena_pool_maps_chunks_and_copies_roundtrip() {
         use windows::core::Interface;
         let Some(host) = host() else { return };
-        let Some(reserved) = host.reserved_uav_buffer(ARENA_POOL_BYTES) else { return };
+        let Some(reserved) = host.reserved_uav_buffer(ARENA_POOL_BYTES) else {
+            return;
+        };
         // Map chunk 0 (offset 0), chunk 1 (offset 64 MiB), and chunk 20 (offset 1280 MiB)
         // with 64 KiB heaps, then verify both `CopyBufferRegion` and root-UAV scatter writes
         // (`send.rs` style `SetComputeRootUnorderedAccessView(base + card_offset)`).
@@ -1676,9 +1779,15 @@ mod tests {
         let off0 = 0u64;
         let off1 = ARENA;
         let off20 = 20 * ARENA;
-        let heap0 = host.map_buffer_tiles(&reserved, off0, chunk).expect("chunk 0 tiles");
-        let heap1 = host.map_buffer_tiles(&reserved, off1, chunk).expect("chunk 1 tiles");
-        let heap20 = host.map_buffer_tiles(&reserved, off20, chunk).expect("chunk 20 tiles");
+        let heap0 = host
+            .map_buffer_tiles(&reserved, off0, chunk)
+            .expect("chunk 0 tiles");
+        let heap1 = host
+            .map_buffer_tiles(&reserved, off1, chunk)
+            .expect("chunk 1 tiles");
+        let heap20 = host
+            .map_buffer_tiles(&reserved, off20, chunk)
+            .expect("chunk 20 tiles");
         let (src, src_ptr) = host.shared_buffer(256).expect("upload");
         let (dst, dst_ptr) = host.shared_buffer(256).expect("readback");
         const WRITE_SHADER: &str = r#"
@@ -1691,7 +1800,12 @@ void main() {
     card.Store(4u, 0x12345678u);
 }
 "#;
-        let code = crate::host::compile(WRITE_SHADER, windows::core::s!("main"), windows::core::s!("cs_5_1")).expect("compile");
+        let code = crate::host::compile(
+            WRITE_SHADER,
+            windows::core::s!("main"),
+            windows::core::s!("cs_5_1"),
+        )
+        .expect("compile");
         // SAFETY: fresh 256-byte mappings.
         unsafe {
             std::ptr::write_bytes(src_ptr, 0xA5, 64);
@@ -1712,9 +1826,14 @@ void main() {
                     ..Default::default()
                 })
                 .unwrap();
-            let alloc: ID3D12CommandAllocator = host.device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT).unwrap();
-            let list: ID3D12GraphicsCommandList =
-                host.device.CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &alloc, None).unwrap();
+            let alloc: ID3D12CommandAllocator = host
+                .device
+                .CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)
+                .unwrap();
+            let list: ID3D12GraphicsCommandList = host
+                .device
+                .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &alloc, None)
+                .unwrap();
             list.CopyBufferRegion(&reserved, off0, &src, 0, 64);
             list.CopyBufferRegion(&reserved, off1, &src, 64, 64);
             let make_barrier = |before, after| D3D12_RESOURCE_BARRIER {
@@ -1729,7 +1848,10 @@ void main() {
                     }),
                 },
             };
-            let mut b1 = make_barrier(D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+            let mut b1 = make_barrier(
+                D3D12_RESOURCE_STATE_COPY_DEST,
+                D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+            );
             list.ResourceBarrier(&[b1.clone()]);
             std::mem::ManuallyDrop::drop(&mut (*b1.Anonymous.Transition).pResource);
             std::mem::ManuallyDrop::drop(&mut b1.Anonymous.Transition);
@@ -1741,7 +1863,10 @@ void main() {
             list.SetComputeRootUnorderedAccessView(0, reserved.GetGPUVirtualAddress() + off20);
             list.Dispatch(1, 1, 1);
 
-            let mut b2 = make_barrier(D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            let mut b2 = make_barrier(
+                D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                D3D12_RESOURCE_STATE_COPY_SOURCE,
+            );
             list.ResourceBarrier(&[b2.clone()]);
             std::mem::ManuallyDrop::drop(&mut (*b2.Anonymous.Transition).pResource);
             std::mem::ManuallyDrop::drop(&mut b2.Anonymous.Transition);
@@ -1755,15 +1880,39 @@ void main() {
             let fence: ID3D12Fence = host.device.CreateFence(0, D3D12_FENCE_FLAG_NONE).unwrap();
             host.queue().Signal(&fence, 1).unwrap();
             if fence.GetCompletedValue() < 1 {
-                fence.SetEventOnCompletion(1, windows::Win32::Foundation::HANDLE::default()).unwrap();
+                fence
+                    .SetEventOnCompletion(1, windows::Win32::Foundation::HANDLE::default())
+                    .unwrap();
             }
             let out = std::slice::from_raw_parts(dst_ptr, 192);
-            assert!(out[..64].iter().all(|&b| b == 0xA5), "chunk 0 copy mismatch");
-            assert_eq!(u32::from_le_bytes(out[64..68].try_into().unwrap()), 0xCAFEBABE, "chunk 1 root UAV scatter word 0");
-            assert_eq!(u32::from_le_bytes(out[68..72].try_into().unwrap()), 0x12345678, "chunk 1 root UAV scatter word 1");
-            assert!(out[72..128].iter().all(|&b| b == 0x5A), "chunk 1 copy tail mismatch");
-            assert_eq!(u32::from_le_bytes(out[128..132].try_into().unwrap()), 0xCAFEBABE, "chunk 20 root UAV scatter word 0");
-            assert_eq!(u32::from_le_bytes(out[132..136].try_into().unwrap()), 0x12345678, "chunk 20 root UAV scatter word 1");
+            assert!(
+                out[..64].iter().all(|&b| b == 0xA5),
+                "chunk 0 copy mismatch"
+            );
+            assert_eq!(
+                u32::from_le_bytes(out[64..68].try_into().unwrap()),
+                0xCAFEBABE,
+                "chunk 1 root UAV scatter word 0"
+            );
+            assert_eq!(
+                u32::from_le_bytes(out[68..72].try_into().unwrap()),
+                0x12345678,
+                "chunk 1 root UAV scatter word 1"
+            );
+            assert!(
+                out[72..128].iter().all(|&b| b == 0x5A),
+                "chunk 1 copy tail mismatch"
+            );
+            assert_eq!(
+                u32::from_le_bytes(out[128..132].try_into().unwrap()),
+                0xCAFEBABE,
+                "chunk 20 root UAV scatter word 0"
+            );
+            assert_eq!(
+                u32::from_le_bytes(out[132..136].try_into().unwrap()),
+                0x12345678,
+                "chunk 20 root UAV scatter word 1"
+            );
         }
         drop((heap0, heap1, heap20, reserved));
     }

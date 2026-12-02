@@ -1180,7 +1180,10 @@ fn list_table(t: &mut [usize; hook::SLOTS]) {
         t,
         ID3D12GraphicsCommandList6_Vtbl.DispatchMesh = dispatch_mesh
     );
-    set!(t, ID3D12GraphicsCommandList7_Vtbl.Barrier = enhanced_barrier);
+    set!(
+        t,
+        ID3D12GraphicsCommandList7_Vtbl.Barrier = enhanced_barrier
+    );
     let _ = list_rest(t);
 }
 
@@ -2372,7 +2375,11 @@ unsafe extern "system" fn enhanced_barrier(this: Ptr, n: u32, groups: *const D3D
                     }
                 }
             }
-            Cmd::Enhanced { globals, buffers, textures }
+            Cmd::Enhanced {
+                globals,
+                buffers,
+                textures,
+            }
         };
         // (Layouts of textures are not states the replay follows: such a
         // call is replayed as recorded.)

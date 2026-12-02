@@ -85,12 +85,22 @@ pub(super) fn take(host: &Host, n: usize, value: u64) -> Option<Vec<ID3D12Comman
 fn make(host: &Host, value: u64) -> Option<Joint> {
     // SAFETY: plain creation; the list is recorded and closed here.
     unsafe {
-        let allocator: ID3D12CommandAllocator = host.device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT).ok()?;
-        let list: ID3D12GraphicsCommandList = host.device.CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, None).ok()?;
+        let allocator: ID3D12CommandAllocator = host
+            .device
+            .CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)
+            .ok()?;
+        let list: ID3D12GraphicsCommandList = host
+            .device
+            .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, None)
+            .ok()?;
         super::name(&list, || "victory: joint of parts (a full wait)".to_owned());
         super::place::wait_for_all(host, &list);
         list.Close().ok()?;
-        Some(Joint { _allocator: allocator, list: list.cast().ok()?, sent: value })
+        Some(Joint {
+            _allocator: allocator,
+            list: list.cast().ok()?,
+            sent: value,
+        })
     }
 }
 
@@ -98,7 +108,9 @@ fn make(host: &Host, value: u64) -> Option<Joint> {
 pub(super) fn line(frames: f64) {
     let joined = STATS[0].swap(0, std::sync::atomic::Ordering::Relaxed) as f64 / frames;
     if super::join_send() {
-        tracing::info!("parts of submissions sent in the call of the part before, behind a full wait (VICTORY_JOIN_SEND): {joined:.1} per frame");
+        tracing::info!(
+            "parts of submissions sent in the call of the part before, behind a full wait (VICTORY_JOIN_SEND): {joined:.1} per frame"
+        );
     }
 }
 
@@ -119,9 +131,12 @@ mod tests {
             return;
         };
         let _ = host.log_messages();
-        let (Some((src, src_ptr)), Some(a), Some(b), Some((back, back_ptr))) =
-            (host.shared_buffer(256), host.uav_buffer(64 << 10), host.uav_buffer(64 << 10), host.shared_buffer(256))
-        else {
+        let (Some((src, src_ptr)), Some(a), Some(b), Some((back, back_ptr))) = (
+            host.shared_buffer(256),
+            host.uav_buffer(64 << 10),
+            host.uav_buffer(64 << 10),
+            host.shared_buffer(256),
+        ) else {
             return;
         };
         // SAFETY: mappings of 256 bytes; nothing runs.
@@ -129,22 +144,39 @@ mod tests {
             src_ptr.cast::<u32>().write_volatile(0x5eed);
             back_ptr.cast::<u32>().write_volatile(0);
         }
-        let copy = |to: &ID3D12Resource, from: &ID3D12Resource, moves: &[&ID3D12Resource]| -> (ID3D12CommandAllocator, ID3D12CommandList) {
+        let copy = |to: &ID3D12Resource,
+                    from: &ID3D12Resource,
+                    moves: &[&ID3D12Resource]|
+         -> (ID3D12CommandAllocator, ID3D12CommandList) {
             // SAFETY: plain creation; an open list and live buffers.
             unsafe {
-                let allocator: ID3D12CommandAllocator = host.device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT).unwrap();
-                let list: ID3D12GraphicsCommandList = host.device.CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, None).unwrap();
+                let allocator: ID3D12CommandAllocator = host
+                    .device
+                    .CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT)
+                    .unwrap();
+                let list: ID3D12GraphicsCommandList = host
+                    .device
+                    .CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, &allocator, None)
+                    .unwrap();
                 let there: Vec<D3D12_RESOURCE_BARRIER> = moves
                     .iter()
                     .map(|r| {
-                        let state = if std::ptr::eq(*r, to) { D3D12_RESOURCE_STATE_COPY_DEST } else { D3D12_RESOURCE_STATE_COPY_SOURCE };
+                        let state = if std::ptr::eq(*r, to) {
+                            D3D12_RESOURCE_STATE_COPY_DEST
+                        } else {
+                            D3D12_RESOURCE_STATE_COPY_SOURCE
+                        };
                         transition(r, D3D12_RESOURCE_STATE_COMMON, state)
                     })
                     .collect();
                 let back: Vec<D3D12_RESOURCE_BARRIER> = moves
                     .iter()
                     .map(|r| {
-                        let state = if std::ptr::eq(*r, to) { D3D12_RESOURCE_STATE_COPY_DEST } else { D3D12_RESOURCE_STATE_COPY_SOURCE };
+                        let state = if std::ptr::eq(*r, to) {
+                            D3D12_RESOURCE_STATE_COPY_DEST
+                        } else {
+                            D3D12_RESOURCE_STATE_COPY_SOURCE
+                        };
                         transition(r, state, D3D12_RESOURCE_STATE_COMMON)
                     })
                     .collect();
@@ -159,8 +191,13 @@ mod tests {
                 (allocator, list.cast().unwrap())
             }
         };
-        let parts = [copy(&a, &src, &[&a]), copy(&b, &a, &[&a, &b]), copy(&back, &b, &[&b])];
-        let lists: Vec<Option<ID3D12CommandList>> = parts.iter().map(|p| Some(p.1.clone())).collect();
+        let parts = [
+            copy(&a, &src, &[&a]),
+            copy(&b, &a, &[&a, &b]),
+            copy(&back, &b, &[&b]),
+        ];
+        let lists: Vec<Option<ID3D12CommandList>> =
+            parts.iter().map(|p| Some(p.1.clone())).collect();
         let joined = super::STATS[0].load(std::sync::atomic::Ordering::Relaxed);
         // SAFETY: closed lists; a fence of the test's own, waited for.
         unsafe {
@@ -172,7 +209,10 @@ mod tests {
                 std::thread::yield_now();
             }
         }
-        assert!(super::STATS[0].load(std::sync::atomic::Ordering::Relaxed) >= joined + 2, "two joints");
+        assert!(
+            super::STATS[0].load(std::sync::atomic::Ordering::Relaxed) >= joined + 2,
+            "two joints"
+        );
         // SAFETY: the lists have run; a mapping.
         assert_eq!(unsafe { back_ptr.cast::<u32>().read_volatile() }, 0x5eed);
         assert_eq!(host.log_messages(), None, "the debug layer found an error");

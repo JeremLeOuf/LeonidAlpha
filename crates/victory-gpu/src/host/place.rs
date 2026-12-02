@@ -50,7 +50,8 @@ const MOST: usize = 8 << 20;
 /// out of a host copy, texture copies out of one, fills taken out of a copy's
 /// source ([`Sources`]), and copies (into textures too) out of memory in place
 /// ([`shaders_own`]).
-pub(super) static STATS: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::atomic::AtomicU64::new(0) }; 6];
+pub(super) static STATS: [std::sync::atomic::AtomicU64; 6] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 6];
 
 /// Whether a fill of upload memory behind a copy at its place in the same
 /// list, all of whose bytes that copy put, takes them from the copy's source
@@ -100,7 +101,8 @@ impl Sources {
     /// The list writes title memory at `[at, at + len)`.
     pub(super) fn written(&mut self, at: usize, len: usize) {
         if !self.0.is_empty() {
-            self.0.retain(|&(dst, src, n)| !meet(dst, n, at, len) && !meet(src, n, at, len));
+            self.0
+                .retain(|&(dst, src, n)| !meet(dst, n, at, len) && !meet(src, n, at, len));
         }
     }
 
@@ -123,7 +125,11 @@ impl Sources {
     /// Where `[src, src + len)` was copied from, if one copy put all of it,
     /// and that copy's destination.
     fn put(&self, src: usize, len: usize) -> Option<(usize, usize)> {
-        let &(dst, from, n) = self.0.iter().rev().find(|&&(dst, _, n)| meet(dst, n, src, len))?;
+        let &(dst, from, n) = self
+            .0
+            .iter()
+            .rev()
+            .find(|&&(dst, _, n)| meet(dst, n, src, len))?;
         (dst <= src && src + len <= dst + n).then(|| (from + (src - dst), dst))
     }
 
@@ -241,11 +247,13 @@ pub(super) enum Waits {
 /// the second's zeros.
 pub(super) fn others() -> u32 {
     static ON: OnceLock<u32> = OnceLock::new();
-    *ON.get_or_init(|| match std::env::var("VICTORY_PLACED_OTHERS").ok().as_deref() {
-        None | Some("0") => 0,
-        Some("2") => 2,
-        Some(_) => 1,
-    })
+    *ON.get_or_init(
+        || match std::env::var("VICTORY_PLACED_OTHERS").ok().as_deref() {
+            None | Some("0") => 0,
+            Some("2") => 2,
+            Some(_) => 1,
+        },
+    )
 }
 
 /// Whether a step of `runs` reads on the CPU what one of their copies at its
@@ -273,9 +281,14 @@ pub(super) fn steps_wait() -> bool {
 }
 
 /// [`read_by`] without the steps `done` elsewhere (the list, the place in it).
-pub(super) fn read_by_but(runs: &[&HostList], written: &[(usize, usize)], done: impl Fn(&HostList, usize) -> bool) -> bool {
+pub(super) fn read_by_but(
+    runs: &[&HostList],
+    written: &[(usize, usize)],
+    done: impl Fn(&HostList, usize) -> bool,
+) -> bool {
     static ALL: OnceLock<bool> = OnceLock::new();
-    let all = *ALL.get_or_init(|| std::env::var_os("VICTORY_PLACED_READERS").is_some_and(|v| v == "0"));
+    let all =
+        *ALL.get_or_init(|| std::env::var_os("VICTORY_PLACED_READERS").is_some_and(|v| v == "0"));
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     // The copies so far whose readers wait, each with its host copy, where
     // a refresh of another one is a reader too ([`others`], and those a
@@ -286,8 +299,17 @@ pub(super) fn read_by_but(runs: &[&HostList], written: &[(usize, usize)], done: 
     if all {
         for list in runs {
             let steps = &list.deferred().copies;
-            let placed = steps.iter().filter_map(|s| if let Step::Placed(p) = s { Some(p) } else { None });
-            let placed: Vec<_> = placed.filter(|p| waits(p)).map(|p| (p.dst, p.dst + p.len)).collect();
+            let placed = steps.iter().filter_map(|s| {
+                if let Step::Placed(p) = s {
+                    Some(p)
+                } else {
+                    None
+                }
+            });
+            let placed: Vec<_> = placed
+                .filter(|p| waits(p))
+                .map(|p| (p.dst, p.dst + p.len))
+                .collect();
             join_ranges(&mut ranges, placed);
         }
     }
@@ -312,7 +334,11 @@ pub(super) fn read_by_but(runs: &[&HostList], written: &[(usize, usize)], done: 
                 _ if ranges.is_empty() => (false, 0),
                 Step::Refresh(shadow, at, len) if !put.is_empty() => {
                     let own = std::sync::Arc::as_ptr(shadow) as usize;
-                    (put.iter().any(|&(dst, n, s)| s != own && meet(dst, n, *at, *len)), 5)
+                    (
+                        put.iter()
+                            .any(|&(dst, n, s)| s != own && meet(dst, n, *at, *len)),
+                        5,
+                    )
                 }
                 &Step::Copy(_, src, len) => (touches(&ranges, src, src + len), 1),
                 &Step::Fill(_, src, len, _) => (touches(&ranges, src, src + len), 2),
@@ -337,7 +363,8 @@ pub(super) fn read_by_but(runs: &[&HostList], written: &[(usize, usize)], done: 
 /// ([`read_by`]) since the last frame line: another such copy, a buffer copy,
 /// a fill, a texture, a step of ours, a refresh of another host copy.
 #[cfg(feature = "diagnostics")]
-pub(super) static READERS: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::atomic::AtomicU64::new(0) }; 6];
+pub(super) static READERS: [std::sync::atomic::AtomicU64; 6] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 6];
 
 /// Everything recorded so far is done, and seen, before what follows.
 ///
@@ -470,18 +497,28 @@ impl HostList {
                         return false;
                     };
                     unsafe {
-                        self.list.CopyBufferRegion(&between, 0, &from.buffer, offset, len as u64);
-                        self.list.ResourceBarrier(&[transition(&between, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE)]);
+                        self.list
+                            .CopyBufferRegion(&between, 0, &from.buffer, offset, len as u64);
+                        self.list.ResourceBarrier(&[transition(
+                            &between,
+                            D3D12_RESOURCE_STATE_COPY_DEST,
+                            D3D12_RESOURCE_STATE_COPY_SOURCE,
+                        )]);
                         wait_for_all(host, &self.list);
-                        self.list.CopyBufferRegion(&to.buffer, at, &between, 0, len as u64);
+                        self.list
+                            .CopyBufferRegion(&to.buffer, at, &between, 0, len as u64);
                     }
                 } else {
-                    unsafe { self.list.CopyBufferRegion(&to.buffer, at, &from.buffer, offset, len as u64) };
+                    unsafe {
+                        self.list
+                            .CopyBufferRegion(&to.buffer, at, &from.buffer, offset, len as u64)
+                    };
                 }
                 STATS[2].fetch_add(1, Ordering::Relaxed);
             }
             (None, Some((from, offset, _))) => unsafe {
-                self.list.CopyBufferRegion(&to.buffer, at, from, *offset, len as u64);
+                self.list
+                    .CopyBufferRegion(&to.buffer, at, from, *offset, len as u64);
             },
             (None, None) => return false,
         }
@@ -524,8 +561,18 @@ impl HostList {
         // SAFETY: an open list; live buffers, ranges inside them.
         unsafe {
             wait_for_all(host, &self.list);
-            self.list.CopyBufferRegion(&between, 0, &from.buffer, from.offset(src as u64), len as u64);
-            self.list.ResourceBarrier(&[transition(&between, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE)]);
+            self.list.CopyBufferRegion(
+                &between,
+                0,
+                &from.buffer,
+                from.offset(src as u64),
+                len as u64,
+            );
+            self.list.ResourceBarrier(&[transition(
+                &between,
+                D3D12_RESOURCE_STATE_COPY_DEST,
+                D3D12_RESOURCE_STATE_COPY_SOURCE,
+            )]);
             wait_for_all(host, &self.list);
         }
         Some(between)

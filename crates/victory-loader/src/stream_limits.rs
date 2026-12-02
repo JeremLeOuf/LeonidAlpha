@@ -91,20 +91,31 @@ pub struct Window {
 pub const RING: Window = Window {
     at: 0x28c_b7d0,
     bytes: &[
-        0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x28, 0x48, 0x83, 0x3d, 0xa7, 0x28, 0x37, 0x07, 0x00, 0x0f, 0x85, 0x14,
-        0x01, 0x00, 0x00, 0xb9, 0x80, 0x00, 0x00, 0x00, 0xe8, 0x3f, 0xb9, 0x6c, 0x02, 0x48, 0x8d, 0x35, 0x88, 0xa6, 0x02, 0x05,
-        0x48, 0x89, 0x05, 0x89, 0x28, 0x37, 0x07, 0xc6, 0x05, 0xb9, 0x28, 0x37, 0x07, 0x00, 0xc7, 0x05, 0xa8, 0x28, 0x37, 0x07,
-        0xff, 0x0f, 0x00, 0x00, 0x48, 0x8b, 0x05, 0x69, 0xa6, 0x02, 0x05, 0x48, 0x89, 0xf1, 0xba, 0x00, 0x10, 0x00, 0x00, 0x41,
-        0xb0, 0x01, 0x41, 0xb9, 0x02, 0x00, 0x00, 0x00, 0xc7, 0x44, 0x24, 0x20, 0x00, 0x00, 0x00, 0x00, 0xff, 0x90, 0x10, 0x02,
-        0x00, 0x00, 0x0f, 0xb6, 0x0d, 0x82, 0x28, 0x37, 0x07, 0x48, 0x8b, 0x15, 0x44, 0x28, 0x37, 0x07, 0x41, 0x89, 0xc8, 0x41,
-        0xc1, 0xe0, 0x03, 0x4a, 0x89, 0x04, 0x02, 0x48, 0x8b, 0x05, 0x32, 0x28, 0x37, 0x07, 0x4a, 0x83, 0x3c, 0x00, 0x00, 0x74,
-        0x0f, 0xff, 0xc1, 0x88, 0x0d, 0x5a, 0x28, 0x37, 0x07, 0x80, 0xf9, 0x10, 0x72, 0xa6,
+        0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x28, 0x48, 0x83, 0x3d, 0xa7, 0x28, 0x37,
+        0x07, 0x00, 0x0f, 0x85, 0x14, 0x01, 0x00, 0x00, 0xb9, 0x80, 0x00, 0x00, 0x00, 0xe8, 0x3f,
+        0xb9, 0x6c, 0x02, 0x48, 0x8d, 0x35, 0x88, 0xa6, 0x02, 0x05, 0x48, 0x89, 0x05, 0x89, 0x28,
+        0x37, 0x07, 0xc6, 0x05, 0xb9, 0x28, 0x37, 0x07, 0x00, 0xc7, 0x05, 0xa8, 0x28, 0x37, 0x07,
+        0xff, 0x0f, 0x00, 0x00, 0x48, 0x8b, 0x05, 0x69, 0xa6, 0x02, 0x05, 0x48, 0x89, 0xf1, 0xba,
+        0x00, 0x10, 0x00, 0x00, 0x41, 0xb0, 0x01, 0x41, 0xb9, 0x02, 0x00, 0x00, 0x00, 0xc7, 0x44,
+        0x24, 0x20, 0x00, 0x00, 0x00, 0x00, 0xff, 0x90, 0x10, 0x02, 0x00, 0x00, 0x0f, 0xb6, 0x0d,
+        0x82, 0x28, 0x37, 0x07, 0x48, 0x8b, 0x15, 0x44, 0x28, 0x37, 0x07, 0x41, 0x89, 0xc8, 0x41,
+        0xc1, 0xe0, 0x03, 0x4a, 0x89, 0x04, 0x02, 0x48, 0x8b, 0x05, 0x32, 0x28, 0x37, 0x07, 0x4a,
+        0x83, 0x3c, 0x00, 0x00, 0x74, 0x0f, 0xff, 0xc1, 0x88, 0x0d, 0x5a, 0x28, 0x37, 0x07, 0x80,
+        0xf9, 0x10, 0x72, 0xa6,
     ],
     fields: &[
         // mov ecx, 80h: the pointer array's bytes.
-        Field { at: 0x18, width: 4, original: 0x80 },
+        Field {
+            at: 0x18,
+            width: 4,
+            original: 0x80,
+        },
         // cmp cl, 10h: the batches made.
-        Field { at: 0x97, width: 1, original: 0x10 },
+        Field {
+            at: 0x97,
+            width: 1,
+            original: 0x10,
+        },
     ],
 };
 
@@ -120,17 +131,30 @@ pub const RING_COUNT: usize = 0x9c3_e0bf;
 pub const CAPS: Window = Window {
     at: 0x3bd_d9b0,
     bytes: &[
-        0x83, 0xf9, 0x01, 0xb8, 0x00, 0x00, 0x10, 0x00, 0x41, 0xb9, 0x00, 0x04, 0x00, 0x00, 0xba, 0x00, 0x02, 0x00, 0x00, 0x41,
-        0xb8, 0x80, 0x00, 0x00, 0x00, 0x44, 0x0f, 0x44, 0xc8, 0x0f, 0x44, 0xd0, 0x44, 0x0f, 0x44, 0xc0, 0x44, 0x89, 0x0d, 0xed,
-        0x07, 0x06, 0x06, 0x89, 0x15, 0xe3, 0x07, 0x06, 0x06, 0x44, 0x89, 0x05, 0xd8, 0x07, 0x06, 0x06, 0xc3,
+        0x83, 0xf9, 0x01, 0xb8, 0x00, 0x00, 0x10, 0x00, 0x41, 0xb9, 0x00, 0x04, 0x00, 0x00, 0xba,
+        0x00, 0x02, 0x00, 0x00, 0x41, 0xb8, 0x80, 0x00, 0x00, 0x00, 0x44, 0x0f, 0x44, 0xc8, 0x0f,
+        0x44, 0xd0, 0x44, 0x0f, 0x44, 0xc0, 0x44, 0x89, 0x0d, 0xed, 0x07, 0x06, 0x06, 0x89, 0x15,
+        0xe3, 0x07, 0x06, 0x06, 0x44, 0x89, 0x05, 0xd8, 0x07, 0x06, 0x06, 0xc3,
     ],
     fields: &[
         // mov r9d, 400h: pages of 64 KiB.
-        Field { at: 10, width: 4, original: 0x400 },
+        Field {
+            at: 10,
+            width: 4,
+            original: 0x400,
+        },
         // mov edx, 200h: level changes.
-        Field { at: 15, width: 4, original: 0x200 },
+        Field {
+            at: 15,
+            width: 4,
+            original: 0x200,
+        },
         // mov r8d, 80h: new textures.
-        Field { at: 21, width: 4, original: 0x80 },
+        Field {
+            at: 21,
+            width: 4,
+            original: 0x80,
+        },
     ],
 };
 
@@ -143,22 +167,37 @@ pub const CAPS_GLOBALS: [usize; 3] = [0x9c3_e1c8, 0x9c3_e1c4, 0x9c3_e1c0];
 pub const POOL: Window = Window {
     at: 0x247_9690,
     bytes: &[
-        0x48, 0x83, 0xec, 0x28, 0xe8, 0xa7, 0xba, 0xbf, 0xfd, 0x84, 0xc0, 0xb8, 0x00, 0x00, 0x50, 0x40, 0xb9, 0x00, 0x00, 0xf0,
-        0x73, 0xba, 0x00, 0x00, 0x60, 0x0f, 0x41, 0xb9, 0x00, 0x00, 0x00, 0x01, 0x41, 0xba, 0x00, 0x00, 0x00, 0x04, 0x41, 0xb8,
-        0x00, 0x00, 0x80, 0x0c, 0x49, 0xbb, 0x00, 0x00, 0xc0, 0x85, 0x01, 0x00, 0x00, 0x00, 0x48, 0x0f, 0x45, 0xc8, 0xb8, 0x00,
-        0x00, 0x00, 0x06, 0x4d, 0x0f, 0x45, 0xd1, 0x41, 0xb9, 0x00, 0x00, 0x90, 0xf8, 0x48, 0x0f, 0x45, 0xd0, 0xb8, 0x00, 0x00,
-        0x40, 0x06, 0x4d, 0x0f, 0x45, 0xd9, 0x4c, 0x0f, 0x45, 0xc0, 0x45, 0x31, 0xc9, 0x48, 0x89, 0x15, 0xf4, 0x8f, 0x45, 0x07,
-        0x4c, 0x89, 0x15, 0x0d, 0x90, 0x45, 0x07, 0x48, 0xc7, 0x05, 0x0a, 0x90, 0x45, 0x07, 0x00, 0x00, 0x80, 0x00, 0x48, 0x89,
-        0x0d, 0xd3, 0x8f, 0x45, 0x07, 0x48, 0xc7, 0x05, 0xe0, 0x8f, 0x45, 0x07, 0x00, 0x00, 0x00, 0x05, 0x48, 0x89, 0x05, 0xe1,
-        0x8f, 0x45, 0x07, 0x4c, 0x89, 0x15, 0xf2, 0x8f, 0x45, 0x07, 0x48, 0xc7, 0x05, 0xef, 0x8f, 0x45, 0x07, 0x00, 0x00, 0x10,
-        0x00, 0x4c, 0x89, 0x1d, 0x28, 0x49, 0x7c, 0x07,
+        0x48, 0x83, 0xec, 0x28, 0xe8, 0xa7, 0xba, 0xbf, 0xfd, 0x84, 0xc0, 0xb8, 0x00, 0x00, 0x50,
+        0x40, 0xb9, 0x00, 0x00, 0xf0, 0x73, 0xba, 0x00, 0x00, 0x60, 0x0f, 0x41, 0xb9, 0x00, 0x00,
+        0x00, 0x01, 0x41, 0xba, 0x00, 0x00, 0x00, 0x04, 0x41, 0xb8, 0x00, 0x00, 0x80, 0x0c, 0x49,
+        0xbb, 0x00, 0x00, 0xc0, 0x85, 0x01, 0x00, 0x00, 0x00, 0x48, 0x0f, 0x45, 0xc8, 0xb8, 0x00,
+        0x00, 0x00, 0x06, 0x4d, 0x0f, 0x45, 0xd1, 0x41, 0xb9, 0x00, 0x00, 0x90, 0xf8, 0x48, 0x0f,
+        0x45, 0xd0, 0xb8, 0x00, 0x00, 0x40, 0x06, 0x4d, 0x0f, 0x45, 0xd9, 0x4c, 0x0f, 0x45, 0xc0,
+        0x45, 0x31, 0xc9, 0x48, 0x89, 0x15, 0xf4, 0x8f, 0x45, 0x07, 0x4c, 0x89, 0x15, 0x0d, 0x90,
+        0x45, 0x07, 0x48, 0xc7, 0x05, 0x0a, 0x90, 0x45, 0x07, 0x00, 0x00, 0x80, 0x00, 0x48, 0x89,
+        0x0d, 0xd3, 0x8f, 0x45, 0x07, 0x48, 0xc7, 0x05, 0xe0, 0x8f, 0x45, 0x07, 0x00, 0x00, 0x00,
+        0x05, 0x48, 0x89, 0x05, 0xe1, 0x8f, 0x45, 0x07, 0x4c, 0x89, 0x15, 0xf2, 0x8f, 0x45, 0x07,
+        0x48, 0xc7, 0x05, 0xef, 0x8f, 0x45, 0x07, 0x00, 0x00, 0x10, 0x00, 0x4c, 0x89, 0x1d, 0x28,
+        0x49, 0x7c, 0x07,
     ],
     fields: &[
         // mov r11, 185c00000h: the limit, its low and its high half.
-        Field { at: 0x2e, width: 4, original: 0x85c0_0000 },
-        Field { at: 0x32, width: 4, original: 0x1 },
+        Field {
+            at: 0x2e,
+            width: 4,
+            original: 0x85c0_0000,
+        },
+        Field {
+            at: 0x32,
+            width: 4,
+            original: 0x1,
+        },
         // mov r9d, 0f8900000h: a Series S's.
-        Field { at: 0x45, width: 4, original: 0xf890_0000 },
+        Field {
+            at: 0x45,
+            width: 4,
+            original: 0xf890_0000,
+        },
     ],
 };
 
@@ -168,7 +207,10 @@ pub const POOL_LIMIT: usize = 0x9c3_e060;
 /// `VICTORY_TITLE_TEX_POOL_MB=<mb>`, 1,024 to the title's own 6,236. `None`
 /// otherwise.
 pub fn parse_pool(spec: &str) -> Option<u32> {
-    spec.trim().parse::<u32>().ok().filter(|mb| (1_024..=6_236).contains(mb))
+    spec.trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|mb| (1_024..=6_236).contains(mb))
 }
 
 /// The pool's fields for `mb` MB: the limit's halves, and a Series S's limit,
@@ -181,13 +223,19 @@ pub fn pool_values(mb: u32) -> [u32; 3] {
 
 /// `VICTORY_TITLE_STREAM_RING=<n>`, 16 to 64 batches. `None` otherwise.
 pub fn parse_ring(spec: &str) -> Option<u32> {
-    spec.trim().parse::<u32>().ok().filter(|n| (16..=64).contains(n))
+    spec.trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|n| (16..=64).contains(n))
 }
 
 /// `VICTORY_TITLE_TEX_JOB_CAPS=<x>`, 1 to 4 times the title's caps. `None`
 /// otherwise.
 pub fn parse_caps(spec: &str) -> Option<u32> {
-    spec.trim().parse::<u32>().ok().filter(|x| (1..=4).contains(x))
+    spec.trim()
+        .parse::<u32>()
+        .ok()
+        .filter(|x| (1..=4).contains(x))
 }
 
 /// The ring's fields for `n` batches: the pointer array's bytes, the count.
@@ -213,7 +261,8 @@ pub fn with_values(window: &Window, values: &[u32]) -> Option<Vec<u8>> {
         if (field.width == 1 && value > 0xff) || (field.width != 1 && field.width != 4) {
             return None;
         }
-        out.get_mut(field.at..field.at + field.width)?.copy_from_slice(&bytes[..field.width]);
+        out.get_mut(field.at..field.at + field.width)?
+            .copy_from_slice(&bytes[..field.width]);
     }
     Some(out)
 }
@@ -263,7 +312,9 @@ pub unsafe fn apply(base: usize, size: usize, window: &Window, values: &[u32]) -
 fn log(what: &str, offset: usize, done: Patched) {
     let site = format_args!("{offset:#x}");
     match done {
-        Patched::Done => tracing::info!(%site, "texture streaming: the title's {what} at title+site patched"),
+        Patched::Done => {
+            tracing::info!(%site, "texture streaming: the title's {what} at title+site patched")
+        }
         Patched::Differs => {
             println!("texture streaming: {what} not patched (another build of the title?)");
             tracing::warn!(%site, "texture streaming: {what} not patched, the title's bytes there are not the ones expected (another build?)");
@@ -284,37 +335,53 @@ fn log(what: &str, offset: usize, done: Patched) {
 pub unsafe fn apply_asked(base: usize, size: usize) {
     if let Ok(spec) = std::env::var("VICTORY_TITLE_STREAM_RING") {
         match parse_ring(&spec) {
-            None => eprintln!("VIctory: VICTORY_TITLE_STREAM_RING={spec}: expected 16 to 64 batches"),
+            None => {
+                eprintln!("VIctory: VICTORY_TITLE_STREAM_RING={spec}: expected 16 to 64 batches")
+            }
             Some(16) => {}
             Some(n) => {
                 // SAFETY: as the caller says.
                 let done = unsafe { apply(base, size, &RING, &ring_values(n)) };
                 log("streaming batch ring size", RING.at, done);
                 if done == Patched::Done {
-                    println!("texture streaming: the title's batch ring holds {n} batches (its own 16)");
-                    tracing::info!(batches = n, "texture streaming: the title's batch ring made bigger (VICTORY_TITLE_STREAM_RING)");
+                    println!(
+                        "texture streaming: the title's batch ring holds {n} batches (its own 16)"
+                    );
+                    tracing::info!(
+                        batches = n,
+                        "texture streaming: the title's batch ring made bigger (VICTORY_TITLE_STREAM_RING)"
+                    );
                 }
             }
         }
     }
     if let Ok(spec) = std::env::var("VICTORY_TITLE_TEX_POOL_MB") {
         match parse_pool(&spec) {
-            None => eprintln!("VIctory: VICTORY_TITLE_TEX_POOL_MB={spec}: expected 1024 to 6236 (MB)"),
+            None => {
+                eprintln!("VIctory: VICTORY_TITLE_TEX_POOL_MB={spec}: expected 1024 to 6236 (MB)")
+            }
             Some(6_236) => {}
             Some(mb) => {
                 // SAFETY: as the caller says.
                 let done = unsafe { apply(base, size, &POOL, &pool_values(mb)) };
                 log("texture level pool limit", POOL.at, done);
                 if done == Patched::Done {
-                    println!("texture streaming: the title holds at most {mb} MB of texture levels (its own 6236)");
-                    tracing::info!(mb, "texture streaming: the title's texture level pool made smaller (VICTORY_TITLE_TEX_POOL_MB)");
+                    println!(
+                        "texture streaming: the title holds at most {mb} MB of texture levels (its own 6236)"
+                    );
+                    tracing::info!(
+                        mb,
+                        "texture streaming: the title's texture level pool made smaller (VICTORY_TITLE_TEX_POOL_MB)"
+                    );
                 }
             }
         }
     }
     if let Ok(spec) = std::env::var("VICTORY_TITLE_TEX_JOB_CAPS") {
         match parse_caps(&spec) {
-            None => eprintln!("VIctory: VICTORY_TITLE_TEX_JOB_CAPS={spec}: expected 1 to 4 (times the title's caps)"),
+            None => eprintln!(
+                "VIctory: VICTORY_TITLE_TEX_JOB_CAPS={spec}: expected 1 to 4 (times the title's caps)"
+            ),
             Some(1) => {}
             Some(x) => {
                 let [pages, changes, new] = caps_values(x);
@@ -325,7 +392,12 @@ pub unsafe fn apply_asked(base: usize, size: usize) {
                     println!(
                         "texture streaming: a texture job list takes up to {pages} pages, {changes} changes and {new} new textures a frame (the title's 1024, 512, 128)"
                     );
-                    tracing::info!(pages, changes, new, "texture streaming: the title's job list caps raised (VICTORY_TITLE_TEX_JOB_CAPS)");
+                    tracing::info!(
+                        pages,
+                        changes,
+                        new,
+                        "texture streaming: the title's job list caps raised (VICTORY_TITLE_TEX_JOB_CAPS)"
+                    );
                 }
             }
         }
@@ -355,8 +427,15 @@ mod tests {
         assert_eq!(&POOL.bytes[end - 7..end - 4], &[0x4c, 0x89, 0x1d]);
         assert_eq!(target(&POOL, end - 4, end), POOL_LIMIT as i64);
         let changed = with_values(&POOL, &pool_values(2_600)).unwrap();
-        let differ: Vec<usize> = (0..changed.len()).filter(|&i| changed[i] != POOL.bytes[i]).collect();
-        assert!(differ.iter().all(|i| (0x2e..0x36).contains(i) || (0x45..0x49).contains(i)), "{differ:?}");
+        let differ: Vec<usize> = (0..changed.len())
+            .filter(|&i| changed[i] != POOL.bytes[i])
+            .collect();
+        assert!(
+            differ
+                .iter()
+                .all(|i| (0x2e..0x36).contains(i) || (0x45..0x49).contains(i)),
+            "{differ:?}"
+        );
     }
 
     /// The patched prefix itself, run in a fake image: the call answers as
@@ -364,30 +443,65 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn the_pools_limit_is_stored_by_the_titles_code() {
-        use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree};
+        use windows_sys::Win32::System::Memory::{
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
+        };
         // The code's globals lie 0x7450000 to 0x77c0000 past it, the call
         // before it: an image of that span, committed where it is touched.
         const SPAN: usize = 0xa00_0000;
         const CALLED: usize = 0x7_5140;
-        for (series_s, mb, want) in [(0u8, 2_600, 2_600u64 << 20), (0, 5_000, 5_000 << 20), (1, 2_600, 2_600 << 20), (1, 5_000, 0xf890_0000)] {
+        for (series_s, mb, want) in [
+            (0u8, 2_600, 2_600u64 << 20),
+            (0, 5_000, 5_000 << 20),
+            (1, 2_600, 2_600 << 20),
+            (1, 5_000, 0xf890_0000),
+        ] {
             // SAFETY: fresh memory of our own, written and run inside it.
             unsafe {
-                let image = VirtualAlloc(std::ptr::null(), SPAN, MEM_RESERVE, PAGE_EXECUTE_READWRITE) as *mut u8;
+                let image =
+                    VirtualAlloc(std::ptr::null(), SPAN, MEM_RESERVE, PAGE_EXECUTE_READWRITE)
+                        as *mut u8;
                 assert!(!image.is_null());
                 for at in [CALLED, POOL.at, 0x98d_2000, 0x9c3_e000] {
                     let page = image.add(at & !0xfff);
-                    assert!(!VirtualAlloc(page.cast(), 0x2000, MEM_COMMIT, PAGE_EXECUTE_READWRITE).is_null());
+                    assert!(
+                        !VirtualAlloc(page.cast(), 0x2000, MEM_COMMIT, PAGE_EXECUTE_READWRITE)
+                            .is_null()
+                    );
                 }
                 // mov al, imm8 ; ret.
-                std::ptr::copy_nonoverlapping([0xb0, series_s, 0xc3].as_ptr(), image.add(CALLED), 3);
-                std::ptr::copy_nonoverlapping(POOL.bytes.as_ptr(), image.add(POOL.at), POOL.bytes.len());
+                std::ptr::copy_nonoverlapping(
+                    [0xb0, series_s, 0xc3].as_ptr(),
+                    image.add(CALLED),
+                    3,
+                );
+                std::ptr::copy_nonoverlapping(
+                    POOL.bytes.as_ptr(),
+                    image.add(POOL.at),
+                    POOL.bytes.len(),
+                );
                 // add rsp, 28h ; ret.
-                std::ptr::copy_nonoverlapping([0x48, 0x83, 0xc4, 0x28, 0xc3].as_ptr(), image.add(POOL.at + POOL.bytes.len()), 5);
-                assert_eq!(apply(image as usize, SPAN, &POOL, &pool_values(mb)), Patched::Done);
+                std::ptr::copy_nonoverlapping(
+                    [0x48, 0x83, 0xc4, 0x28, 0xc3].as_ptr(),
+                    image.add(POOL.at + POOL.bytes.len()),
+                    5,
+                );
+                assert_eq!(
+                    apply(image as usize, SPAN, &POOL, &pool_values(mb)),
+                    Patched::Done
+                );
                 let f: extern "system" fn() = std::mem::transmute(image.add(POOL.at));
                 f();
-                assert_eq!(image.add(POOL_LIMIT).cast::<u64>().read_unaligned(), want, "{series_s} {mb}");
-                assert_eq!(apply(image as usize, SPAN, &POOL, &pool_values(mb)), Patched::Differs, "already patched");
+                assert_eq!(
+                    image.add(POOL_LIMIT).cast::<u64>().read_unaligned(),
+                    want,
+                    "{series_s} {mb}"
+                );
+                assert_eq!(
+                    apply(image as usize, SPAN, &POOL, &pool_values(mb)),
+                    Patched::Differs,
+                    "already patched"
+                );
                 VirtualFree(image.cast(), 0, MEM_RELEASE);
             }
         }
@@ -431,7 +545,10 @@ mod tests {
         assert_eq!(target(&RING, 0x31, 0x36), RING_COUNT as i64);
         assert_eq!(target(&RING, 0x91, 0x95), RING_COUNT as i64);
         // The batch is made through the device's +0x210.
-        assert_eq!(&RING.bytes[0x60..0x66], &[0xff, 0x90, 0x10, 0x02, 0x00, 0x00]);
+        assert_eq!(
+            &RING.bytes[0x60..0x66],
+            &[0xff, 0x90, 0x10, 0x02, 0x00, 0x00]
+        );
 
         assert_eq!(originals(&CAPS), [0x400, 0x200, 0x80]);
         assert_eq!(&CAPS.bytes[8..10], &[0x41, 0xb9]);
@@ -449,9 +566,14 @@ mod tests {
         let ring = with_values(&RING, &ring_values(32)).unwrap();
         assert_eq!(&ring[0x18..0x1c], &[0x00, 0x01, 0x00, 0x00]);
         assert_eq!(ring[0x97], 32);
-        let changed: Vec<usize> = (0..ring.len()).filter(|&i| ring[i] != RING.bytes[i]).collect();
+        let changed: Vec<usize> = (0..ring.len())
+            .filter(|&i| ring[i] != RING.bytes[i])
+            .collect();
         assert_eq!(changed, [0x18, 0x19, 0x97]);
-        assert!(with_values(&RING, &[0x800, 0x100]).is_none(), "a count past a byte");
+        assert!(
+            with_values(&RING, &[0x800, 0x100]).is_none(),
+            "a count past a byte"
+        );
         assert!(with_values(&RING, &[0x100]).is_none());
 
         assert_eq!(caps_values(2), [0x800, 0x400, 0x100]);
@@ -467,21 +589,55 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn applied_to_a_fake_image() {
-        use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree};
+        use windows_sys::Win32::System::Memory::{
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
+        };
         // A fake function: mov r9d, 400h ; mov edx, 200h ; mov r8d, 80h ;
         // lea eax, [r9 + rdx] ; add eax, r8d ; ret.
         static CODE: [u8; 25] = [
-            0x41, 0xb9, 0x00, 0x04, 0x00, 0x00, 0xba, 0x00, 0x02, 0x00, 0x00, 0x41, 0xb8, 0x80, 0x00, 0x00, 0x00, 0x41, 0x8d, 0x04,
-            0x11, 0x44, 0x01, 0xc0, 0xc3,
+            0x41, 0xb9, 0x00, 0x04, 0x00, 0x00, 0xba, 0x00, 0x02, 0x00, 0x00, 0x41, 0xb8, 0x80,
+            0x00, 0x00, 0x00, 0x41, 0x8d, 0x04, 0x11, 0x44, 0x01, 0xc0, 0xc3,
         ];
-        static FIELDS: [Field; 3] =
-            [Field { at: 2, width: 4, original: 0x400 }, Field { at: 7, width: 4, original: 0x200 }, Field { at: 13, width: 4, original: 0x80 }];
-        let window = Window { at: 0x100, bytes: &CODE, fields: &FIELDS };
-        let elsewhere = Window { at: 0x200, bytes: &CODE, fields: &FIELDS };
-        let outside = Window { at: 0xfff0, bytes: &CODE, fields: &FIELDS };
+        static FIELDS: [Field; 3] = [
+            Field {
+                at: 2,
+                width: 4,
+                original: 0x400,
+            },
+            Field {
+                at: 7,
+                width: 4,
+                original: 0x200,
+            },
+            Field {
+                at: 13,
+                width: 4,
+                original: 0x80,
+            },
+        ];
+        let window = Window {
+            at: 0x100,
+            bytes: &CODE,
+            fields: &FIELDS,
+        };
+        let elsewhere = Window {
+            at: 0x200,
+            bytes: &CODE,
+            fields: &FIELDS,
+        };
+        let outside = Window {
+            at: 0xfff0,
+            bytes: &CODE,
+            fields: &FIELDS,
+        };
         // SAFETY: fresh memory of our own, written and run inside it.
         unsafe {
-            let image = VirtualAlloc(std::ptr::null(), 0x10000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) as *mut u8;
+            let image = VirtualAlloc(
+                std::ptr::null(),
+                0x10000,
+                MEM_COMMIT | MEM_RESERVE,
+                PAGE_EXECUTE_READWRITE,
+            ) as *mut u8;
             assert!(!image.is_null());
             std::ptr::copy_nonoverlapping(CODE.as_ptr(), image.add(0x100), CODE.len());
             let mut other = CODE.to_vec();
@@ -489,13 +645,33 @@ mod tests {
             std::ptr::copy_nonoverlapping(other.as_ptr(), image.add(0x200), other.len());
             let f: extern "system" fn() -> u32 = std::mem::transmute(image.add(0x100));
             assert_eq!(f(), 0x680);
-            assert_eq!(apply(image as usize, 0x10000, &window, &[0x800, 0x400, 0x100]), Patched::Done);
+            assert_eq!(
+                apply(image as usize, 0x10000, &window, &[0x800, 0x400, 0x100]),
+                Patched::Done
+            );
             assert_eq!(f(), 0xd00);
-            assert_eq!(apply(image as usize, 0x10000, &window, &[1, 2, 3]), Patched::Differs, "already patched");
-            assert_eq!(apply(image as usize, 0x10000, &elsewhere, &[1, 2, 3]), Patched::Differs);
-            assert_eq!(std::slice::from_raw_parts(image.add(0x200), other.len()), &other[..], "left alone");
-            assert!(matches!(apply(image as usize, 0x10000, &outside, &[1, 2, 3]), Patched::Failed(_)));
-            assert!(matches!(apply(image as usize, 0x10000, &window, &[1, 2]), Patched::Failed(_)));
+            assert_eq!(
+                apply(image as usize, 0x10000, &window, &[1, 2, 3]),
+                Patched::Differs,
+                "already patched"
+            );
+            assert_eq!(
+                apply(image as usize, 0x10000, &elsewhere, &[1, 2, 3]),
+                Patched::Differs
+            );
+            assert_eq!(
+                std::slice::from_raw_parts(image.add(0x200), other.len()),
+                &other[..],
+                "left alone"
+            );
+            assert!(matches!(
+                apply(image as usize, 0x10000, &outside, &[1, 2, 3]),
+                Patched::Failed(_)
+            ));
+            assert!(matches!(
+                apply(image as usize, 0x10000, &window, &[1, 2]),
+                Patched::Failed(_)
+            ));
             VirtualFree(image.cast(), 0, MEM_RELEASE);
         }
     }

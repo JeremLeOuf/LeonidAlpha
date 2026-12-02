@@ -28,7 +28,10 @@ fn render(host: &Host, (width, height): (u32, u32), passes: &mut [Pass<'_>]) -> 
             DepthOrArraySize: 1,
             MipLevels: 1,
             Format: format,
-            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
             Flags: D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
             ..Default::default()
         };
@@ -36,7 +39,10 @@ fn render(host: &Host, (width, height): (u32, u32), passes: &mut [Pass<'_>]) -> 
         unsafe {
             host.device
                 .CreateCommittedResource(
-                    &D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() },
+                    &D3D12_HEAP_PROPERTIES {
+                        Type: D3D12_HEAP_TYPE_DEFAULT,
+                        ..Default::default()
+                    },
                     D3D12_HEAP_FLAG_NONE,
                     &desc,
                     D3D12_RESOURCE_STATE_RENDER_TARGET,
@@ -49,10 +55,15 @@ fn render(host: &Host, (width, height): (u32, u32), passes: &mut [Pass<'_>]) -> 
     };
     let list = host.new_list().unwrap();
     let pitch = (width * 4).next_multiple_of(256);
-    let read = host.read_back_buffer(u64::from(pitch) * u64::from(height)).unwrap();
+    let read = host
+        .read_back_buffer(u64::from(pitch) * u64::from(height))
+        .unwrap();
     let mut painters = Vec::new();
     // SAFETY: an open list, live resources.
-    unsafe { list.list.ClearRenderTargetView(host.rtv(Some(&target), None), &[0.0, 0.0, 0.0, 1.0], None) };
+    unsafe {
+        list.list
+            .ClearRenderTargetView(host.rtv(Some(&target), None), &[0.0, 0.0, 0.0, 1.0], None)
+    };
     for (ctx, build) in passes.iter_mut() {
         let mut painter = Painter::new(&host.device).unwrap();
         let ppp = super::pixels_per_point(height, 1.0);
@@ -66,34 +77,67 @@ fn render(host: &Host, (width, height): (u32, u32), passes: &mut [Pass<'_>]) -> 
                 time: Some(f64::from(i) * 0.5),
                 ..Default::default()
             };
-            raw.viewports.entry(egui::ViewportId::ROOT).or_default().native_pixels_per_point = Some(ppp);
+            raw.viewports
+                .entry(egui::ViewportId::ROOT)
+                .or_default()
+                .native_pixels_per_point = Some(ppp);
             let mut out = ctx.run(raw, |ctx| build(ctx));
             set.append(&mut out.textures_delta.set);
             output = Some(out);
         }
         let output = output.unwrap();
         let primitives = ctx.tessellate(output.shapes, output.pixels_per_point);
-        painter.set_textures(host, &list, &egui::TexturesDelta { set, free: Vec::new() });
-        painter.paint(host, 0, &list, &target, format, (width, height), ppp, &primitives).unwrap();
+        painter.set_textures(
+            host,
+            &list,
+            &egui::TexturesDelta {
+                set,
+                free: Vec::new(),
+            },
+        );
+        painter
+            .paint(
+                host,
+                0,
+                &list,
+                &target,
+                format,
+                (width, height),
+                ppp,
+                &primitives,
+            )
+            .unwrap();
         painters.push(painter);
     }
     // SAFETY: as above.
     unsafe {
-        list.list.ResourceBarrier(&[transition(&target, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_SOURCE)]);
+        list.list.ResourceBarrier(&[transition(
+            &target,
+            D3D12_RESOURCE_STATE_RENDER_TARGET,
+            D3D12_RESOURCE_STATE_COPY_SOURCE,
+        )]);
         let to = D3D12_TEXTURE_COPY_LOCATION {
             pResource: std::mem::transmute_copy(&read),
             Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
                 PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
                     Offset: 0,
-                    Footprint: D3D12_SUBRESOURCE_FOOTPRINT { Format: format, Width: width, Height: height, Depth: 1, RowPitch: pitch },
+                    Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
+                        Format: format,
+                        Width: width,
+                        Height: height,
+                        Depth: 1,
+                        RowPitch: pitch,
+                    },
                 },
             },
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {
             pResource: std::mem::transmute_copy(&target),
             Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 },
+            Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                SubresourceIndex: 0,
+            },
         };
         list.list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
     }
@@ -149,10 +193,18 @@ fn backdrop(ctx: &egui::Context) {
         seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
         let w = 30.0 + (seed >> 16) as f32 % 70.0;
         let h = 20.0 + (seed >> 8) as f32 % 160.0;
-        painter.rect_filled(Rect::from_min_max(pos2(x, ground - h), pos2(x + w, ground + 2.0)), 0.0, Color32::from_rgb(22, 18, 34));
+        painter.rect_filled(
+            Rect::from_min_max(pos2(x, ground - h), pos2(x + w, ground + 2.0)),
+            0.0,
+            Color32::from_rgb(22, 18, 34),
+        );
         x += w + 2.0;
     }
-    painter.rect_filled(Rect::from_min_max(pos2(r.left(), r.bottom() - 120.0), r.max), 0.0, Color32::from_rgb(30, 24, 36));
+    painter.rect_filled(
+        Rect::from_min_max(pos2(r.left(), r.bottom() - 120.0), r.max),
+        0.0,
+        Color32::from_rgb(30, 24, 36),
+    );
 }
 
 #[test]
@@ -177,7 +229,12 @@ fn every_tab_is_drawn_and_written() {
             ("waterQuality", 0),
         ]
         .into_iter()
-        .map(|(name, value)| super::feed::TitleKnob { name, value, start: value, max: 7 })
+        .map(|(name, value)| super::feed::TitleKnob {
+            name,
+            value,
+            start: value,
+            max: 7,
+        })
         .collect(),
         Ok(()),
         (5_412, Some(0.0)),
@@ -186,8 +243,14 @@ fn every_tab_is_drawn_and_written() {
         "Streaming",
         vec![
             ("Title frames".into(), "31.2 a second".into()),
-            ("Texture level pool".into(), "1840 MB in use of 2048 MB".into()),
-            ("Batch ring".into(), "9.4 begun/s, at most 14 in flight".into()),
+            (
+                "Texture level pool".into(),
+                "1840 MB in use of 2048 MB".into(),
+            ),
+            (
+                "Batch ring".into(),
+                "9.4 begun/s, at most 14 in flight".into(),
+            ),
         ],
     );
     let (width, height) = (1920, 1080);
@@ -202,7 +265,10 @@ fn every_tab_is_drawn_and_written() {
         let front = egui::Context::default();
         ui::apply_style(&front);
         front.style_mut(|s| s.animation_time = 0.0);
-        let mut state = MenuState { tab, ..Default::default() };
+        let mut state = MenuState {
+            tab,
+            ..Default::default()
+        };
         if tab == Tab::Title {
             state.title_edits.push(("directionalShadowQuality", 3));
         }
@@ -212,7 +278,11 @@ fn every_tab_is_drawn_and_written() {
             let mut actions = Vec::new();
             ui::menu(ctx, &stats, &mut state, true, &mut actions);
         };
-        let rgb = render(host, (width, height), &mut [(&back, &mut draw_back), (&front, &mut draw_front)]);
+        let rgb = render(
+            host,
+            (width, height),
+            &mut [(&back, &mut draw_back), (&front, &mut draw_front)],
+        );
         // The centered menu's dusk-plum backdrop covers the middle of the frame
         // (clearly darker/cooler than the bright sunset sky behind it).
         let at = |x: u32, y: u32| {
@@ -220,7 +290,10 @@ fn every_tab_is_drawn_and_written() {
             [rgb[i], rgb[i + 1], rgb[i + 2]]
         };
         let menu = at(width / 2, height / 2);
-        assert!(menu[0] < 180 && menu[1] < 120 && menu[2] < 160, "the menu's dusk-plum backdrop at {menu:?}");
+        assert!(
+            menu[0] < 180 && menu[1] < 120 && menu[2] < 160,
+            "the menu's dusk-plum backdrop at {menu:?}"
+        );
         if let Some(folder) = &folder {
             std::fs::create_dir_all(folder).unwrap();
             let path = folder.join(format!("overlay-{name}.png"));
@@ -254,9 +327,28 @@ fn the_startup_card_is_drawn_and_written() {
         opacity: 1.0,
         ..Default::default()
     };
-    let cold = ui::Startup { elapsed: 74.0, shaders: (40, 3_820), making: 1_204, pipelines_ready: 1_930, compiled: 1_400, ..warm.clone() };
-    let loading = ui::Startup { elapsed: 14.0, shaders_per_s: 0.0, making: 0, pipelines_ready: 4_112, data: 6_400_000_000, data_per_s: 512e6, ..warm.clone() };
-    for (name, card) in [("startup-warm", warm), ("startup-first", cold), ("startup-loading", loading)] {
+    let cold = ui::Startup {
+        elapsed: 74.0,
+        shaders: (40, 3_820),
+        making: 1_204,
+        pipelines_ready: 1_930,
+        compiled: 1_400,
+        ..warm.clone()
+    };
+    let loading = ui::Startup {
+        elapsed: 14.0,
+        shaders_per_s: 0.0,
+        making: 0,
+        pipelines_ready: 4_112,
+        data: 6_400_000_000,
+        data_per_s: 512e6,
+        ..warm.clone()
+    };
+    for (name, card) in [
+        ("startup-warm", warm),
+        ("startup-first", cold),
+        ("startup-loading", loading),
+    ] {
         let front = egui::Context::default();
         ui::apply_style(&front);
         let mut draw_front = |ctx: &egui::Context| ui::startup_card(ctx, &card);
@@ -266,9 +358,19 @@ fn the_startup_card_is_drawn_and_written() {
             [rgb[i], rgb[i + 1], rgb[i + 2]]
         };
         assert_eq!(at(10, 10), [0, 0, 0], "the rest of the screen is left");
-        assert_eq!(at(width / 2, height - 10), [0, 0, 0], "nothing in the lower middle");
-        let lit = (width * 3 / 4..width).flat_map(|x| (0..height / 4).map(move |y| (x, y))).filter(|&(x, y)| at(x, y)[0] > 120).count();
-        assert!(lit > 300, "the card is drawn in the top right corner: {lit} bright pixels");
+        assert_eq!(
+            at(width / 2, height - 10),
+            [0, 0, 0],
+            "nothing in the lower middle"
+        );
+        let lit = (width * 3 / 4..width)
+            .flat_map(|x| (0..height / 4).map(move |y| (x, y)))
+            .filter(|&(x, y)| at(x, y)[0] > 120)
+            .count();
+        assert!(
+            lit > 300,
+            "the card is drawn in the top right corner: {lit} bright pixels"
+        );
         if let Some(folder) = &folder {
             std::fs::create_dir_all(folder).unwrap();
             let path = folder.join(format!("overlay-{name}.png"));

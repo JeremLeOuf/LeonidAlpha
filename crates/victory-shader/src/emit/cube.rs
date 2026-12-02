@@ -40,19 +40,28 @@ fn cube_face(defs: &HashMap<Value, &Inst>, v: Value, depth: u8) -> bool {
         Operand::Scalar { code, .. } => inst.read(Reg::S(code)),
         _ => None,
     };
-    let eight = |op: Option<&Operand>| match op {
+    let eight = |op: Option<&Operand>| {
+        match op {
         Some(Operand::Literal(EIGHT)) => true,
         Some(op @ Operand::Scalar { .. }) => value(op).and_then(|w| defs.get(&w)).is_some_and(|d| {
             d.name() == "s_mov_b32" && matches!(&d.fields, Fields::Sop { src, .. } if src.first() == Some(&Operand::Literal(EIGHT)))
         }),
         _ => false,
+    }
     };
-    let face = |op: Option<&Operand>| op.and_then(value).is_some_and(|w| cube_face(defs, w, depth + 1));
+    let face = |op: Option<&Operand>| {
+        op.and_then(value)
+            .is_some_and(|w| cube_face(defs, w, depth + 1))
+    };
     match inst.name() {
         "v_cubeid_f32" => true,
         "v_mov_b32" => face(x.src.first()),
-        "v_mac_f32" | "v_fmac_f32" => (eight(x.src.first()) || eight(x.src.get(1))) && face(x.dst.as_ref()),
-        "v_fma_f32" | "v_mad_f32" => (eight(x.src.first()) || eight(x.src.get(1))) && face(x.src.get(2)),
+        "v_mac_f32" | "v_fmac_f32" => {
+            (eight(x.src.first()) || eight(x.src.get(1))) && face(x.dst.as_ref())
+        }
+        "v_fma_f32" | "v_mad_f32" => {
+            (eight(x.src.first()) || eight(x.src.get(1))) && face(x.src.get(2))
+        }
         _ => false,
     }
 }
@@ -78,12 +87,22 @@ impl Lower<'_> {
     /// The resource kind an image access of `kind` (DXIL's) takes: a 2D
     /// array's sample, gather, level query or size through a cube array's
     /// descriptor ([`Self::cube_array`]) is a cube array's (9).
-    pub(super) fn cube_array_kind(&mut self, kind: u32, uav: bool, name: &str, src: &Source) -> u32 {
+    pub(super) fn cube_array_kind(
+        &mut self,
+        kind: u32,
+        uav: bool,
+        name: &str,
+        src: &Source,
+    ) -> u32 {
         let read = name.starts_with("image_sample")
             || name.starts_with("image_gather")
             || name == "image_get_resinfo"
             || name == "image_get_lod";
-        if kind == 7 && !uav && read && self.cube_array(src) { 9 } else { kind }
+        if kind == 7 && !uav && read && self.cube_array(src) {
+            9
+        } else {
+            kind
+        }
     }
 
     /// A sample's coordinates as the host takes them, for a cube (kind 5)
@@ -104,14 +123,21 @@ impl Lower<'_> {
     /// becomes the direction and the cube's index (none for a level query).
     fn cube_array_coords(&mut self, cs: &mut [V], level_query: bool) {
         let c = self.cur;
-        let (eighth, eight) = (self.s.m.f32(0.125f32.to_bits()), self.s.m.f32(8.0f32.to_bits()));
+        let (eighth, eight) = (
+            self.s.m.f32(0.125f32.to_bits()),
+            self.s.m.f32(8.0f32.to_bits()),
+        );
         let cube = self.s.m.bin(c, Bin::Mul, cs[2], eighth);
         let cube = self.unary(27, cube); // round toward -inf
         let base = self.s.m.bin(c, Bin::Mul, cube, eight);
         let face = self.s.m.bin(c, Bin::Sub, cs[2], base);
         let dir = self.cube_direction(cs[0], cs[1], face);
         cs[..3].copy_from_slice(&dir);
-        cs[3] = if level_query { self.s.m.undef(self.s.t.f32) } else { cube };
+        cs[3] = if level_query {
+            self.s.m.undef(self.s.t.f32)
+        } else {
+            cube
+        };
     }
 
     /// Whether the descriptor `src` of a 2D-array image access is a cube
@@ -136,7 +162,9 @@ impl Lower<'_> {
             self.cube_arrays = Some(self.find_cube_arrays());
         }
         let set = self.cube_arrays.as_ref().expect("just made");
-        src.leaves().iter().any(|l| matches!(l, Source::Loaded { load, .. } if set.contains(load)))
+        src.leaves()
+            .iter()
+            .any(|l| matches!(l, Source::Loaded { load, .. } if set.contains(load)))
     }
 
     fn find_cube_arrays(&self) -> HashSet<Site> {
@@ -150,17 +178,27 @@ impl Lower<'_> {
                     defs.insert(v, inst);
                 }
                 if inst.name().starts_with("s_load_dword")
-                    && let Some(&(_, kind)) = kinds.iter().find(|k| k.0 as usize == inst.machine.offset)
+                    && let Some(&(_, kind)) =
+                        kinds.iter().find(|k| k.0 as usize == inst.machine.offset)
                 {
                     noted.insert((b, i), kind);
                 }
             }
         }
-        let mut found: HashSet<Site> =
-            noted.iter().filter(|(_, k)| **k == crate::native::KIND_TEXTURE_CUBE_ARRAY).map(|(s, _)| *s).collect();
+        let mut found: HashSet<Site> = noted
+            .iter()
+            .filter(|(_, k)| **k == crate::native::KIND_TEXTURE_CUBE_ARRAY)
+            .map(|(s, _)| *s)
+            .collect();
         for (b, block) in p.blocks.iter().enumerate() {
             for (i, inst) in block.insts.iter().enumerate() {
-                let Fields::Image { dim: 5, addr, a16: false, .. } = &inst.fields else {
+                let Fields::Image {
+                    dim: 5,
+                    addr,
+                    a16: false,
+                    ..
+                } = &inst.fields
+                else {
                     continue;
                 };
                 let face = addr.iter().any(|a| match *a {
@@ -181,7 +219,11 @@ impl Lower<'_> {
                 }
             }
         }
-        found.retain(|s| noted.get(s).is_none_or(|&k| k == crate::native::KIND_TEXTURE_CUBE_ARRAY));
+        found.retain(|s| {
+            noted
+                .get(s)
+                .is_none_or(|&k| k == crate::native::KIND_TEXTURE_CUBE_ARRAY)
+        });
         found
     }
 

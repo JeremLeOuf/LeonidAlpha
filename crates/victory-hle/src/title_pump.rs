@@ -55,7 +55,8 @@ use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use crate::title_stream::{
-    FRAME, LIST_DUE, LISTS, LISTS_ISSUED, LISTS_WAITING, RING_RESERVED, RING_RETIRED, RING_SLOTS, RING_SUBMITTED, Site,
+    FRAME, LIST_DUE, LISTS, LISTS_ISSUED, LISTS_WAITING, RING_RESERVED, RING_RETIRED, RING_SLOTS,
+    RING_SUBMITTED, Site,
 };
 
 // Functions.
@@ -91,16 +92,51 @@ const POOL_GPU: usize = 0x9e1_dad0;
 /// The instructions that name what `title_stream`'s do not.
 pub(crate) const SITES: [Site; 7] = [
     // +0x54df0: lea r14, [lock].
-    Site { at: 0x5_4e18, bytes: &[0x4c, 0x8d, 0x35, 0x21, 0x1b, 0x8a, 0x07], disp: 3, global: RING_LOCK },
+    Site {
+        at: 0x5_4e18,
+        bytes: &[0x4c, 0x8d, 0x35, 0x21, 0x1b, 0x8a, 0x07],
+        disp: 3,
+        global: RING_LOCK,
+    },
     // +0x65c0: mov al, [oldest] ; mov rcx, [batches].
-    Site { at: 0x65c4, bytes: &[0x8a, 0x05, 0xf4, 0x7a, 0xc3, 0x09], disp: 2, global: RING_OLDEST },
-    Site { at: 0x65ce, bytes: &[0x48, 0x8b, 0x0d, 0xb3, 0x7a, 0xc3, 0x09], disp: 3, global: RING_BATCHES },
+    Site {
+        at: 0x65c4,
+        bytes: &[0x8a, 0x05, 0xf4, 0x7a, 0xc3, 0x09],
+        disp: 2,
+        global: RING_OLDEST,
+    },
+    Site {
+        at: 0x65ce,
+        bytes: &[0x48, 0x8b, 0x0d, 0xb3, 0x7a, 0xc3, 0x09],
+        disp: 3,
+        global: RING_BATCHES,
+    },
     // +0x4fd26e0: lea rbx, [classes] ; mov rax, [textures].
-    Site { at: 0x4fd_26ff, bytes: &[0x48, 0x8d, 0x1d, 0xca, 0xba, 0xc6, 0x04], disp: 3, global: CLASSES },
-    Site { at: 0x4fd_2750, bytes: &[0x48, 0x8b, 0x05, 0xb1, 0xb9, 0xc6, 0x04], disp: 3, global: TEXTURES },
+    Site {
+        at: 0x4fd_26ff,
+        bytes: &[0x48, 0x8d, 0x1d, 0xca, 0xba, 0xc6, 0x04],
+        disp: 3,
+        global: CLASSES,
+    },
+    Site {
+        at: 0x4fd_2750,
+        bytes: &[0x48, 0x8b, 0x05, 0xb1, 0xb9, 0xc6, 0x04],
+        disp: 3,
+        global: TEXTURES,
+    },
     // +0x4fd2870: mov rax, [pool] ; mov rcx, [its size].
-    Site { at: 0x4fd_287c, bytes: &[0x48, 0x8b, 0x05, 0x3d, 0xb2, 0xe4, 0x04], disp: 3, global: POOL_CPU },
-    Site { at: 0x4fd_2883, bytes: &[0x48, 0x8b, 0x0d, 0x3e, 0xb2, 0xe4, 0x04], disp: 3, global: POOL_BYTES },
+    Site {
+        at: 0x4fd_287c,
+        bytes: &[0x48, 0x8b, 0x05, 0x3d, 0xb2, 0xe4, 0x04],
+        disp: 3,
+        global: POOL_CPU,
+    },
+    Site {
+        at: 0x4fd_2883,
+        bytes: &[0x48, 0x8b, 0x0d, 0x3e, 0xb2, 0xe4, 0x04],
+        disp: 3,
+        global: POOL_BYTES,
+    },
 ];
 
 /// A job list's fields: its entries' ring (the entries' address at +0, how
@@ -140,7 +176,10 @@ fn switches() -> Switches {
         let why = var("VICTORY_TITLE_PUMP_WHY");
         Switches {
             poll: on("VICTORY_TITLE_PUMP_POLL"),
-            wait_us: var("VICTORY_TITLE_PUMP_WAIT_US").and_then(|v| v.parse().ok()).unwrap_or(0).min(MOST_WAIT_US),
+            wait_us: var("VICTORY_TITLE_PUMP_WAIT_US")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0)
+                .min(MOST_WAIT_US),
             mid: on("VICTORY_TITLE_POLL_MID"),
             why: why_asked(cfg!(feature = "diagnostics"), why.as_deref()),
             retire,
@@ -206,8 +245,12 @@ impl Title {
         unsafe {
             Title {
                 base,
-                not_busy: std::mem::transmute::<usize, unsafe extern "system" fn(usize, u64) -> u8>(base + NOT_BUSY),
-                first_level: std::mem::transmute::<usize, unsafe extern "system" fn(u64, u64) -> u64>(base + FIRST_LEVEL),
+                not_busy: std::mem::transmute::<usize, unsafe extern "system" fn(usize, u64) -> u8>(
+                    base + NOT_BUSY,
+                ),
+                first_level: std::mem::transmute::<usize, unsafe extern "system" fn(u64, u64) -> u64>(
+                    base + FIRST_LEVEL,
+                ),
                 state: crate::modules::dstorage::status_state,
             }
         }
@@ -237,11 +280,19 @@ enum Why {
     /// A page of the entry's texture is marked by a batch: the page (64 KiB,
     /// from the pool's start), the batch's number, whether an issued texture
     /// list's, what it is at.
-    Busy { page: u64, seq: u64, texture: bool, holder: Holder },
+    Busy {
+        page: u64,
+        seq: u64,
+        texture: bool,
+        holder: Holder,
+    },
     /// The title says busy and no batch in flight has the page.
     BusyUnknown,
     /// The ring has not the request slots, or the bytes, for it.
-    Slots { wants: u32, left: u32 },
+    Slots {
+        wants: u32,
+        left: u32,
+    },
     Bytes,
 }
 
@@ -256,16 +307,26 @@ unsafe fn tested(title: &Title, entry: u64) -> Vec<(u64, u64)> {
     // SAFETY: as the caller says; the same reads the title makes.
     unsafe {
         let class = title.base + CLASSES + (u32_at(texture) & 0xfff) as usize * 0x38;
-        let record = u64_at(u64_at(title.base + TEXTURES) as usize + usize::from(u16_at(texture + 6)) * 0x10) as usize;
+        let record = u64_at(
+            u64_at(title.base + TEXTURES) as usize + usize::from(u16_at(texture + 6)) * 0x10,
+        ) as usize;
         if record == 0 {
             return Vec::new();
         }
         let packed = u32_at(class + 4);
         let levels = (packed & 7) + 1 - u32::from(u32_at(class) < 0x1000_0000);
         let small = packed >> 24 & 7;
-        let (cpu, bytes, gpu) = (u64_at(title.base + POOL_CPU), u64_at(title.base + POOL_BYTES), u64_at(title.base + POOL_GPU));
+        let (cpu, bytes, gpu) = (
+            u64_at(title.base + POOL_CPU),
+            u64_at(title.base + POOL_BYTES),
+            u64_at(title.base + POOL_GPU),
+        );
         let range = |at: u64, len: u64| {
-            let from = if at >= cpu && at < cpu.wrapping_add(bytes) { cpu } else { gpu };
+            let from = if at >= cpu && at < cpu.wrapping_add(bytes) {
+                cpu
+            } else {
+                gpu
+            };
             let first = at.wrapping_sub(from) >> 16;
             (first, (at.wrapping_sub(from) + len).wrapping_sub(1) >> 16)
         };
@@ -277,12 +338,20 @@ unsafe fn tested(title: &Title, entry: u64) -> Vec<(u64, u64)> {
             let level = levels.wrapping_sub(now) & 7;
             let left = offset(levels.wrapping_sub(1 + target) & 7);
             let start = up(left);
-            let len = up(u32::from(((offset(level).wrapping_sub(if target == 0 { 0 } else { left })).wrapping_add(size(level))) as u16));
+            let len = up(u32::from(
+                ((offset(level).wrapping_sub(if target == 0 { 0 } else { left }))
+                    .wrapping_add(size(level))) as u16,
+            ));
             let first = (title.first_level)(u64_at(record + 0x18), u64_at(record + 0x20)) & !0xffff;
             let stride = u64::from(u16_at(class + 0x2a)) << 12;
-            (0..u64::from(u16_at(class + 0x28))).map(|slice| range(first + start + slice * stride, len)).collect()
+            (0..u64::from(u16_at(class + 0x28)))
+                .map(|slice| range(first + start + slice * stride, len))
+                .collect()
         } else if target == 0 {
-            vec![range(u64_at(record + 0x18), u64::from(size(levels.wrapping_sub(now) & 7)) << 12)]
+            vec![range(
+                u64_at(record + 0x18),
+                u64::from(size(levels.wrapping_sub(now) & 7)) << 12,
+            )]
         } else {
             Vec::new()
         }
@@ -297,11 +366,17 @@ unsafe fn marked_by(title: &Title, ranges: &[(u64, u64)]) -> Option<Why> {
     // SAFETY: as the caller says; the ring's own arrays.
     unsafe {
         let g = |offset: usize| title.base + offset;
-        let (oldest, capacity) = (usize::from(u8_at(g(RING_OLDEST))), usize::from(u8_at(g(RING_CAPACITY))));
+        let (oldest, capacity) = (
+            usize::from(u8_at(g(RING_OLDEST))),
+            usize::from(u8_at(g(RING_CAPACITY))),
+        );
         if oldest == 0xff || capacity == 0 {
             return None;
         }
-        let (batches, seqs) = (u64_at(g(RING_BATCHES)) as usize, u64_at(g(RING_SEQS)) as usize);
+        let (batches, seqs) = (
+            u64_at(g(RING_BATCHES)) as usize,
+            u64_at(g(RING_SEQS)) as usize,
+        );
         let mut older_runs = false;
         for n in 0..usize::from(u8_at(g(RING_IN_FLIGHT))).min(capacity) {
             let index = (oldest + n) % capacity;
@@ -309,13 +384,16 @@ unsafe fn marked_by(title: &Title, ranges: &[(u64, u64)]) -> Option<Why> {
             if batch == 0 {
                 continue;
             }
-            let running =
-                u32_at(batch + BATCH_REQUESTS) != 0 && (title.state)(u64_at(batch + BATCH_STATUS) as usize).is_some_and(|(done, _)| !done);
+            let running = u32_at(batch + BATCH_REQUESTS) != 0
+                && (title.state)(u64_at(batch + BATCH_STATUS) as usize)
+                    .is_some_and(|(done, _)| !done);
             let pages = u64_at(batch + BATCH_PAGES) as usize;
             for i in 0..(u32_at(batch + BATCH_RANGES) as usize).min(1 << 16) {
                 let packed = u64::from(u32_at(pages + i * 4));
                 let (first, count) = (packed & 0x1f_ffff, packed >> 21);
-                let Some(page) = ranges.iter().find_map(|&(from, to)| (first <= to && first + count > from).then(|| first.max(from))) else {
+                let Some(page) = ranges.iter().find_map(|&(from, to)| {
+                    (first <= to && first + count > from).then(|| first.max(from))
+                }) else {
                     continue;
                 };
                 let seq = u64_at(seqs + index * 8);
@@ -333,7 +411,12 @@ unsafe fn marked_by(title: &Title, ranges: &[(u64, u64)]) -> Option<Why> {
                     (false, true) => Holder::Behind,
                     (false, false) => Holder::Unseen,
                 };
-                return Some(Why::Busy { page, seq, texture, holder });
+                return Some(Why::Busy {
+                    page,
+                    seq,
+                    texture,
+                    holder,
+                });
             }
             older_runs |= running;
         }
@@ -364,7 +447,10 @@ unsafe fn waiting(base: usize) -> Vec<(usize, u32, u32)> {
 /// How many of `before` are gone from the front of `now`.
 fn issued_of(before: &[(usize, u32, u32)], now: &[(usize, u32, u32)]) -> usize {
     match now.first() {
-        Some(first) => before.iter().position(|l| l == first).unwrap_or(before.len()),
+        Some(first) => before
+            .iter()
+            .position(|l| l == first)
+            .unwrap_or(before.len()),
         None => before.len(),
     }
 }
@@ -396,8 +482,12 @@ unsafe fn why(title: &Title) -> Why {
                 let (now, target) = (entry & 7, entry >> 61);
                 if target < now {
                     let texture = (entry & 0x1fff_ffff_ffff_fff8) as usize;
-                    let small = u32_at(g(CLASSES) + (u32_at(texture) & 0xfff) as usize * 0x38 + 4) >> 24 & 7;
-                    if (target == 0 || u64::from(small) < target) && (title.not_busy)(texture, entry) == 0 {
+                    let small = u32_at(g(CLASSES) + (u32_at(texture) & 0xfff) as usize * 0x38 + 4)
+                        >> 24
+                        & 7;
+                    if (target == 0 || u64::from(small) < target)
+                        && (title.not_busy)(texture, entry) == 0
+                    {
                         return marked_by(title, &tested(title, entry)).unwrap_or(Why::BusyUnknown);
                     }
                 }
@@ -410,17 +500,26 @@ unsafe fn why(title: &Title) -> Why {
         let filling = if u64_at(g(RING_FILLING)) == 0 {
             0
         } else {
-            u32_at(g(RING_BATCH_SLOTS)).wrapping_sub(u32_at(g(RING_FILLED)).max(u32_at(g(RING_OPS))))
+            u32_at(g(RING_BATCH_SLOTS))
+                .wrapping_sub(u32_at(g(RING_FILLED)).max(u32_at(g(RING_OPS))))
         };
-        let slots = u32_at(g(RING_BATCH_SLOTS)).wrapping_mul(u32::from(u8_at(g(RING_FREE)))).wrapping_add(filling);
+        let slots = u32_at(g(RING_BATCH_SLOTS))
+            .wrapping_mul(u32::from(u8_at(g(RING_FREE))))
+            .wrapping_add(filling);
         let left = (slots.wrapping_sub(u32_at(g(RING_SLOTS))) as i32).max(0x10) as u32 - 0x10;
         let wants = u32_at(list + LIST_SLOTS);
         if wants != 0 && wants >= left {
             return Why::Slots { wants, left };
         }
         let oldest = usize::from(u8_at(g(RING_OLDEST)));
-        let first = if oldest == 0xff { 0 } else { u64_at(u64_at(g(RING_BATCH_BYTES)) as usize + oldest * 8) };
-        let bytes = u64_at(g(RING_SUBMITTED)).wrapping_add(u64_at(g(RING_RESERVED))).wrapping_add(first);
+        let first = if oldest == 0xff {
+            0
+        } else {
+            u64_at(u64_at(g(RING_BATCH_BYTES)) as usize + oldest * 8)
+        };
+        let bytes = u64_at(g(RING_SUBMITTED))
+            .wrapping_add(u64_at(g(RING_RESERVED)))
+            .wrapping_add(first);
         if wants != 0 && bytes > 512 << 20 {
             return Why::Bytes;
         }
@@ -480,7 +579,8 @@ static ENDS: [AtomicU64; 14] = [const { AtomicU64::new(0) }; 14];
 static ENDS_AFTER: [AtomicU64; 14] = [const { AtomicU64::new(0) }; 14];
 /// The waiting lists as the pass under way found them, and as the last one
 /// left them (only the pass touches it, under the pump's lock).
-static CHAIN: std::sync::Mutex<[Vec<(usize, u32, u32)>; 2]> = std::sync::Mutex::new([Vec::new(), Vec::new()]);
+static CHAIN: std::sync::Mutex<[Vec<(usize, u32, u32)>; 2]> =
+    std::sync::Mutex::new([Vec::new(), Vec::new()]);
 
 /// What a thread does in a call of the title's to us, for [`HELD`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -492,8 +592,14 @@ pub(crate) enum Doing {
     Status = 5,
 }
 
-const DOING_NAMES: [&str; 6] =
-    ["its own code", "mapping pages (XMemMapPhysicalPagesScatter)", "copying page mappings", "enqueueing", "submitting", "asking for a status"];
+const DOING_NAMES: [&str; 6] = [
+    "its own code",
+    "mapping pages (XMemMapPhysicalPagesScatter)",
+    "copying page mappings",
+    "enqueueing",
+    "submitting",
+    "asking for a status",
+];
 
 /// Whether calls are noted ([`doing`]).
 static DOING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -529,7 +635,11 @@ impl Drop for Inside {
 /// What `thread` does now.
 fn does(thread: u32) -> usize {
     let word = place(thread).load(Relaxed);
-    if word as u32 == thread { ((word >> 32) as usize).min(DOING_NAMES.len() - 1) } else { 0 }
+    if word as u32 == thread {
+        ((word >> 32) as usize).min(DOING_NAMES.len() - 1)
+    } else {
+        0
+    }
 }
 
 /// Looks at the ring's lock since the line, and those that found it held, by
@@ -575,7 +685,9 @@ fn slot(why: &Why) -> usize {
         Why::Nothing => 0,
         Why::NotDue => 1,
         Why::Free => 2,
-        Why::Busy { texture, holder, .. } => {
+        Why::Busy {
+            texture, holder, ..
+        } => {
             (if texture { 3 } else { 6 })
                 + match holder {
                     Holder::Running => 0,
@@ -649,7 +761,9 @@ unsafe fn poll(base: usize) -> u64 {
 
 /// What the pump's site calls, its lock held.
 extern "system" fn pump_point() {
-    let Some(base) = crate::runtime::main_image() else { return };
+    let Some(base) = crate::runtime::main_image() else {
+        return;
+    };
     let s = switches();
     // SAFETY: on the render thread (or the one that flushes), inside the
     // pump, whose site and callees were compared before it was patched.
@@ -658,7 +772,9 @@ extern "system" fn pump_point() {
         if s.why {
             static WATCH: std::sync::Once = std::sync::Once::new();
             WATCH.call_once(|| {
-                let _ = std::thread::Builder::new().name("victory-ring-lock".into()).spawn(move || watch_lock(base));
+                let _ = std::thread::Builder::new()
+                    .name("victory-ring-lock".into())
+                    .spawn(move || watch_lock(base));
             });
             let now = waiting(base);
             let mut chain = CHAIN.lock().unwrap_or_else(|e| e.into_inner());
@@ -669,7 +785,12 @@ extern "system" fn pump_point() {
         let first = u64_at(base + LISTS_WAITING) as usize;
         let due = first != 0 && u32_at(base + FRAME) >= u32_at(first + LIST_DUE);
         let stays = first != 0 && FIRST.swap(first, Relaxed) == first;
-        let stayed = if stays { STAYED[0].fetch_add(1, Relaxed) + 1 } else { STAYED[0].store(0, Relaxed); 0 };
+        let stayed = if stays {
+            STAYED[0].fetch_add(1, Relaxed) + 1
+        } else {
+            STAYED[0].store(0, Relaxed);
+            0
+        };
         STAYED[1].fetch_max(stayed, Relaxed);
         let mut scope: Scope = [0; 4];
         let mut locked = try_lock(base, &mut scope);
@@ -739,7 +860,9 @@ extern "system" fn pump_point() {
 
 /// What the pump calls where its issuing has ended, its lock held.
 extern "system" fn issued_point() {
-    let Some(base) = crate::runtime::main_image() else { return };
+    let Some(base) = crate::runtime::main_image() else {
+        return;
+    };
     // SAFETY: as in `pump_point`.
     unsafe {
         let now = waiting(base);
@@ -756,7 +879,11 @@ extern "system" fn issued_point() {
                 if try_lock(base, &mut scope) {
                     let why = why(&Title::new(base));
                     unlock(base, &mut scope);
-                    if why == Why::Free { LOCK_GONE } else { slot(&why) }
+                    if why == Why::Free {
+                        LOCK_GONE
+                    } else {
+                        slot(&why)
+                    }
                 } else {
                     note_owner(u64_at(base + RING_LOCK));
                     LOCK_HELD
@@ -773,7 +900,9 @@ extern "system" fn issued_point() {
 
 /// What the job list maker calls first, on the main thread.
 extern "system" fn maker_point() {
-    let Some(base) = crate::runtime::main_image() else { return };
+    let Some(base) = crate::runtime::main_image() else {
+        return;
+    };
     // SAFETY: on a thread of the title's; what is called was compared before
     // the maker was patched.
     unsafe {
@@ -795,7 +924,9 @@ extern "system" fn maker_point() {
 /// The name the title gave the thread, if it did.
 fn thread_name(id: u32) -> String {
     use windows_sys::Win32::Foundation::{CloseHandle, LocalFree};
-    use windows_sys::Win32::System::Threading::{GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
+    use windows_sys::Win32::System::Threading::{
+        GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
+    };
     // SAFETY: a handle of our own, closed again; the text Windows gives is
     // zero-terminated and freed as it asks.
     unsafe {
@@ -825,18 +956,52 @@ pub(crate) fn line() -> Option<String> {
     }
     let (got, waited, not) = (take(&LOCK[0]), take(&LOCK[1]), take(&LOCK[2]));
     let (us, longest) = (take(&LOCK[3]), take(&LOCK[4]));
-    let mut owners: Vec<(u64, u32)> =
-        OWNERS.iter().map(|(id, n)| (n.swap(0, Relaxed), id.swap(0, Relaxed))).filter(|o| o.0 > 0).collect();
+    let mut owners: Vec<(u64, u32)> = OWNERS
+        .iter()
+        .map(|(id, n)| (n.swap(0, Relaxed), id.swap(0, Relaxed)))
+        .filter(|o| o.0 > 0)
+        .collect();
     owners.sort_unstable_by(|a, b| b.cmp(a));
-    let owners: Vec<String> = owners.iter().map(|&(n, id)| format!("{id} {:?} {n}", thread_name(id))).collect();
+    let owners: Vec<String> = owners
+        .iter()
+        .map(|&(n, id)| format!("{id} {:?} {n}", thread_name(id)))
+        .collect();
     let reasons = |which: usize| {
-        let all: Vec<(u64, &str)> = REASONS[which].iter().map(take).zip(REASON_NAMES).filter(|r| r.0 > 0).collect();
-        if all.is_empty() { "-".to_owned() } else { all.iter().map(|(n, name)| format!("{name} {n}")).collect::<Vec<_>>().join(", ") }
+        let all: Vec<(u64, &str)> = REASONS[which]
+            .iter()
+            .map(take)
+            .zip(REASON_NAMES)
+            .filter(|r| r.0 > 0)
+            .collect();
+        if all.is_empty() {
+            "-".to_owned()
+        } else {
+            all.iter()
+                .map(|(n, name)| format!("{name} {n}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
     };
     let ends = |of: &[AtomicU64; 14]| {
-        let names = |i: usize| if i == LOCK_GONE { "the ring's lock, free again when looked at" } else { REASON_NAMES[i] };
-        let all: Vec<String> = of.iter().enumerate().map(|(i, n)| (i, take(n))).filter(|e| e.1 > 0).map(|(i, n)| format!("{} {n}", names(i))).collect();
-        if all.is_empty() { "-".to_owned() } else { all.join(", ") }
+        let names = |i: usize| {
+            if i == LOCK_GONE {
+                "the ring's lock, free again when looked at"
+            } else {
+                REASON_NAMES[i]
+            }
+        };
+        let all: Vec<String> = of
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (i, take(n)))
+            .filter(|e| e.1 > 0)
+            .map(|(i, n)| format!("{} {n}", names(i)))
+            .collect();
+        if all.is_empty() {
+            "-".to_owned()
+        } else {
+            all.join(", ")
+        }
     };
     let by: [u64; 4] = std::array::from_fn(|i| take(&BY_ISSUED[i]));
     let passes_counted = by[0] + by[1] + by[2];
@@ -860,27 +1025,37 @@ pub(crate) fn line() -> Option<String> {
         by[3],
         ends(&ENDS),
         ends(&ENDS_AFTER),
-        if held.is_empty() { "-".to_owned() } else { held.join(", ") },
+        if held.is_empty() {
+            "-".to_owned()
+        } else {
+            held.join(", ")
+        },
         hold as f64 / 1e3,
         DOING_NAMES[hold_in as usize % DOING_NAMES.len()],
     );
-    Some(format!(
-        "{passes} passes; the ring's lock got at the first try {got}, after a wait {waited}, not at all {not} (waits {us} us, longest {longest}), \
+    Some(
+        format!(
+            "{passes} passes; the ring's lock got at the first try {got}, after a wait {waited}, not at all {not} (waits {us} us, longest {longest}), \
          its owners then: {}; batches found done by our poll {} ({} with no list issued); by the main thread's {} ({} tries found the lock held); \
          the first list, new at the pass: {}; first at the pass before too: {} (longest {} passes); last busy page {} of batch {}, last short of slots {} of {}",
-        if owners.is_empty() { "-".to_owned() } else { owners.join(", ") },
-        take(&POLLED[0]),
-        take(&POLLED[1]),
-        mid.0,
-        mid.1,
-        reasons(0),
-        reasons(1),
-        take(&STAYED[1]),
-        LAST_BUSY[0].load(Relaxed),
-        LAST_BUSY[1].load(Relaxed),
-        LAST_SLOTS[0].load(Relaxed),
-        LAST_SLOTS[1].load(Relaxed),
-    ) + if passes_counted == 0 { "" } else { &lists })
+            if owners.is_empty() {
+                "-".to_owned()
+            } else {
+                owners.join(", ")
+            },
+            take(&POLLED[0]),
+            take(&POLLED[1]),
+            mid.0,
+            mid.1,
+            reasons(0),
+            reasons(1),
+            take(&STAYED[1]),
+            LAST_BUSY[0].load(Relaxed),
+            LAST_BUSY[1].load(Relaxed),
+            LAST_SLOTS[0].load(Relaxed),
+            LAST_SLOTS[1].load(Relaxed),
+        ) + if passes_counted == 0 { "" } else { &lists },
+    )
 }
 
 #[cfg(test)]
@@ -894,7 +1069,10 @@ mod tests {
         }
         // And what is called is what the loader compares.
         let called = victory_loader::stream_pump::CALLED.map(|c| c.0);
-        assert_eq!(called, [SCOPE_BEGIN, RING_POLL, SCOPE_END, NOT_BUSY, FIRST_LEVEL]);
+        assert_eq!(
+            called,
+            [SCOPE_BEGIN, RING_POLL, SCOPE_END, NOT_BUSY, FIRST_LEVEL]
+        );
         assert_eq!(RETIRE, victory_loader::stream_pump::TITLE.retire_at);
     }
 
@@ -945,9 +1123,17 @@ mod tests {
     #[test]
     fn the_first_list_is_told_why_it_waits() {
         // Pages of memory nobody touches cost nothing.
-        let mut fake = Fake { image: vec![0u64; (FRAME + 0x1000) / 8], more: Vec::new() };
+        let mut fake = Fake {
+            image: vec![0u64; (FRAME + 0x1000) / 8],
+            more: Vec::new(),
+        };
         let base = fake.base();
-        let title = Title { base, not_busy, first_level, state };
+        let title = Title {
+            base,
+            not_busy,
+            first_level,
+            state,
+        };
         // SAFETY (all): the fake's own memory, all of it laid out below.
         let now = || unsafe { why(&title) };
         fake.put(RING_OLDEST, 0xffu8);
@@ -1003,7 +1189,13 @@ mod tests {
         BUSY.store(0, Relaxed);
         assert_eq!(now(), Why::Free);
         set(list + LIST_SLOTS, 0x200u32 * 16 - 0x10);
-        assert_eq!(now(), Why::Slots { wants: 0x1ff0, left: 0x1ff0 });
+        assert_eq!(
+            now(),
+            Why::Slots {
+                wants: 0x1ff0,
+                left: 0x1ff0
+            }
+        );
         set(list + LIST_SLOTS, 0x200u32 * 16 - 0x11);
         assert_eq!(now(), Why::Free);
         fake.put(RING_SUBMITTED, (512u64 << 20) + 1);
@@ -1036,10 +1228,22 @@ mod tests {
             set(batch + BATCH_REQUESTS, 3u32);
             set(batch + BATCH_PAGES, pages as u64);
             set(batch + BATCH_RANGES, 1u32);
-            set(pages, if seq == 70 { 0x10u32 | 4 << 21 } else { 0x44u32 | 2 << 21 });
+            set(
+                pages,
+                if seq == 70 {
+                    0x10u32 | 4 << 21
+                } else {
+                    0x44u32 | 2 << 21
+                },
+            );
             arrays.push(array);
         }
-        let busy = |texture, holder| Why::Busy { page: 0x44, seq: 71, texture, holder };
+        let busy = |texture, holder| Why::Busy {
+            page: 0x44,
+            seq: 71,
+            texture,
+            holder,
+        };
         assert_eq!(now(), busy(false, Holder::Running));
         // A list issued with that batch: the texture pump's own.
         let issued = fake.room(0x98 / 8);
@@ -1055,13 +1259,18 @@ mod tests {
         assert_eq!(unsafe { u64_at(pages) } as u32, 0x44 | 2 << 21);
         set(pages, 0x42u32 | 2 << 21);
         assert_eq!(now(), Why::BusyUnknown);
-        assert_ne!(slot(&busy(true, Holder::Unseen)), slot(&busy(false, Holder::Unseen)));
+        assert_ne!(
+            slot(&busy(true, Holder::Unseen)),
+            slot(&busy(false, Holder::Unseen))
+        );
     }
 
     #[test]
     fn the_counts_are_asked_for() {
         assert!(why_asked(true, Some("1")));
-        assert!(!why_asked(true, None) && !why_asked(true, Some("0")) && !why_asked(false, Some("1")));
+        assert!(
+            !why_asked(true, None) && !why_asked(true, Some("0")) && !why_asked(false, Some("1"))
+        );
     }
 
     #[test]
@@ -1085,7 +1294,11 @@ mod tests {
         DOING.store(true, Relaxed);
         let inside = doing(Doing::Submit);
         assert_eq!(DOING_NAMES[does(me)], "submitting");
-        assert_eq!(does(me + 4 * INSIDE.len() as u32), 0, "another thread in the same place");
+        assert_eq!(
+            does(me + 4 * INSIDE.len() as u32),
+            0,
+            "another thread in the same place"
+        );
         drop(inside);
         assert_eq!(does(me), 0);
         DOING.store(false, Relaxed);
@@ -1097,7 +1310,12 @@ mod tests {
         note_owner(7 << 32 | 1);
         note_owner(7 << 32 | 1);
         note_owner(9 << 32);
-        let n = |id: u32| OWNERS.iter().find(|o| o.0.load(Relaxed) == id).map_or(0, |o| o.1.load(Relaxed));
+        let n = |id: u32| {
+            OWNERS
+                .iter()
+                .find(|o| o.0.load(Relaxed) == id)
+                .map_or(0, |o| o.1.load(Relaxed))
+        };
         assert_eq!((n(7), n(9), n(u32::MAX)), (2, 1, 0));
     }
 }

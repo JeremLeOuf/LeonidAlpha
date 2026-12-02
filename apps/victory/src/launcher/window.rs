@@ -7,8 +7,8 @@
 use std::ffi::c_void;
 use std::path::Path;
 use std::ptr::{null, null_mut};
-use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use anyhow::Result;
 use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -17,24 +17,27 @@ use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::Graphics::GdiPlus::*;
 use windows_sys::Win32::System::Console::{FreeConsole, GetConsoleProcessList};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows_sys::Win32::UI::Controls::EM_SETCUEBANNER;
 use windows_sys::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OPENFILENAMEW,
 };
+use windows_sys::Win32::UI::Controls::EM_SETCUEBANNER;
 use windows_sys::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_SYSTEM_AWARE, GetDpiForSystem, SetProcessDpiAwarenessContext,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    EnableWindow, ReleaseCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE, VK_RETURN,
+    EnableWindow, ReleaseCapture, SetFocus, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE,
+    VK_RETURN,
 };
 use windows_sys::Win32::UI::Shell::SHCreateMemStream;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::choices::{
-    CAPS, Choices, INPLACE_MODES, PROFILES, THREAD_PROFILES, extra, logical_cpus, thread_counts, threads_for,
+    CAPS, Choices, INPLACE_MODES, PROFILES, THREAD_PROFILES, extra, logical_cpus, thread_counts,
+    threads_for,
 };
 use super::{
-    BUSY, CANCELLED_CODE, CacheHealth, Job, Progress, TITLE, cancel, fmt_num, home, keep, kept, probe_cache, start, wide,
+    BUSY, CANCELLED_CODE, CacheHealth, Job, Progress, TITLE, cancel, fmt_num, home, keep, kept,
+    probe_cache, start, wide,
 };
 
 /// A job is over: its exit code, and what it was.
@@ -174,58 +177,314 @@ struct Widget {
     at: [i32; 4],
 }
 
-const fn row(what: What, tab: Tab, kind: Kind, label: &'static str, y: i32, help: &'static str) -> Widget {
-    Widget { what, scope: Scope::Tab(tab), kind, label, help, at: [42, y, 640, 40] }
+const fn row(
+    what: What,
+    tab: Tab,
+    kind: Kind,
+    label: &'static str,
+    y: i32,
+    help: &'static str,
+) -> Widget {
+    Widget {
+        what,
+        scope: Scope::Tab(tab),
+        kind,
+        label,
+        help,
+        at: [42, y, 640, 40],
+    }
 }
 
-const fn perf_row(what: What, kind: Kind, label: &'static str, y: i32, help: &'static str) -> Widget {
-    Widget { what, scope: Scope::Tab(Tab::Performance), kind, label, help, at: [42, y, 640, 36] }
+const fn perf_row(
+    what: What,
+    kind: Kind,
+    label: &'static str,
+    y: i32,
+    help: &'static str,
+) -> Widget {
+    Widget {
+        what,
+        scope: Scope::Tab(Tab::Performance),
+        kind,
+        label,
+        help,
+        at: [42, y, 640, 36],
+    }
 }
 
-const fn button(what: What, scope: Scope, label: &'static str, at: [i32; 4], help: &'static str) -> Widget {
-    Widget { what, scope, kind: Kind::Button, label, help, at }
+const fn button(
+    what: What,
+    scope: Scope,
+    label: &'static str,
+    at: [i32; 4],
+    help: &'static str,
+) -> Widget {
+    Widget {
+        what,
+        scope,
+        kind: Kind::Button,
+        label,
+        help,
+        at,
+    }
 }
 
 const WIDGETS: [Widget; 33] = [
     // --- Global top bar ---
-    Widget { what: What::TabHome, scope: Scope::Global, kind: Kind::Tab, label: "HOME", help: "Launcher home screen.", at: [331, 12, 96, 28] },
-    Widget { what: What::TabGraphics, scope: Scope::Global, kind: Kind::Tab, label: "GRAPHICS", help: "Upscaling, frame generation, frame cap, and display options.", at: [429, 12, 116, 28] },
-    Widget { what: What::TabPerformance, scope: Scope::Global, kind: Kind::Tab, label: "PERFORMANCE", help: "Renderer optimizations, presets, and launch overrides.", at: [547, 12, 136, 28] },
-    Widget { what: What::TabTools, scope: Scope::Global, kind: Kind::Tab, label: "GAME & TOOLS", help: "Game executable location, shader translation, and pipeline warming.", at: [685, 12, 136, 28] },
-    Widget { what: What::Minimize, scope: Scope::Global, kind: Kind::WinBtn, label: "\u{2014}", help: "Minimize launcher.", at: [1068, 12, 34, 28] },
-    Widget { what: What::Close, scope: Scope::Global, kind: Kind::WinBtn, label: "\u{2715}", help: "Save settings and close launcher.", at: [1106, 12, 34, 28] },
+    Widget {
+        what: What::TabHome,
+        scope: Scope::Global,
+        kind: Kind::Tab,
+        label: "HOME",
+        help: "Launcher home screen.",
+        at: [331, 12, 96, 28],
+    },
+    Widget {
+        what: What::TabGraphics,
+        scope: Scope::Global,
+        kind: Kind::Tab,
+        label: "GRAPHICS",
+        help: "Upscaling, frame generation, frame cap, and display options.",
+        at: [429, 12, 116, 28],
+    },
+    Widget {
+        what: What::TabPerformance,
+        scope: Scope::Global,
+        kind: Kind::Tab,
+        label: "PERFORMANCE",
+        help: "Renderer optimizations, presets, and launch overrides.",
+        at: [547, 12, 136, 28],
+    },
+    Widget {
+        what: What::TabTools,
+        scope: Scope::Global,
+        kind: Kind::Tab,
+        label: "GAME & TOOLS",
+        help: "Game executable location, shader translation, and pipeline warming.",
+        at: [685, 12, 136, 28],
+    },
+    Widget {
+        what: What::Minimize,
+        scope: Scope::Global,
+        kind: Kind::WinBtn,
+        label: "\u{2014}",
+        help: "Minimize launcher.",
+        at: [1068, 12, 34, 28],
+    },
+    Widget {
+        what: What::Close,
+        scope: Scope::Global,
+        kind: Kind::WinBtn,
+        label: "\u{2715}",
+        help: "Save settings and close launcher.",
+        at: [1106, 12, 34, 28],
+    },
     // --- Home tab ---
-    Widget { what: What::HomeSummary, scope: Scope::Tab(Tab::Home), kind: Kind::HomePill, label: "Profile", help: "Click to configure Graphics and Performance settings.", at: [266, 456, 620, 40] },
+    Widget {
+        what: What::HomeSummary,
+        scope: Scope::Tab(Tab::Home),
+        kind: Kind::HomePill,
+        label: "Profile",
+        help: "Click to configure Graphics and Performance settings.",
+        at: [266, 456, 620, 40],
+    },
     // --- Graphics tab ---
-    row(What::Fsr, Tab::Graphics, Kind::Step, "Upscaler", 104, "AMD's PC upscaler in place of the game's own. Lower profiles free up the graphics card, not the processor."),
-    row(What::FsrVersion, Tab::Graphics, Kind::Step, "FSR version", 146, "FSR 4 where the graphics card has it, or FSR 3.1. Can also be changed in game (F1)."),
-    row(What::Framegen, Tab::Graphics, Kind::Switch, "Frame generation", 188, "A frame made between each two of the game's. Needs the FSR upscaler. Can be switched in game (F1)."),
-    row(What::FramegenVersion, Tab::Graphics, Kind::Step, "Generated by", 230, "FSR 4's frame generation ghosts less; FSR 3.1's is there for cards without it."),
-    row(What::Cap, Tab::Graphics, Kind::Step, "Frame cap", 320, "The game's frame rate. Can be changed in game (F1), and is kept."),
-    row(What::Console, Tab::Graphics, Kind::Step, "Console", 362, "The console the game believes it runs on: it picks its resolution and memory by it."),
-    row(What::Borderless, Tab::Graphics, Kind::Switch, "Borderless full screen", 404, "The picture over the whole screen, without a window frame."),
-    row(What::RayTracing, Tab::Graphics, Kind::Switch, "Ray-traced lighting", 446, "The game's own ray-traced indirect light: better lit interiors, about a third slower."),
+    row(
+        What::Fsr,
+        Tab::Graphics,
+        Kind::Step,
+        "Upscaler",
+        104,
+        "AMD's PC upscaler in place of the game's own. Lower profiles free up the graphics card, not the processor.",
+    ),
+    row(
+        What::FsrVersion,
+        Tab::Graphics,
+        Kind::Step,
+        "FSR version",
+        146,
+        "FSR 4 where the graphics card has it, or FSR 3.1. Can also be changed in game (F1).",
+    ),
+    row(
+        What::Framegen,
+        Tab::Graphics,
+        Kind::Switch,
+        "Frame generation",
+        188,
+        "A frame made between each two of the game's. Needs the FSR upscaler. Can be switched in game (F1).",
+    ),
+    row(
+        What::FramegenVersion,
+        Tab::Graphics,
+        Kind::Step,
+        "Generated by",
+        230,
+        "FSR 4's frame generation ghosts less; FSR 3.1's is there for cards without it.",
+    ),
+    row(
+        What::Cap,
+        Tab::Graphics,
+        Kind::Step,
+        "Frame cap",
+        320,
+        "The game's frame rate. Can be changed in game (F1), and is kept.",
+    ),
+    row(
+        What::Console,
+        Tab::Graphics,
+        Kind::Step,
+        "Console",
+        362,
+        "The console the game believes it runs on: it picks its resolution and memory by it.",
+    ),
+    row(
+        What::Borderless,
+        Tab::Graphics,
+        Kind::Switch,
+        "Borderless full screen",
+        404,
+        "The picture over the whole screen, without a window frame.",
+    ),
+    row(
+        What::RayTracing,
+        Tab::Graphics,
+        Kind::Switch,
+        "Ray-traced lighting",
+        446,
+        "The game's own ray-traced indirect light: better lit interiors, about a third slower.",
+    ),
     // --- Performance tab ---
-    perf_row(What::Fast, Kind::Switch, "Fast renderer", 90, "The renderer settings measured to save time. Recommended."),
-    perf_row(What::Stream, Kind::Switch, "Larger streaming limits", 128, "The game's streaming limits raised from the console's. Recommended."),
-    perf_row(What::Soft, Kind::Switch, "Software page table", 166, "Streams through a page table of ours: no freezes while driving. Recommended."),
-    perf_row(What::Log, Kind::Switch, "Write a log", 204, "A log of each run in the logs folder."),
-    perf_row(What::GpuOpt, Kind::Switch, "Extra GPU optimizations", 242, "Enables submission-time prep (full), aggressive barrier joining, enhanced target barriers, 256 KiB VRAM buffer placement, and fast legacy-mul shaders (requires Translate + Warm Used)."),
-    perf_row(What::Inplace, Kind::Step, "In-place memory", 280, "Exposes title RAM directly to the GPU (ID3D12Device13) instead of shadow-copying it. Pins up to 4 GiB of RAM up front; no shader rebuild needed."),
-    perf_row(What::Threads, Kind::Step, "Worker threads", 318, "Command-list translator (thin) and host-copy refresh (wide) threads. Auto scales to your CPU core count."),
-    button(What::Safe, Scope::Tab(Tab::Performance), "SAFE SETTINGS", [42, 392, 312, 36], "Turns the newer, faster ways off: the first thing to try when something is wrong."),
-    button(What::Defaults, Scope::Tab(Tab::Performance), "RESTORE DEFAULTS", [370, 392, 312, 36], "Everything as it is recommended. The game's place stays."),
+    perf_row(
+        What::Fast,
+        Kind::Switch,
+        "Fast renderer",
+        90,
+        "The renderer settings measured to save time. Recommended.",
+    ),
+    perf_row(
+        What::Stream,
+        Kind::Switch,
+        "Larger streaming limits",
+        128,
+        "The game's streaming limits raised from the console's. Recommended.",
+    ),
+    perf_row(
+        What::Soft,
+        Kind::Switch,
+        "Software page table",
+        166,
+        "Streams through a page table of ours: no freezes while driving. Recommended.",
+    ),
+    perf_row(
+        What::Log,
+        Kind::Switch,
+        "Write a log",
+        204,
+        "A log of each run in the logs folder.",
+    ),
+    perf_row(
+        What::GpuOpt,
+        Kind::Switch,
+        "Extra GPU optimizations",
+        242,
+        "Enables submission-time prep (full), aggressive barrier joining, enhanced target barriers, 256 KiB VRAM buffer placement, and fast legacy-mul shaders (requires Translate + Warm Used).",
+    ),
+    perf_row(
+        What::Inplace,
+        Kind::Step,
+        "In-place memory",
+        280,
+        "Exposes title RAM directly to the GPU (ID3D12Device13) instead of shadow-copying it. Pins up to 4 GiB of RAM up front; no shader rebuild needed.",
+    ),
+    perf_row(
+        What::Threads,
+        Kind::Step,
+        "Worker threads",
+        318,
+        "Command-list translator (thin) and host-copy refresh (wide) threads. Auto scales to your CPU core count.",
+    ),
+    button(
+        What::Safe,
+        Scope::Tab(Tab::Performance),
+        "SAFE SETTINGS",
+        [42, 392, 312, 36],
+        "Turns the newer, faster ways off: the first thing to try when something is wrong.",
+    ),
+    button(
+        What::Defaults,
+        Scope::Tab(Tab::Performance),
+        "RESTORE DEFAULTS",
+        [370, 392, 312, 36],
+        "Everything as it is recommended. The game's place stays.",
+    ),
     // --- Game & Tools tab ---
-    button(What::Browse, Scope::Tab(Tab::Tools), "BROWSE", [572, 106, 110, 40], "Where the game is. Found by itself if this program is in the game's folder."),
-    row(What::Prepare, Tab::Tools, Kind::Switch, "Translate and warm before playing", 198, "Does both before every start. Quick when there is nothing new."),
-    row(What::SkipIntro, Tab::Tools, Kind::Switch, "Skip starting intro", 240, "Skips only the game's 4K startup intro movie. In-game cutscenes, TVs, phone calls, and menu backgrounds still play normally."),
-    button(What::Shaders, Scope::Tab(Tab::Tools), "TRANSLATE", [42, 336, 204, 42], "Translates the game's shaders ahead of time. Once after each update; may take a while."),
-    button(What::Warm, Scope::Tab(Tab::Tools), "WARM USED", [260, 336, 204, 42], "Compiles what you have met so far, so it does not stutter next time."),
-    button(What::WarmAll, Scope::Tab(Tab::Tools), "WARM ALL", [478, 336, 204, 42], "Compiles everything ever recorded. Long the first time; goes on where it was stopped."),
-    button(What::ToolsLogs, Scope::Tab(Tab::Tools), "OPEN LOGS FOLDER", [42, 438, 240, 40], "Opens the folder where run logs and launcher output are kept."),
+    button(
+        What::Browse,
+        Scope::Tab(Tab::Tools),
+        "BROWSE",
+        [572, 106, 110, 40],
+        "Where the game is. Found by itself if this program is in the game's folder.",
+    ),
+    row(
+        What::Prepare,
+        Tab::Tools,
+        Kind::Switch,
+        "Translate and warm before playing",
+        198,
+        "Does both before every start. Quick when there is nothing new.",
+    ),
+    row(
+        What::SkipIntro,
+        Tab::Tools,
+        Kind::Switch,
+        "Skip starting intro",
+        240,
+        "Skips only the game's 4K startup intro movie. In-game cutscenes, TVs, phone calls, and menu backgrounds still play normally.",
+    ),
+    button(
+        What::Shaders,
+        Scope::Tab(Tab::Tools),
+        "TRANSLATE",
+        [42, 336, 204, 42],
+        "Translates the game's shaders ahead of time. Once after each update; may take a while.",
+    ),
+    button(
+        What::Warm,
+        Scope::Tab(Tab::Tools),
+        "WARM USED",
+        [260, 336, 204, 42],
+        "Compiles what you have met so far, so it does not stutter next time.",
+    ),
+    button(
+        What::WarmAll,
+        Scope::Tab(Tab::Tools),
+        "WARM ALL",
+        [478, 336, 204, 42],
+        "Compiles everything ever recorded. Long the first time; goes on where it was stopped.",
+    ),
+    button(
+        What::ToolsLogs,
+        Scope::Tab(Tab::Tools),
+        "OPEN LOGS FOLDER",
+        [42, 438, 240, 40],
+        "Opens the folder where run logs and launcher output are kept.",
+    ),
     // --- Global bottom bar ---
-    Widget { what: What::StatusArea, scope: Scope::Global, kind: Kind::BottomLink, label: "System status", help: "Click to open Game & Tools or locate the game executable.", at: [28, 572, 850, 64] },
-    button(What::Play, Scope::Global, "PLAY", [896, 578, 228, 52], "Starts the game. This window comes back when it ends."),
+    Widget {
+        what: What::StatusArea,
+        scope: Scope::Global,
+        kind: Kind::BottomLink,
+        label: "System status",
+        help: "Click to open Game & Tools or locate the game executable.",
+        at: [28, 572, 850, 64],
+    },
+    button(
+        What::Play,
+        Scope::Global,
+        "PLAY",
+        [896, 578, 228, 52],
+        "Starts the game. This window comes back when it ends.",
+    ),
 ];
 
 /// Decoded GDI+ bitmaps kept for the process's life.
@@ -250,7 +509,8 @@ fn decode_bitmap(bytes: &[u8]) -> (usize, u32, u32) {
         let ok = GdipCreateBitmapFromStream(stream, &mut bmp) == Ok && !bmp.is_null();
         // Release our IStream reference (COM IUnknown::Release is vtable slot 2).
         let vtbl = *(stream as *const *const *const c_void);
-        let release: unsafe extern "system" fn(*mut c_void) -> u32 = std::mem::transmute(*vtbl.add(2));
+        let release: unsafe extern "system" fn(*mut c_void) -> u32 =
+            std::mem::transmute(*vtbl.add(2));
         release(stream);
         if !ok {
             return (0, 0, 0);
@@ -266,7 +526,12 @@ fn assets() -> &'static Assets {
     ASSETS.get_or_init(|| {
         let (background, _, _) = decode_bitmap(BACKGROUND_BYTES);
         let (logo, logo_w, logo_h) = decode_bitmap(LOGO_BYTES);
-        Assets { background, logo, logo_w, logo_h }
+        Assets {
+            background,
+            logo,
+            logo_w,
+            logo_h,
+        }
     })
 }
 
@@ -286,7 +551,11 @@ static STATE: Mutex<Option<State>> = Mutex::new(None);
 static DPI: AtomicU32 = AtomicU32::new(96);
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
-    STATE.lock().unwrap_or_else(|e| e.into_inner()).as_mut().map(f)
+    STATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+        .map(f)
 }
 
 fn px(v: i32) -> i32 {
@@ -414,9 +683,18 @@ fn cache_summary(health: CacheHealth) -> (String, u32) {
         },
         CacheHealth::Warm(c) => {
             if c.used_total > 0 {
-                (format!("Up to date  \u{00b7}  {} used pipelines warm", fmt_num(c.used_total)), TEAL)
+                (
+                    format!(
+                        "Up to date  \u{00b7}  {} used pipelines warm",
+                        fmt_num(c.used_total)
+                    ),
+                    TEAL,
+                )
             } else {
-                (format!("Shaders up to date ({})", fmt_num(c.shaders_count)), TEAL)
+                (
+                    format!("Shaders up to date ({})", fmt_num(c.shaders_count)),
+                    TEAL,
+                )
             }
         }
     }
@@ -424,7 +702,11 @@ fn cache_summary(health: CacheHealth) -> (String, u32) {
 
 fn short_profile_summary(c: &Choices) -> String {
     let mut parts: Vec<String> = Vec::new();
-    parts.push(if c.series_s { "SERIES S".into() } else { "SERIES X".into() });
+    parts.push(if c.series_s {
+        "SERIES S".into()
+    } else {
+        "SERIES X".into()
+    });
     let fsr_on = c.fsr != 0 && !c.series_s;
     if !fsr_on {
         parts.push("NATIVE UPSCALER".into());
@@ -438,7 +720,11 @@ fn short_profile_summary(c: &Choices) -> String {
         parts.push(format!("{ver} {tier}"));
     }
     if c.framegen && fsr_on {
-        parts.push(if c.framegen_3 { "FG 3.1".into() } else { "FRAME GEN".into() });
+        parts.push(if c.framegen_3 {
+            "FG 3.1".into()
+        } else {
+            "FRAME GEN".into()
+        });
     }
     let (caps, cap_i) = values(What::Cap, c);
     if let Some(cap) = caps.get(cap_i) {
@@ -447,7 +733,11 @@ fn short_profile_summary(c: &Choices) -> String {
     if c.ray_tracing {
         parts.push("RT".into());
     }
-    parts.push(if c.safe() { "SAFE MODE".into() } else { "FAST".into() });
+    parts.push(if c.safe() {
+        "SAFE MODE".into()
+    } else {
+        "FAST".into()
+    });
     parts.join("  \u{00b7}  ")
 }
 
@@ -466,7 +756,12 @@ impl Canvas {
         unsafe {
             GdipCreatePath(FillModeAlternate, &mut path);
             if r <= 0.5 {
-                let rect = RectF { X: x, Y: y, Width: w, Height: h };
+                let rect = RectF {
+                    X: x,
+                    Y: y,
+                    Width: w,
+                    Height: h,
+                };
                 GdipAddPathRectangle(path, rect.X, rect.Y, rect.Width, rect.Height);
             } else {
                 let d = r * 2.0;
@@ -509,7 +804,12 @@ impl Canvas {
             let mut pen = null_mut();
             // SAFETY: a pen of ours on a live canvas.
             unsafe {
-                GdipCreatePen1(argb, width * DPI.load(Ordering::Relaxed) as f32 / 96.0, UnitPixel, &mut pen);
+                GdipCreatePen1(
+                    argb,
+                    width * DPI.load(Ordering::Relaxed) as f32 / 96.0,
+                    UnitPixel,
+                    &mut pen,
+                );
                 GdipDrawPath(self.graphics, pen, path);
                 GdipDeletePen(pen);
             }
@@ -520,8 +820,20 @@ impl Canvas {
         let mut pen = null_mut();
         // SAFETY: a pen of ours on a live canvas.
         unsafe {
-            GdipCreatePen1(argb, width * DPI.load(Ordering::Relaxed) as f32 / 96.0, UnitPixel, &mut pen);
-            GdipDrawLine(self.graphics, pen, px(x1) as f32, px(y1) as f32, px(x2) as f32, px(y2) as f32);
+            GdipCreatePen1(
+                argb,
+                width * DPI.load(Ordering::Relaxed) as f32 / 96.0,
+                UnitPixel,
+                &mut pen,
+            );
+            GdipDrawLine(
+                self.graphics,
+                pen,
+                px(x1) as f32,
+                px(y1) as f32,
+                px(x2) as f32,
+                px(y2) as f32,
+            );
             GdipDeletePen(pen);
         }
     }
@@ -529,7 +841,13 @@ impl Canvas {
     fn gradient_h_argb(&self, at: [i32; 4], radius: i32, left: u32, right: u32) {
         self.path(at, radius, |path| {
             let [x, y, w, _] = at.map(|v| px(v) as f32);
-            let (from, to) = (PointF { X: x - 0.5, Y: y }, PointF { X: x + w + 0.5, Y: y });
+            let (from, to) = (
+                PointF { X: x - 0.5, Y: y },
+                PointF {
+                    X: x + w + 0.5,
+                    Y: y,
+                },
+            );
             let mut brush = null_mut();
             // SAFETY: a brush of ours on a live canvas.
             unsafe {
@@ -542,7 +860,13 @@ impl Canvas {
 
     fn gradient_v_argb(&self, at: [i32; 4], top: u32, bottom: u32) {
         let [x, y, w, h] = at.map(|v| px(v) as f32);
-        let (from, to) = (PointF { X: x, Y: y - 0.5 }, PointF { X: x, Y: y + h + 0.5 });
+        let (from, to) = (
+            PointF { X: x, Y: y - 0.5 },
+            PointF {
+                X: x,
+                Y: y + h + 0.5,
+            },
+        );
         let mut brush = null_mut();
         // SAFETY: a brush of ours on a live canvas.
         unsafe {
@@ -567,13 +891,26 @@ impl Canvas {
     /// Signature GTA VI 4-stop white-to-lavender horizontal highlight bar.
     fn selection_bar(&self, at: [i32; 4]) {
         let [x, y, w, h] = at.map(|v| px(v) as f32);
-        let (from, to) = (PointF { X: x - 0.5, Y: y }, PointF { X: x + w + 0.5, Y: y });
+        let (from, to) = (
+            PointF { X: x - 0.5, Y: y },
+            PointF {
+                X: x + w + 0.5,
+                Y: y,
+            },
+        );
         let stops: [u32; 4] = [0xfcffffff, 0xf8ffffff, 0xa8eee0f2, 0x7cdec6e4];
         let pos: [f32; 4] = [0.0, 0.56, 0.78, 1.0];
         let mut brush = null_mut();
         // SAFETY: valid 4-stop preset blend on a live GDI+ linear gradient brush.
         unsafe {
-            GdipCreateLineBrush(&from, &to, stops[0], stops[3], WrapModeTileFlipXY, &mut brush);
+            GdipCreateLineBrush(
+                &from,
+                &to,
+                stops[0],
+                stops[3],
+                WrapModeTileFlipXY,
+                &mut brush,
+            );
             GdipSetLinePresetBlend(brush, stops.as_ptr(), pos.as_ptr(), stops.len() as i32);
             GdipFillRectangle(self.graphics, brush.cast(), x, y, w, h);
             GdipDeleteBrush(brush.cast());
@@ -608,19 +945,35 @@ impl Canvas {
         // SAFETY: a brush of ours on a live canvas.
         unsafe {
             GdipCreateSolidFill(argb, &mut brush);
-            GdipFillEllipse(self.graphics, brush.cast(), cx - r, cy - r, r * 2.0, r * 2.0);
+            GdipFillEllipse(
+                self.graphics,
+                brush.cast(),
+                cx - r,
+                cy - r,
+                r * 2.0,
+                r * 2.0,
+            );
             GdipDeleteBrush(brush.cast());
         }
     }
 
     fn triangle_argb(&self, pts: [(f32, f32); 3], argb: u32) {
         let scale = DPI.load(Ordering::Relaxed) as f32 / 96.0;
-        let poly = pts.map(|(x, y)| PointF { X: x * scale, Y: y * scale });
+        let poly = pts.map(|(x, y)| PointF {
+            X: x * scale,
+            Y: y * scale,
+        });
         let mut brush = null_mut();
         // SAFETY: 3-point polygon on a live canvas.
         unsafe {
             GdipCreateSolidFill(argb, &mut brush);
-            GdipFillPolygon(self.graphics, brush.cast(), poly.as_ptr(), 3, FillModeAlternate);
+            GdipFillPolygon(
+                self.graphics,
+                brush.cast(),
+                poly.as_ptr(),
+                3,
+                FillModeAlternate,
+            );
             GdipDeleteBrush(brush.cast());
         }
     }
@@ -628,7 +981,10 @@ impl Canvas {
     /// Draws the signature GTA VI hollow rose-pink `VI` monogram in the top-left.
     fn draw_vi_monogram(&self, x: f32, y: f32, h: f32, argb: u32) {
         let s = DPI.load(Ordering::Relaxed) as f32 / 96.0;
-        let p = |dx: f32, dy: f32| PointF { X: (x + dx * h) * s, Y: (y + dy * h) * s };
+        let p = |dx: f32, dy: f32| PointF {
+            X: (x + dx * h) * s,
+            Y: (y + dy * h) * s,
+        };
         let v_pts = [
             p(0.00, 0.00),
             p(0.28, 0.00),
@@ -660,17 +1016,51 @@ impl Canvas {
         }
     }
 
-    fn text(&self, text: &str, at: [i32; 4], size: i32, weight: i32, rgb: u32, format: DRAW_TEXT_FORMAT) {
+    fn text(
+        &self,
+        text: &str,
+        at: [i32; 4],
+        size: i32,
+        weight: i32,
+        rgb: u32,
+        format: DRAW_TEXT_FORMAT,
+    ) {
         let [x, y, w, h] = at.map(px);
-        let mut rect = RECT { left: x, top: y, right: x + w, bottom: y + h };
+        let mut rect = RECT {
+            left: x,
+            top: y,
+            right: x + w,
+            bottom: y + h,
+        };
         let mut line = wide(text);
         line.pop();
         // SAFETY: a font of ours, restored and deleted; `line` has `line.len()` UTF-16 units.
         unsafe {
-            let font = CreateFontW(-px(size), 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI").as_ptr());
+            let font = CreateFontW(
+                -px(size),
+                0,
+                0,
+                0,
+                weight,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                5,
+                0,
+                wide("Segoe UI").as_ptr(),
+            );
             let old = SelectObject(self.dc, font);
             SetTextColor(self.dc, colour(rgb));
-            DrawTextW(self.dc, line.as_mut_ptr(), line.len() as i32, &mut rect, format | DT_NOPREFIX);
+            DrawTextW(
+                self.dc,
+                line.as_mut_ptr(),
+                line.len() as i32,
+                &mut rect,
+                format | DT_NOPREFIX,
+            );
             SelectObject(self.dc, old);
             DeleteObject(font);
         }
@@ -696,7 +1086,14 @@ fn draw_top_bar(c: &Canvas, s: &State) {
     // Top-left signature hollow rose-pink VI monogram + wordmark.
     c.draw_vi_monogram(22.0, 15.0, 22.0, 0xee00_0000 | ROSE);
     c.text("ReVIctory", [62, 12, 78, 28], 15, 700, INK, LINE);
-    c.text(concat!("v", env!("CARGO_PKG_VERSION")), [140, 14, 60, 26], 11, 400, FAINT, LINE);
+    c.text(
+        concat!("v", env!("CARGO_PKG_VERSION")),
+        [140, 14, 60, 26],
+        11,
+        400,
+        FAINT,
+        LINE,
+    );
 
     // Top-bar widgets (GTA VI tab strip and window controls).
     for (n, w) in WIDGETS.iter().enumerate() {
@@ -712,7 +1109,14 @@ fn draw_top_bar(c: &Canvas, s: &State) {
                     c.text(w.label, w.at, 12, 700, INK_DARK, LINE | DT_CENTER);
                 } else {
                     c.fill_rect_argb(w.at, if hot { 0x34ffffff } else { 0x16ffffff });
-                    c.text(w.label, w.at, 12, 600, if hot { 0xffffff } else { SUBTEXT }, LINE | DT_CENTER);
+                    c.text(
+                        w.label,
+                        w.at,
+                        12,
+                        600,
+                        if hot { 0xffffff } else { SUBTEXT },
+                        LINE | DT_CENTER,
+                    );
                 }
             }
             Kind::WinBtn => {
@@ -726,7 +1130,14 @@ fn draw_top_bar(c: &Canvas, s: &State) {
                 if bg != 0 {
                     c.round_argb(w.at, 3, bg);
                 }
-                c.text(w.label, w.at, 13, 600, if hot { 0xffffff } else { SUBTEXT }, LINE | DT_CENTER);
+                c.text(
+                    w.label,
+                    w.at,
+                    13,
+                    600,
+                    if hot { 0xffffff } else { SUBTEXT },
+                    LINE | DT_CENTER,
+                );
             }
             _ => {}
         }
@@ -750,11 +1161,21 @@ fn draw_home(c: &Canvas, s: &State, a: &Assets) {
     let ly = TOP_H + (BOTTOM_Y - TOP_H - draw_h) / 2 - 26;
 
     // Gentle dusk-plum depth halo so the white block lettering and gold border pop off the sky.
-    c.radial_glow(WIDTH / 2, ly + draw_h / 2 + 8, draw_w / 2 + 56, draw_h / 2 + 34, 0x481a0e2c);
+    c.radial_glow(
+        WIDTH / 2,
+        ly + draw_h / 2 + 8,
+        draw_w / 2 + 56,
+        draw_h / 2 + 34,
+        0x481a0e2c,
+    );
     c.image(a.logo, [lx, ly, draw_w, draw_h]);
 
     // Sleek floating launch-profile pill below the logo.
-    if let Some((n, pill)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::HomeSummary) {
+    if let Some((n, pill)) = WIDGETS
+        .iter()
+        .enumerate()
+        .find(|(_, w)| w.what == What::HomeSummary)
+    {
         let hot = s.hot == Some(n);
         let missing_exe = !Path::new(&s.choices.exe).is_file();
         let bg = if hot { 0xdc241638 } else { 0xc6180f28 };
@@ -777,7 +1198,14 @@ fn draw_home(c: &Canvas, s: &State, a: &Assets) {
         } else {
             short_profile_summary(&s.choices)
         };
-        c.text(&text, [pill.at[0] + 14, pill.at[1], pill.at[2] - 28, pill.at[3]], 12, 600, if missing_exe { AMBER } else { INK }, LINE | DT_CENTER);
+        c.text(
+            &text,
+            [pill.at[0] + 14, pill.at[1], pill.at[2] - 28, pill.at[3]],
+            12,
+            600,
+            if missing_exe { AMBER } else { INK },
+            LINE | DT_CENTER,
+        );
     }
 }
 
@@ -794,11 +1222,25 @@ fn draw_inspector(c: &Canvas, s: &State, active_idx: Option<usize>) {
     };
 
     // Uppercase setting heading + signature fading rose-pink rule (exact match to GTA VI Settings).
-    c.text(&wgt.label.to_ascii_uppercase(), [x, y, w, 26], 16, 700, INK, LINE);
+    c.text(
+        &wgt.label.to_ascii_uppercase(),
+        [x, y, w, 26],
+        16,
+        700,
+        INK,
+        LINE,
+    );
     c.gradient_h_argb([x, y + 30, w, 2], 0, 0xff00_0000 | ROSE_TOGGLE, ROSE_TOGGLE);
 
     // Description body.
-    c.text(wgt.help, [x, y + 44, w, 120], 13, 400, SUBTEXT, DT_WORDBREAK);
+    c.text(
+        wgt.help,
+        [x, y + 44, w, 120],
+        13,
+        400,
+        SUBTEXT,
+        DT_WORDBREAK,
+    );
 
     // Contextual metadata block underneath a subtle hairline.
     let my = y + 178;
@@ -824,29 +1266,69 @@ fn draw_inspector(c: &Canvas, s: &State, active_idx: Option<usize>) {
             }
         }
         What::Fast | What::Stream | What::Soft | What::GpuOpt | What::Safe | What::Defaults => {
-            let mode = if s.choices.safe() { ("SAFE MODE", AMBER) } else { ("FAST MODE", TEAL) };
+            let mode = if s.choices.safe() {
+                ("SAFE MODE", AMBER)
+            } else {
+                ("FAST MODE", TEAL)
+            };
             meta.push(("RENDERER MODE", mode.0.into(), mode.1));
-            if wgt.what == What::GpuOpt && s.choices.gpu_opt && !matches!(s.cache, CacheHealth::Warm(_)) {
+            if wgt.what == What::GpuOpt
+                && s.choices.gpu_opt
+                && !matches!(s.cache, CacheHealth::Warm(_))
+            {
                 meta.push(("CACHE", "Needs Translate + Warm".into(), AMBER));
             }
         }
         What::Inplace => {
-            meta.push(("MEMORY IMPACT", if s.choices.inplace > 0 { "Pins up to 4 GiB RAM".into() } else { "No extra RAM pinned".into() }, if s.choices.inplace > 0 { AMBER } else { SUBTEXT }));
+            meta.push((
+                "MEMORY IMPACT",
+                if s.choices.inplace > 0 {
+                    "Pins up to 4 GiB RAM".into()
+                } else {
+                    "No extra RAM pinned".into()
+                },
+                if s.choices.inplace > 0 {
+                    AMBER
+                } else {
+                    SUBTEXT
+                },
+            ));
             meta.push(("SHADER CACHE", "No rebuild needed".into(), TEAL));
         }
         What::Threads => {
             let cpus = logical_cpus();
             let (thin, wide) = thread_counts(s.choices.threads);
             meta.push(("DETECTED CPUS", format!("{cpus} logical threads"), SUBTEXT));
-            meta.push(("ACTIVE POOL", if s.choices.fast { format!("{thin} thin \u{00b7} {wide} wide") } else { "Safe mode (default)".into() }, if s.choices.fast { TEAL } else { DIM }));
+            meta.push((
+                "ACTIVE POOL",
+                if s.choices.fast {
+                    format!("{thin} thin \u{00b7} {wide} wide")
+                } else {
+                    "Safe mode (default)".into()
+                },
+                if s.choices.fast { TEAL } else { DIM },
+            ));
         }
         What::SkipIntro => {
             meta.push(("SCOPE", "Startup intro only (4K)".into(), TEAL));
             meta.push(("CUTSCENES", "Preserved".into(), SUBTEXT));
         }
-        What::Browse | What::Prepare | What::Shaders | What::Warm | What::WarmAll | What::ToolsLogs => {
+        What::Browse
+        | What::Prepare
+        | What::Shaders
+        | What::Warm
+        | What::WarmAll
+        | What::ToolsLogs => {
             let found = Path::new(&s.choices.exe).is_file();
-            meta.push(("GAME BINARY", if found { "Located".into() } else { "Not selected".into() }, if found { TEAL } else { AMBER }));
+            meta.push((
+                "GAME BINARY",
+                if found {
+                    "Located".into()
+                } else {
+                    "Not selected".into()
+                },
+                if found { TEAL } else { AMBER },
+            ));
             match s.cache {
                 CacheHealth::Checking => {
                     meta.push(("SHADERS", "Checking...".into(), SUBTEXT));
@@ -867,9 +1349,19 @@ fn draw_inspector(c: &Canvas, s: &State, active_idx: Option<usize>) {
                     let (pl_lbl, pl_col) = if c.used_total == 0 {
                         ("None recorded yet".into(), DIM)
                     } else if c.used_missing > 0 {
-                        (format!("{} to warm / {}", fmt_num(c.used_missing), fmt_num(c.used_total)), AMBER)
+                        (
+                            format!(
+                                "{} to warm / {}",
+                                fmt_num(c.used_missing),
+                                fmt_num(c.used_total)
+                            ),
+                            AMBER,
+                        )
                     } else {
-                        (format!("{} / {} warm", fmt_num(c.used_total), fmt_num(c.used_total)), TEAL)
+                        (
+                            format!("{} / {} warm", fmt_num(c.used_total), fmt_num(c.used_total)),
+                            TEAL,
+                        )
                     };
                     meta.push(("USED PIPELINES", pl_lbl, pl_col));
                 }
@@ -886,13 +1378,28 @@ fn draw_inspector(c: &Canvas, s: &State, active_idx: Option<usize>) {
     } else if wgt.kind == Kind::Switch {
         let mut copy = s.choices.clone();
         let on = switch_of(wgt.what, &mut copy).is_some_and(|b| *b);
-        meta.push(("STATE", if on { "Enabled".into() } else { "Disabled".into() }, if on { ROSE } else { DIM }));
+        meta.push((
+            "STATE",
+            if on {
+                "Enabled".into()
+            } else {
+                "Disabled".into()
+            },
+            if on { ROSE } else { DIM },
+        ));
     }
 
     let mut ry = my + 14;
     for (k, v, col) in meta {
         c.text(k, [x, ry, 130, 22], 11, 600, DIM, LINE);
-        c.text(&v, [x + 130, ry, w - 130, 22], 12, 600, col, LINE | DT_RIGHT);
+        c.text(
+            &v,
+            [x + 130, ry, w - 130, 22],
+            12,
+            600,
+            col,
+            LINE | DT_RIGHT,
+        );
         ry += 26;
     }
 
@@ -903,35 +1410,81 @@ fn draw_inspector(c: &Canvas, s: &State, active_idx: Option<usize>) {
         Tab::Tools => "Enter launches the game  \u{00b7}  Esc returns Home.",
         Tab::Home => "",
     };
-    c.text(footer_hint, [x, BOTTOM_Y - 56, w, 34], 11, 400, FAINT, DT_WORDBREAK);
+    c.text(
+        footer_hint,
+        [x, BOTTOM_Y - 56, w, 34],
+        11,
+        400,
+        FAINT,
+        DT_WORDBREAK,
+    );
 }
 
 fn draw_settings_stage(c: &Canvas, s: &State) {
     // Translucent dusk violet-to-plum GTA VI glass wash over the waterfront art.
-    c.gradient_diag_argb([0, TOP_H, WIDTH, BOTTOM_Y - TOP_H], SHELL_TOP_ARGB, SHELL_BOT_ARGB);
+    c.gradient_diag_argb(
+        [0, TOP_H, WIDTH, BOTTOM_Y - TOP_H],
+        SHELL_TOP_ARGB,
+        SHELL_BOT_ARGB,
+    );
 
     // Section headings & native EDIT frames per tab.
     match s.tab {
         Tab::Graphics => {
-            c.text("UPSCALING & FRAME GENERATION", [42, 74, 640, 22], 13, 700, INK, LINE);
+            c.text(
+                "UPSCALING & FRAME GENERATION",
+                [42, 74, 640, 22],
+                13,
+                700,
+                INK,
+                LINE,
+            );
             c.text("DISPLAY & CONSOLE", [42, 290, 640, 22], 13, 700, INK, LINE);
         }
         Tab::Performance => {
-            c.text("RENDERER & STREAMING", [42, 66, 640, 20], 13, 700, INK, LINE);
+            c.text(
+                "RENDERER & STREAMING",
+                [42, 66, 640, 20],
+                13,
+                700,
+                INK,
+                LINE,
+            );
             c.text("PRESETS", [42, 368, 640, 20], 13, 700, INK, LINE);
             c.text("LAUNCH OVERRIDES", [42, 442, 640, 20], 13, 700, INK, LINE);
             c.round_argb([42, 466, 640, 34], 3, 0xff00_0000 | FIELD_RGB);
             c.stroke_round_argb([42, 466, 640, 34], 3, 1.0, BORDER_CRISP_ARGB);
-            c.text("Semicolon-separated VICTORY_* variables applied over all other settings.", [42, 504, 640, 20], 11, 400, DIM, LINE);
+            c.text(
+                "Semicolon-separated VICTORY_* variables applied over all other settings.",
+                [42, 504, 640, 20],
+                11,
+                400,
+                DIM,
+                LINE,
+            );
         }
         Tab::Tools => {
             c.text("GAME EXECUTABLE", [42, 74, 640, 22], 13, 700, INK, LINE);
             c.round_argb([42, 106, 518, 40], 3, 0xff00_0000 | FIELD_RGB);
             c.stroke_round_argb([42, 106, 518, 40], 3, 1.0, BORDER_CRISP_ARGB);
             c.text("BEFORE PLAYING", [42, 170, 640, 22], 13, 700, INK, LINE);
-            c.text("SHADERS & PIPELINE CACHE", [42, 306, 260, 22], 13, 700, INK, LINE);
+            c.text(
+                "SHADERS & PIPELINE CACHE",
+                [42, 306, 260, 22],
+                13,
+                700,
+                INK,
+                LINE,
+            );
             let (summary, scol) = cache_summary(s.cache);
-            c.text(&summary, [306, 306, 376, 22], 12, 600, scol, LINE | DT_RIGHT);
+            c.text(
+                &summary,
+                [306, 306, 376, 22],
+                12,
+                600,
+                scol,
+                LINE | DT_RIGHT,
+            );
             c.text("DIAGNOSTICS", [42, 408, 640, 22], 13, 700, INK, LINE);
         }
         Tab::Home => return,
@@ -941,7 +1494,10 @@ fn draw_settings_stage(c: &Canvas, s: &State) {
     let active_idx = s
         .hot
         .filter(|&i| WIDGETS[i].scope == Scope::Tab(s.tab))
-        .or_else(|| s.selected.filter(|&i| WIDGETS[i].scope == Scope::Tab(s.tab)))
+        .or_else(|| {
+            s.selected
+                .filter(|&i| WIDGETS[i].scope == Scope::Tab(s.tab))
+        })
         .or_else(|| first_inspectable(s.tab));
 
     let mut choices = s.choices.clone();
@@ -969,7 +1525,14 @@ fn draw_settings_stage(c: &Canvas, s: &State) {
                 } else {
                     INK
                 };
-                c.text(w.label, [x + 12, y, 210, h], 14, if highlighted { 600 } else { 400 }, label_col, LINE);
+                c.text(
+                    w.label,
+                    [x + 12, y, 210, h],
+                    14,
+                    if highlighted { 600 } else { 400 },
+                    label_col,
+                    LINE,
+                );
 
                 let (all, at) = values(w.what, &s.choices);
                 let value = all.get(at).map_or("", String::as_str);
@@ -983,10 +1546,38 @@ fn draw_settings_stage(c: &Canvas, s: &State) {
                     INK
                 };
                 let idx_col = if highlighted { 0x4b3b5a } else { DIM };
-                c.text(value, [x + 216, y, wide - 318, h], 13, 600, val_col, LINE | DT_RIGHT);
-                c.text(&count, [x + wide - 96, y, 42, h], 12, 400, idx_col, LINE | DT_RIGHT);
-                c.text("\u{2039}", [x + wide - 48, y - 2, 20, h], 19, 600, val_col, LINE | DT_CENTER);
-                c.text("\u{203a}", [x + wide - 26, y - 2, 20, h], 19, 600, val_col, LINE | DT_CENTER);
+                c.text(
+                    value,
+                    [x + 216, y, wide - 318, h],
+                    13,
+                    600,
+                    val_col,
+                    LINE | DT_RIGHT,
+                );
+                c.text(
+                    &count,
+                    [x + wide - 96, y, 42, h],
+                    12,
+                    400,
+                    idx_col,
+                    LINE | DT_RIGHT,
+                );
+                c.text(
+                    "\u{2039}",
+                    [x + wide - 48, y - 2, 20, h],
+                    19,
+                    600,
+                    val_col,
+                    LINE | DT_CENTER,
+                );
+                c.text(
+                    "\u{203a}",
+                    [x + wide - 26, y - 2, 20, h],
+                    19,
+                    600,
+                    val_col,
+                    LINE | DT_CENTER,
+                );
             }
             Kind::Switch => {
                 if highlighted {
@@ -1002,7 +1593,14 @@ fn draw_settings_stage(c: &Canvas, s: &State) {
                 } else {
                     INK
                 };
-                c.text(w.label, [x + 12, y, wide - 80, h], 14, if highlighted { 600 } else { 400 }, label_col, LINE);
+                c.text(
+                    w.label,
+                    [x + 12, y, wide - 80, h],
+                    14,
+                    if highlighted { 600 } else { 400 },
+                    label_col,
+                    LINE,
+                );
 
                 // Authentic GTA VI pill toggle (rose-pink track when ON, translucent track when OFF).
                 let track = [x + wide - 48, y + (h - 18) / 2, 36, 18];
@@ -1022,8 +1620,17 @@ fn draw_settings_stage(c: &Canvas, s: &State) {
                 };
                 c.round_argb(track, 9, track_fill);
                 c.stroke_round_argb(track, 9, 1.0, track_border);
-                let knob_cx = if set { track[0] + track[2] - 9 } else { track[0] + 9 };
-                c.circle_argb(knob_cx, track[1] + 9, 6, if on { 0xffffffff } else { 0xff8b7ca1 });
+                let knob_cx = if set {
+                    track[0] + track[2] - 9
+                } else {
+                    track[0] + 9
+                };
+                c.circle_argb(
+                    knob_cx,
+                    track[1] + 9,
+                    6,
+                    if on { 0xffffffff } else { 0xff8b7ca1 },
+                );
             }
             Kind::Button => {
                 let needs_action = on
@@ -1053,7 +1660,12 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
     c.fill_rect_argb([0, BOTTOM_Y, WIDTH, BOTTOM_H], BOTTOM_BAR_ARGB);
     c.line_argb(0, BOTTOM_Y, WIDTH, BOTTOM_Y, 1.0, HAIRLINE_ARGB);
     // Subtle GTA VI rose-pink shimmer accent fading across the left half of the dock edge.
-    c.gradient_h_argb([0, BOTTOM_Y + 1, 460, 2], 0, 0x9000_0000 | ROSE_TOGGLE, ROSE_TOGGLE);
+    c.gradient_h_argb(
+        [0, BOTTOM_Y + 1, 460, 2],
+        0,
+        0x9000_0000 | ROSE_TOGGLE,
+        ROSE_TOGGLE,
+    );
 
     // Left: live system & launcher status strip (status headline + compact status chips + telemetry line).
     let exe_ok = Path::new(&s.choices.exe).is_file();
@@ -1069,7 +1681,11 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
         (TEAL, "READY TO PLAY", INK)
     };
 
-    if let Some((n, area)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::StatusArea) {
+    if let Some((n, area)) = WIDGETS
+        .iter()
+        .enumerate()
+        .find(|(_, w)| w.what == What::StatusArea)
+    {
         if let Some(p) = &s.progress {
             // Live embedded progress bar for shader translation & pipeline warming.
             let x = area.at[0] + 6;
@@ -1077,7 +1693,12 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
             let row1_y = area.at[1] + 2;
             c.circle_argb(x + 4, row1_y + 10, 4, 0xff00_0000 | ROSE_BRIGHT);
             let heading = if p.steps > 1 {
-                format!("STEP {}/{}  \u{00b7}  {}", p.step, p.steps, p.title.to_ascii_uppercase())
+                format!(
+                    "STEP {}/{}  \u{00b7}  {}",
+                    p.step,
+                    p.steps,
+                    p.title.to_ascii_uppercase()
+                )
             } else {
                 p.title.to_ascii_uppercase()
             };
@@ -1087,8 +1708,19 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
             } else {
                 "WORKING".to_owned()
             };
-            let pct_col = if p.total > 0 && p.done >= p.total { TEAL } else { ROSE_BRIGHT };
-            c.text(&pct_text, [x + w - 96, row1_y, 96, 20], 12, 700, pct_col, LINE | DT_RIGHT);
+            let pct_col = if p.total > 0 && p.done >= p.total {
+                TEAL
+            } else {
+                ROSE_BRIGHT
+            };
+            c.text(
+                &pct_text,
+                [x + w - 96, row1_y, 96, 20],
+                12,
+                700,
+                pct_col,
+                LINE | DT_RIGHT,
+            );
 
             let bar = [x, area.at[1] + 27, w, 10];
             c.round_argb(bar, 5, 0x24ffffff);
@@ -1107,7 +1739,14 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
                     c.gradient_h_argb(fill, 5, 0xff00_0000 | ROSE_BRIGHT, 0xff00_0000 | ORANGE);
                 }
             }
-            c.text(&p.detail, [x, area.at[1] + 42, w, 20], 12, 400, SUBTEXT, LINE);
+            c.text(
+                &p.detail,
+                [x, area.at[1] + 42, w, 20],
+                12,
+                400,
+                SUBTEXT,
+                LINE,
+            );
         } else {
             let hot = s.hot == Some(n);
             if hot {
@@ -1115,7 +1754,14 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
             }
             let row1_y = area.at[1] + 5;
             c.circle_argb(area.at[0] + 10, row1_y + 11, 4, 0xff00_0000 | dot_col);
-            c.text(state_label, [area.at[0] + 22, row1_y, 122, 22], 12, 700, state_col, LINE);
+            c.text(
+                state_label,
+                [area.at[0] + 22, row1_y, 122, 22],
+                12,
+                700,
+                state_col,
+                LINE,
+            );
 
             // Compact status badges along row 1.
             let mut cx = area.at[0] + 148;
@@ -1127,7 +1773,11 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
             };
             let badges: [(&str, u32, i32); 3] = [
                 cache_badge,
-                if s.choices.safe() { ("SAFE MODE", AMBER, 80) } else { ("FAST MODE", TEAL, 80) },
+                if s.choices.safe() {
+                    ("SAFE MODE", AMBER, 80)
+                } else {
+                    ("FAST MODE", TEAL, 80)
+                },
                 if s.choices.prepare {
                     ("AUTO-WARM", ROSE, 84)
                 } else if s.choices.log {
@@ -1151,7 +1801,9 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
             let hovered_help = s
                 .hot
                 .map(|idx| &WIDGETS[idx])
-                .filter(|w| w.what != What::StatusArea && (w.scope == Scope::Global || s.tab == Tab::Home))
+                .filter(|w| {
+                    w.what != What::StatusArea && (w.scope == Scope::Global || s.tab == Tab::Home)
+                })
                 .map(|w| w.help);
 
             let (detail, detail_col): (String, u32) = if let Some(help) = hovered_help {
@@ -1163,26 +1815,49 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
             } else if has_live_msg {
                 (s.status.clone(), TEAL)
             } else if !exe_ok {
-                (format!("Click here to locate {TITLE} and enable launch."), AMBER)
+                (
+                    format!("Click here to locate {TITLE} and enable launch."),
+                    AMBER,
+                )
             } else if matches!(s.cache, CacheHealth::Cold | CacheHealth::NeedsWork(_)) {
                 let (msg, col) = cache_summary(s.cache);
-                (format!("{msg}  \u{00b7}  Click here to open Game & Tools"), col)
+                (
+                    format!("{msg}  \u{00b7}  Click here to open Game & Tools"),
+                    col,
+                )
             } else {
                 let overrides = extra(&s.choices.extra).len();
-                let mut parts = vec!["FidelityFX 2.4.0 bundled".to_owned(), "In-game F1 sync active".to_owned()];
+                let mut parts = vec![
+                    "FidelityFX 2.4.0 bundled".to_owned(),
+                    "In-game F1 sync active".to_owned(),
+                ];
                 if overrides > 0 {
-                    parts.push(format!("{overrides} override{}", if overrides == 1 { "" } else { "s" }));
+                    parts.push(format!(
+                        "{overrides} override{}",
+                        if overrides == 1 { "" } else { "s" }
+                    ));
                 } else {
                     parts.push("Game binary verified".to_owned());
                 }
                 (parts.join("  \u{00b7}  "), SUBTEXT)
             };
-            c.text(&detail, [area.at[0] + 6, area.at[1] + 34, area.at[2] - 12, 22], 12, 400, detail_col, LINE);
+            c.text(
+                &detail,
+                [area.at[0] + 6, area.at[1] + 34, area.at[2] - 12, 22],
+                12,
+                400,
+                detail_col,
+                LINE,
+            );
         }
     }
 
     // Far-right hero PLAY button (or CANCEL while a build/warm job runs).
-    if let Some((n, w)) = WIDGETS.iter().enumerate().find(|(_, w)| w.what == What::Play) {
+    if let Some((n, w)) = WIDGETS
+        .iter()
+        .enumerate()
+        .find(|(_, w)| w.what == What::Play)
+    {
         let has_progress = s.progress.is_some();
         let on = usable(w.what, &s.choices, has_progress);
         let hot = on && s.hot == Some(n);
@@ -1190,20 +1865,38 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
             let (fill, border, fg) = if hot {
                 (0xff00_0000 | CLOSE_HOT, 0xffffffff, INK)
             } else {
-                (0x3000_0000 | CLOSE_HOT, 0xcc00_0000 | ROSE_BRIGHT, ROSE_BRIGHT)
+                (
+                    0x3000_0000 | CLOSE_HOT,
+                    0xcc00_0000 | ROSE_BRIGHT,
+                    ROSE_BRIGHT,
+                )
             };
             c.round_argb(w.at, 4, fill);
             c.stroke_round_argb(w.at, 4, 1.0, border);
             c.text("CANCEL", w.at, 17, 700, fg, LINE | DT_CENTER);
         } else if on {
-            let (l, r) = if hot { (ROSE_HOT, ORANGE_HOT) } else { (ROSE_BRIGHT, ORANGE) };
+            let (l, r) = if hot {
+                (ROSE_HOT, ORANGE_HOT)
+            } else {
+                (ROSE_BRIGHT, ORANGE)
+            };
             c.gradient_h_argb(w.at, 4, 0xff00_0000 | l, 0xff00_0000 | r);
             c.stroke_round_argb(w.at, 4, 1.0, if hot { 0x90ffffff } else { 0x44ffffff });
             // Crisp vector play triangle.
             let tx = w.at[0] as f32 + 72.0;
             let ty = w.at[1] as f32 + (w.at[3] as f32) * 0.5;
-            c.triangle_argb([(tx, ty - 7.5), (tx, ty + 7.5), (tx + 12.5, ty)], 0xff00_0000 | INK_DARK);
-            c.text("PLAY", [w.at[0] + 20, w.at[1], w.at[2] - 20, w.at[3]], 19, 700, INK_DARK, LINE | DT_CENTER);
+            c.triangle_argb(
+                [(tx, ty - 7.5), (tx, ty + 7.5), (tx + 12.5, ty)],
+                0xff00_0000 | INK_DARK,
+            );
+            c.text(
+                "PLAY",
+                [w.at[0] + 20, w.at[1], w.at[2] - 20, w.at[3]],
+                19,
+                700,
+                INK_DARK,
+                LINE | DT_CENTER,
+            );
         } else {
             c.round_argb(w.at, 4, 0xff2b1f3f);
             c.stroke_round_argb(w.at, 4, 1.0, HAIRLINE_ARGB);
@@ -1243,14 +1936,26 @@ fn paint(window: HWND) {
         let bitmap = CreateCompatibleBitmap(dc, w, h);
         let old = SelectObject(memory, bitmap);
         let night = CreateSolidBrush(colour(NIGHT_RGB));
-        FillRect(memory, &RECT { left: 0, top: 0, right: w, bottom: h }, night);
+        FillRect(
+            memory,
+            &RECT {
+                left: 0,
+                top: 0,
+                right: w,
+                bottom: h,
+            },
+            night,
+        );
         DeleteObject(night);
         SetBkMode(memory, TRANSPARENT as i32);
         let mut graphics = null_mut();
         if GdipCreateFromHDC(memory, &mut graphics) == Ok {
             GdipSetSmoothingMode(graphics, SmoothingModeAntiAlias);
             GdipSetInterpolationMode(graphics, InterpolationModeHighQualityBicubic);
-            let canvas = Canvas { graphics, dc: memory };
+            let canvas = Canvas {
+                graphics,
+                dc: memory,
+            };
             with(|s| draw(&canvas, s));
             GdipDeleteGraphics(graphics);
         }
@@ -1276,13 +1981,21 @@ fn sync_edits(window: HWND, tab: Tab) {
             ShowWindow(exe, if tab == Tab::Tools { SW_SHOW } else { SW_HIDE });
         }
         if !extra.is_null() {
-            ShowWindow(extra, if tab == Tab::Performance { SW_SHOW } else { SW_HIDE });
+            ShowWindow(
+                extra,
+                if tab == Tab::Performance {
+                    SW_SHOW
+                } else {
+                    SW_HIDE
+                },
+            );
         }
     }
 }
 
 fn switch_tab(window: HWND, tab: Tab) {
-    let leaving_perf = with(|s| s.tab == Tab::Performance && tab != Tab::Performance).unwrap_or(false);
+    let leaving_perf =
+        with(|s| s.tab == Tab::Performance && tab != Tab::Performance).unwrap_or(false);
     let changed = with(|s| {
         if s.tab == tab {
             return false;
@@ -1319,7 +2032,13 @@ fn switch_tab(window: HWND, tab: Tab) {
 fn text(window: HWND, id: i32) -> String {
     let mut buffer = vec![0u16; 4096];
     // SAFETY: a control of our window, and the buffer's length.
-    let n = unsafe { GetWindowTextW(GetDlgItem(window, id), buffer.as_mut_ptr(), buffer.len() as i32) };
+    let n = unsafe {
+        GetWindowTextW(
+            GetDlgItem(window, id),
+            buffer.as_mut_ptr(),
+            buffer.len() as i32,
+        )
+    };
     String::from_utf16_lossy(&buffer[..n.max(0) as usize])
 }
 
@@ -1351,7 +2070,14 @@ fn refresh_cache(window: HWND) {
 
 pub(super) fn say(window: HWND, text: &str) {
     // SAFETY: NUL-terminated texts.
-    unsafe { MessageBoxW(window, wide(text).as_ptr(), wide("ReVIctory").as_ptr(), MB_OK | MB_ICONWARNING) };
+    unsafe {
+        MessageBoxW(
+            window,
+            wide(text).as_ptr(),
+            wide("ReVIctory").as_ptr(),
+            MB_OK | MB_ICONWARNING,
+        )
+    };
 }
 
 pub(super) fn hide(window: HWND) {
@@ -1474,7 +2200,15 @@ fn pressed(window: HWND, n: usize, x: i32, back: bool) {
                 s.selected = Some(n);
                 let (all, at) = values(w.what, &s.choices);
                 let len = all.len().max(1);
-                choose(w.what, if back { (at + len - 1) % len } else { (at + 1) % len }, &mut s.choices);
+                choose(
+                    w.what,
+                    if back {
+                        (at + len - 1) % len
+                    } else {
+                        (at + 1) % len
+                    },
+                    &mut s.choices,
+                );
             });
         }
         Kind::Switch => {
@@ -1498,7 +2232,13 @@ fn act(window: HWND, what: What) {
         What::Browse => return browse(window),
         What::Defaults => {
             let exe = chosen(window).exe;
-            show(window, Choices { exe, ..Choices::default() });
+            show(
+                window,
+                Choices {
+                    exe,
+                    ..Choices::default()
+                },
+            );
             refresh_cache(window);
             return;
         }
@@ -1513,7 +2253,9 @@ fn act(window: HWND, what: What) {
         What::ToolsLogs => {
             if let Result::Ok(home) = home() {
                 let _ = std::fs::create_dir_all(home.join("logs"));
-                let _ = std::process::Command::new("explorer.exe").arg(home.join("logs")).spawn();
+                let _ = std::process::Command::new("explorer.exe")
+                    .arg(home.join("logs"))
+                    .spawn();
             }
             return;
         }
@@ -1525,13 +2267,18 @@ fn act(window: HWND, what: What) {
             status(window, "Cancelling...");
             return;
         }
-        What::Play if with(|s| s.choices.prepare).unwrap_or(false) => vec![Job::Shaders, Job::Warm, Job::Play],
+        What::Play if with(|s| s.choices.prepare).unwrap_or(false) => {
+            vec![Job::Shaders, Job::Warm, Job::Play]
+        }
         What::Play => vec![Job::Play],
         _ => return,
     };
     let c = chosen(window);
     if !Path::new(&c.exe).is_file() {
-        return say(window, &format!("Choose the game's {TITLE} first (or put this program into its folder)."));
+        return say(
+            window,
+            &format!("Choose the game's {TITLE} first (or put this program into its folder)."),
+        );
     }
     if let Err(e) = keep(&c) {
         say(window, &format!("The settings could not be saved: {e:#}"));
@@ -1627,7 +2374,12 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
                 .unwrap_or(false)
             };
             // SAFETY: a standard system cursor.
-            unsafe { SetCursor(LoadCursorW(null_mut(), if hand { IDC_HAND } else { IDC_ARROW })) };
+            unsafe {
+                SetCursor(LoadCursorW(
+                    null_mut(),
+                    if hand { IDC_HAND } else { IDC_ARROW },
+                ))
+            };
             1
         }
         WM_CTLCOLOREDIT => {
@@ -1667,7 +2419,14 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
         }
         WM_KEYDOWN if w == usize::from(b'Q') || w == usize::from(b'E') => {
             if let Some(cur) = with(|s| s.tab) {
-                switch_tab(window, if w == usize::from(b'Q') { cur.prev() } else { cur.next() });
+                switch_tab(
+                    window,
+                    if w == usize::from(b'Q') {
+                        cur.prev()
+                    } else {
+                        cur.next()
+                    },
+                );
             }
             0
         }
@@ -1684,7 +2443,12 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
                 0 => status(window, if play { "The game has ended." } else { "Done." }),
                 CANCELLED_CODE => status(window, "Cancelled."),
                 u32::MAX => status(window, "Not started."),
-                _ => status(window, &format!("Ended with {code:#010X}. Check logs: launcher-output.txt and the newest play log.")),
+                _ => status(
+                    window,
+                    &format!(
+                        "Ended with {code:#010X}. Check logs: launcher-output.txt and the newest play log."
+                    ),
+                ),
             }
             0
         }
@@ -1717,7 +2481,12 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, w: WPARAM, l: LP
 fn edits(window: HWND) {
     for (id, [x, y, w, h], size, hint) in [
         (EXE, [54, 117, 494, 18], 14, "game_scarlett_master.exe"),
-        (EXTRA, [54, 474, 616, 18], 13, "VICTORY_NAME=value; VICTORY_OTHER=value"),
+        (
+            EXTRA,
+            [54, 474, 616, 18],
+            13,
+            "VICTORY_NAME=value; VICTORY_OTHER=value",
+        ),
     ] {
         // SAFETY: a control in our window, with a font for the process's life.
         unsafe {
@@ -1735,7 +2504,22 @@ fn edits(window: HWND) {
                 GetModuleHandleW(null()),
                 null(),
             );
-            let font = CreateFontW(-px(size), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI").as_ptr());
+            let font = CreateFontW(
+                -px(size),
+                0,
+                0,
+                0,
+                400,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                5,
+                0,
+                wide("Segoe UI").as_ptr(),
+            );
             SendMessageW(edit, WM_SETFONT, font as usize, 1);
             SendMessageW(edit, EM_SETCUEBANNER, 1, wide(hint).as_ptr() as isize);
             EnableWindow(edit, 1);
@@ -1747,7 +2531,10 @@ fn edits(window: HWND) {
 pub(super) fn run() -> Result<()> {
     let mut processes = [0u32; 4];
     let mut token = 0;
-    let startup = GdiplusStartupInput { GdiplusVersion: 1, ..Default::default() };
+    let startup = GdiplusStartupInput {
+        GdiplusVersion: 1,
+        ..Default::default()
+    };
     // SAFETY: a buffer of that length. Started from Explorer the console is
     // ours alone, and not needed. GDI+ for the life of the process.
     unsafe {
@@ -1756,10 +2543,17 @@ pub(super) fn run() -> Result<()> {
         }
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
         DPI.store(GetDpiForSystem().max(96), Ordering::Relaxed);
-        anyhow::ensure!(GdiplusStartup(&mut token, &startup, null_mut()) == Ok, "GDI+ could not be started");
+        anyhow::ensure!(
+            GdiplusStartup(&mut token, &startup, null_mut()) == Ok,
+            "GDI+ could not be started"
+        );
     }
     let first = kept();
-    let ready = if first.exe.is_empty() { "Choose the game's executable to begin." } else { "Ready." };
+    let ready = if first.exe.is_empty() {
+        "Choose the game's executable to begin."
+    } else {
+        "Ready."
+    };
     *STATE.lock().unwrap_or_else(|e| e.into_inner()) = Some(State {
         choices: first.clone(),
         tab: Tab::Home,
@@ -1780,14 +2574,29 @@ pub(super) fn run() -> Result<()> {
             lpszClassName: class.as_ptr(),
             ..Default::default()
         };
-        anyhow::ensure!(RegisterClassW(&description) != 0, "the launcher's window class was refused");
+        anyhow::ensure!(
+            RegisterClassW(&description) != 0,
+            "the launcher's window class was refused"
+        );
         let style = WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU | WS_CLIPCHILDREN;
         let (w, h) = (px(WIDTH), px(HEIGHT));
         let x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
         let y = (GetSystemMetrics(SM_CYSCREEN) - h) / 2;
         let name = wide("ReVIctory");
-        let window =
-            CreateWindowExW(0, class.as_ptr(), name.as_ptr(), style, x, y, w, h, null_mut(), null_mut(), instance, null());
+        let window = CreateWindowExW(
+            0,
+            class.as_ptr(),
+            name.as_ptr(),
+            style,
+            x,
+            y,
+            w,
+            h,
+            null_mut(),
+            null_mut(),
+            instance,
+            null(),
+        );
         anyhow::ensure!(!window.is_null(), "the launcher's window could not be made");
         // Windows 11 rounded corners + dark dusk-plum border.
         let corner_round = 2i32; // DWMWCP_ROUND
@@ -1804,7 +2613,8 @@ pub(super) fn run() -> Result<()> {
             // Return and Escape in a text field go to the window; Q/E stay free for typing.
             if message.message == WM_KEYDOWN
                 && message.hwnd != window
-                && (message.wParam == usize::from(VK_RETURN) || message.wParam == usize::from(VK_ESCAPE))
+                && (message.wParam == usize::from(VK_RETURN)
+                    || message.wParam == usize::from(VK_ESCAPE))
             {
                 SendMessageW(window, WM_KEYDOWN, message.wParam, message.lParam);
                 continue;
@@ -1830,7 +2640,11 @@ mod tests {
                 .collect();
             for (pos, &(n, a)) in visible.iter().enumerate() {
                 let [x, y, w, h] = a.at;
-                assert!(x >= 0 && y >= 0 && x + w <= WIDTH && y + h <= HEIGHT, "{tab:?} {:?}", a.what);
+                assert!(
+                    x >= 0 && y >= 0 && x + w <= WIDTH && y + h <= HEIGHT,
+                    "{tab:?} {:?}",
+                    a.what
+                );
                 for &(_, b) in &visible[pos + 1..] {
                     let apart = x + w <= b.at[0]
                         || b.at[0] + b.at[2] <= x
@@ -1838,7 +2652,12 @@ mod tests {
                         || b.at[1] + b.at[3] <= y;
                     assert!(apart, "{tab:?}: {:?} and {:?}", a.what, b.what);
                 }
-                assert_eq!(under(tab, x + w / 2, y + h / 2), Some(n), "{tab:?} {:?}", a.what);
+                assert_eq!(
+                    under(tab, x + w / 2, y + h / 2),
+                    Some(n),
+                    "{tab:?} {:?}",
+                    a.what
+                );
             }
         }
     }
@@ -1869,7 +2688,10 @@ mod tests {
     #[test]
     fn embedded_assets_decode_and_tabs_render() {
         let mut token = 0;
-        let startup = GdiplusStartupInput { GdiplusVersion: 1, ..Default::default() };
+        let startup = GdiplusStartupInput {
+            GdiplusVersion: 1,
+            ..Default::default()
+        };
         // SAFETY: initialize GDI+ for headless bitmap verification.
         unsafe {
             assert_eq!(GdiplusStartup(&mut token, &startup, null_mut()), Ok);
@@ -1984,7 +2806,8 @@ mod tests {
                     title: "Warming the pipelines you have used".into(),
                     done: 1_280,
                     total: 2_000,
-                    detail: "1,280 / 2,000  \u{00b7}  420 cached, 860 compiled  \u{00b7}  14s".into(),
+                    detail: "1,280 / 2,000  \u{00b7}  420 cached, 860 compiled  \u{00b7}  14s"
+                        .into(),
                 }),
             },
         ] {

@@ -460,16 +460,27 @@ pub extern "system" fn sendto(
 
 pub extern "system" fn send(s: Socket, buf: *const u8, len: i32, flags: i32) -> i32 {
     super::xmem::before_kernel_read(buf as usize, len.max(0) as usize);
-    host!("ws2_32.dll", "send": extern "system" fn(Socket, *const u8, i32, i32) -> i32)(s, buf, len, flags)
+    host!("ws2_32.dll", "send": extern "system" fn(Socket, *const u8, i32, i32) -> i32)(
+        s, buf, len, flags,
+    )
 }
 
 pub extern "system" fn recv(s: Socket, buf: *mut u8, len: i32, flags: i32) -> i32 {
     super::xmem::before_kernel_write(buf as usize, len.max(0) as usize);
     let _writing = victory_gpu::kernel_writing(buf as usize, len.max(0) as usize);
-    host!("ws2_32.dll", "recv": extern "system" fn(Socket, *mut u8, i32, i32) -> i32)(s, buf, len, flags)
+    host!("ws2_32.dll", "recv": extern "system" fn(Socket, *mut u8, i32, i32) -> i32)(
+        s, buf, len, flags,
+    )
 }
 
-pub extern "system" fn recvfrom(s: Socket, buf: *mut u8, len: i32, flags: i32, from: *mut u8, from_len: *mut i32) -> i32 {
+pub extern "system" fn recvfrom(
+    s: Socket,
+    buf: *mut u8,
+    len: i32,
+    flags: i32,
+    from: *mut u8,
+    from_len: *mut i32,
+) -> i32 {
     super::xmem::before_kernel_write(buf as usize, len.max(0) as usize);
     let _writing = victory_gpu::kernel_writing(buf as usize, len.max(0) as usize);
     host!("ws2_32.dll", "recvfrom": extern "system" fn(Socket, *mut u8, i32, i32, *mut u8, *mut i32) -> i32)(

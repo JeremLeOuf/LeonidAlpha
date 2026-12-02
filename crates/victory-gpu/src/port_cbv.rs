@@ -93,7 +93,16 @@ pub(crate) enum Afresh {
     Span,
 }
 
-const AFRESH_NAMES: [&str; 8] = ["indexed", "not a view heap's", "slot", "not a constant view", "not in place", "not on 16 bytes", "slot shows an older copy", "past the host heap"];
+const AFRESH_NAMES: [&str; 8] = [
+    "indexed",
+    "not a view heap's",
+    "slot",
+    "not a constant view",
+    "not in place",
+    "not on 16 bytes",
+    "slot shows an older copy",
+    "past the host heap",
+];
 
 static AFRESH: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
 
@@ -136,9 +145,20 @@ pub(crate) fn log(frames: f64) {
     if !on() {
         return;
     }
-    let s: Vec<f64> = STATS.iter().map(|s| s.swap(0, Relaxed) as f64 / frames.max(1e-9)).collect();
-    let afresh: Vec<f64> = AFRESH.iter().map(|s| s.swap(0, Relaxed) as f64 / frames.max(1e-9)).collect();
-    let why: Vec<String> = AFRESH_NAMES.iter().zip(&afresh).filter(|(_, n)| **n >= 0.5).map(|(name, n)| format!("{name} {n:.0}")).collect();
+    let s: Vec<f64> = STATS
+        .iter()
+        .map(|s| s.swap(0, Relaxed) as f64 / frames.max(1e-9))
+        .collect();
+    let afresh: Vec<f64> = AFRESH
+        .iter()
+        .map(|s| s.swap(0, Relaxed) as f64 / frames.max(1e-9))
+        .collect();
+    let why: Vec<String> = AFRESH_NAMES
+        .iter()
+        .zip(&afresh)
+        .filter(|(_, n)| **n >= 0.5)
+        .map(|(name, n)| format!("{name} {n:.0}"))
+        .collect();
     tracing::info!(
         "renderer port 5 (VICTORY_PORT_CBV=1) per frame: {:.0} tables' constant buffers read by the card in place ({:.1} KB not copied, \
          no step at submission); copied as before: {:.0} not in place, {:.0} not on 16 bytes; {:.0} title slots' constant buffers with a raw twin; \
@@ -151,7 +171,11 @@ pub(crate) fn log(frames: f64) {
         s[5],
         afresh.iter().sum::<f64>(),
         if tables_on() { "on" } else { "off" },
-        if why.is_empty() { String::new() } else { format!(", afresh because {}", why.join(", ")) },
+        if why.is_empty() {
+            String::new()
+        } else {
+            format!(", afresh because {}", why.join(", "))
+        },
     );
 }
 

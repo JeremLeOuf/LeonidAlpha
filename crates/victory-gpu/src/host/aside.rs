@@ -88,7 +88,10 @@ impl Sweeps {
     /// A pass over `heap` begins.
     fn begun(&mut self, heap: usize, coming: &Arc<Coming>) {
         if self.heap != heap {
-            *self = Sweeps { heap, ..Default::default() };
+            *self = Sweeps {
+                heap,
+                ..Default::default()
+            };
         }
         self.before = self.newest.replace(coming.clone());
     }
@@ -99,13 +102,22 @@ impl Sweeps {
     fn pass(&self, own: Option<&Arc<Coming>>) -> Option<Arc<Coming>> {
         let ended = |c: &&Arc<Coming>| c.now().is_some();
         let newest = self.newest.as_ref().filter(ended);
-        newest.or(own).or(self.before.as_ref().filter(ended)).or(self.newest.as_ref()).cloned()
+        newest
+            .or(own)
+            .or(self.before.as_ref().filter(ended))
+            .or(self.newest.as_ref())
+            .cloned()
     }
 
     /// A list that picks views of `heap` is submitted in `frame`; `own`: the
     /// pass it began, if it did. The pass whose refreshes it is given, and
     /// whether it is the first of the frame.
-    fn turn(&mut self, frame: u64, heap: usize, own: Option<&Arc<Coming>>) -> Option<(Arc<Coming>, bool)> {
+    fn turn(
+        &mut self,
+        frame: u64,
+        heap: usize,
+        own: Option<&Arc<Coming>>,
+    ) -> Option<(Arc<Coming>, bool)> {
         if self.heap != heap {
             // (Another heap than the passes are of: its own alone.)
             return own.map(|own| (own.clone(), true));
@@ -120,7 +132,11 @@ impl Sweeps {
 
     /// Of `found`, what the frame's lists were not given yet.
     fn rest(&mut self, found: &[Refresh]) -> Vec<Refresh> {
-        found.iter().filter(|r| self.placed.insert(key(r))).cloned().collect()
+        found
+            .iter()
+            .filter(|r| self.placed.insert(key(r)))
+            .cloned()
+            .collect()
     }
 }
 
@@ -130,7 +146,8 @@ static SHOWN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0
 /// Since the last frame line: frames' first lists given the refreshes, those
 /// of them that had not begun a pass themselves, the refreshes given to them,
 /// and refreshes later lists of theirs were given besides.
-static GIVEN: [std::sync::atomic::AtomicU64; 4] = [const { std::sync::atomic::AtomicU64::new(0) }; 4];
+static GIVEN: [std::sync::atomic::AtomicU64; 4] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 4];
 
 /// A frame is shown: the submissions from here on are the next one's.
 pub(crate) fn shown() {
@@ -138,11 +155,16 @@ pub(crate) fn shown() {
 }
 
 /// As [`begin`], of the pass over the buffer views of the heap at `heap`.
-pub(crate) fn sweep(heap: usize, work: impl FnOnce() -> Vec<Refresh> + Send + 'static) -> Arc<Coming> {
+pub(crate) fn sweep(
+    heap: usize,
+    work: impl FnOnce() -> Vec<Refresh> + Send + 'static,
+) -> Arc<Coming> {
     // (Known before it can end, and in the order they run.)
     let mut sweeps = SWEEPS.lock().unwrap_or_else(|e| e.into_inner());
     let coming = begin(work);
-    sweeps.get_or_insert_with(Default::default).begun(heap, &coming);
+    sweeps
+        .get_or_insert_with(Default::default)
+        .begun(heap, &coming);
     coming
 }
 
@@ -151,7 +173,9 @@ pub(crate) fn sweep(heap: usize, work: impl FnOnce() -> Vec<Refresh> + Send + 's
 pub(crate) fn given(heap: usize, own: Option<&Arc<Coming>>) -> Vec<Refresh> {
     let turn = {
         let mut sweeps = SWEEPS.lock().unwrap_or_else(|e| e.into_inner());
-        sweeps.get_or_insert_with(Default::default).turn(SHOWN.load(Ordering::Relaxed), heap, own)
+        sweeps
+            .get_or_insert_with(Default::default)
+            .turn(SHOWN.load(Ordering::Relaxed), heap, own)
     };
     let Some((pass, first)) = turn else {
         return Vec::new();
@@ -173,7 +197,9 @@ pub(crate) fn given(heap: usize, own: Option<&Arc<Coming>>) -> Vec<Refresh> {
 /// For the frame-rate line.
 pub(super) fn log(frames: f64) {
     crate::descriptor::host::fresh_log(frames);
-    let [first, moved, refreshes, more] = GIVEN.each_ref().map(|n| n.swap(0, Ordering::Relaxed) as f64 / frames);
+    let [first, moved, refreshes, more] = GIVEN
+        .each_ref()
+        .map(|n| n.swap(0, Ordering::Relaxed) as f64 / frames);
     if first > 0.0 {
         tracing::info!(
             "the heap's buffers, per frame (VICTORY_SWEEP_FIRST): brought up to date with the first list submitted that picks from it \
@@ -191,14 +217,17 @@ type Job = Box<dyn FnOnce() + Send>;
 
 /// `work` begins on the thread for it, one after another; here and now if
 /// there is no such thread.
-pub(crate) fn begin(work: impl FnOnce() -> Vec<Refresh> + Send + 'static) -> std::sync::Arc<Coming> {
+pub(crate) fn begin(
+    work: impl FnOnce() -> Vec<Refresh> + Send + 'static,
+) -> std::sync::Arc<Coming> {
     static THREAD: OnceLock<Option<Mutex<std::sync::mpsc::Sender<Job>>>> = OnceLock::new();
     let coming = std::sync::Arc::new(Coming(Mutex::new(None), std::sync::Condvar::new()));
     let told = coming.clone();
     let job: Job = Box::new(move || {
         // (However it ends, the list that waits goes on.)
         let _aside = crate::timeline::span("beside: the heap's views");
-        let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_default();
+        let found =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_default();
         told.found(found);
     });
     let thread = THREAD.get_or_init(|| {
@@ -281,7 +310,8 @@ impl Handed {
     /// Whether slot `index` waits for a list, or is served by one, as
     /// `write`.
     pub(crate) fn holds(&self, index: u32, write: u64) -> bool {
-        self.slots.get(&index).is_some_and(|s| s.write == write) || self.serving.get(&index) == Some(&write)
+        self.slots.get(&index).is_some_and(|s| s.write == write)
+            || self.serving.get(&index) == Some(&write)
     }
 
     /// Up to `n` of them, the first handed first, for a list to serve.
@@ -324,7 +354,8 @@ impl Handed {
 }
 
 /// Heaps (their address) a texture pass was asked for and not begun yet.
-static TEXTURE_JOBS: (Mutex<Vec<usize>>, std::sync::Condvar) = (Mutex::new(Vec::new()), std::sync::Condvar::new());
+static TEXTURE_JOBS: (Mutex<Vec<usize>>, std::sync::Condvar) =
+    (Mutex::new(Vec::new()), std::sync::Condvar::new());
 
 /// Held by the thread for each piece of its pass, and by a list that runs
 /// the pass itself (the decoration bake's, which needs its textures now).
@@ -332,7 +363,8 @@ pub(crate) static TEXTURE_PASS: Mutex<()> = Mutex::new(());
 
 /// Lists waiting for [`TEXTURE_PASS`]: the thread ends its piece and lets
 /// them have it first.
-pub(crate) static TEXTURE_PASS_WANTED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+pub(crate) static TEXTURE_PASS_WANTED: std::sync::atomic::AtomicU32 =
+    std::sync::atomic::AtomicU32::new(0);
 
 /// Asks the thread for a texture pass over the heap at `heap` (once,
 /// however often it is asked before it begins). False: there is no such
@@ -435,7 +467,11 @@ mod tests {
     /// what a list did not get to comes first again.
     #[test]
     fn slots_handed_back_come_first_in_order_and_once() {
-        let slot = |write| HandedSlot { write, same: false, soon: false };
+        let slot = |write| HandedSlot {
+            write,
+            same: false,
+            soon: false,
+        };
         let mut handed = Handed::default();
         handed.hand(5, slot(1));
         handed.hand(3, slot(2));

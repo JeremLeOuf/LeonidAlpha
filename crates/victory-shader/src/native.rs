@@ -684,7 +684,8 @@ fn notes(fssm: &[u8]) -> Result<Vec<ProgramNotes>, ShaderError> {
         if start == ABSENT {
             continue;
         }
-        let record = bytes(payload, start, RECORD_SIZE).ok_or(Malformed("FSSM record out of bounds"))?;
+        let record =
+            bytes(payload, start, RECORD_SIZE).ok_or(Malformed("FSSM record out of bounds"))?;
         let stage_data = &payload[(start + RECORD_SIZE) as usize..];
         let flags = u32_at(stage_data, STAGE_FLAGS).unwrap_or(0);
         let mut descriptor_loads = Vec::new();
@@ -1524,13 +1525,30 @@ mod tests {
                 dx10_clamp: true,
                 ieee_mode: false,
                 descriptor_loads: vec![
-                    DescriptorLoad { at: 0x54, class: 0, kind: KIND_TEXTURE_CUBE_ARRAY, register: 1, space: 0 },
-                    DescriptorLoad { at: 0x5c, class: 3, kind: 14, register: 0, space: 0 },
+                    DescriptorLoad {
+                        at: 0x54,
+                        class: 0,
+                        kind: KIND_TEXTURE_CUBE_ARRAY,
+                        register: 1,
+                        space: 0
+                    },
+                    DescriptorLoad {
+                        at: 0x5c,
+                        class: 3,
+                        kind: 14,
+                        register: 0,
+                        space: 0
+                    },
                 ],
             }]
         );
         // The program itself reads as before.
-        assert_eq!(native_programs(&part(&[(KIND_NATIVE, &xbch(&blob))])).unwrap().len(), 1);
+        assert_eq!(
+            native_programs(&part(&[(KIND_NATIVE, &xbch(&blob))]))
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[test]

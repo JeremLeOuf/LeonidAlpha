@@ -20,9 +20,17 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Raw {
     Moved([f32; 2]),
-    Button { at: [f32; 2], button: u8, pressed: bool },
+    Button {
+        at: [f32; 2],
+        button: u8,
+        pressed: bool,
+    },
     Wheel([f32; 2]),
-    Key { vk: u16, pressed: bool, repeat: bool },
+    Key {
+        vk: u16,
+        pressed: bool,
+        repeat: bool,
+    },
     Text(String),
     Gone,
 }
@@ -93,7 +101,11 @@ pub(crate) fn take() -> Vec<(Raw, Mods)> {
 fn mods() -> Mods {
     // SAFETY: plain queries of this thread's key state.
     let down = |vk: VIRTUAL_KEY| unsafe { GetKeyState(i32::from(vk)) } < 0;
-    Mods { alt: down(VK_MENU), ctrl: down(VK_CONTROL), shift: down(VK_SHIFT) }
+    Mods {
+        alt: down(VK_MENU),
+        ctrl: down(VK_CONTROL),
+        shift: down(VK_SHIFT),
+    }
 }
 
 /// A point of the client area as shares of it.
@@ -107,7 +119,10 @@ fn share(hwnd: HWND, x: i32, y: i32) -> [f32; 2] {
 }
 
 fn point(lparam: isize) -> (i32, i32) {
-    (i32::from(lparam as u16 as i16), i32::from((lparam >> 16) as u16 as i16))
+    (
+        i32::from(lparam as u16 as i16),
+        i32::from((lparam >> 16) as u16 as i16),
+    )
 }
 
 /// What our window procedure does with `msg` before the title's: `Some`
@@ -142,7 +157,14 @@ pub fn message(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> Option<is
             super::set_menu(false);
             return Some(0);
         }
-        push(Raw::Key { vk, pressed: key_down, repeat }, mods());
+        push(
+            Raw::Key {
+                vk,
+                pressed: key_down,
+                repeat,
+            },
+            mods(),
+        );
         return Some(0);
     }
     if !super::captured() {
@@ -154,8 +176,8 @@ pub fn message(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> Option<is
             push(Raw::Moved(share(window, x, y)), mods());
             Some(0)
         }
-        WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONUP | WM_RBUTTONDBLCLK
-        | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_MBUTTONDBLCLK => {
+        WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONUP
+        | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_MBUTTONDBLCLK => {
             let (x, y) = point(lparam);
             let button = match msg {
                 WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK => 0,
@@ -171,13 +193,24 @@ pub fn message(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> Option<is
                     ReleaseCapture();
                 }
             }
-            push(Raw::Button { at: share(window, x, y), button, pressed }, mods());
+            push(
+                Raw::Button {
+                    at: share(window, x, y),
+                    button,
+                    pressed,
+                },
+                mods(),
+            );
             Some(0)
         }
         WM_XBUTTONDOWN | WM_XBUTTONUP | WM_XBUTTONDBLCLK => Some(1),
         WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
             let notches = f32::from((wparam >> 16) as u16 as i16) / 120.0;
-            let delta = if msg == WM_MOUSEWHEEL { [0.0, notches] } else { [-notches, 0.0] };
+            let delta = if msg == WM_MOUSEWHEEL {
+                [0.0, notches]
+            } else {
+                [-notches, 0.0]
+            };
             push(Raw::Wheel(delta), mods());
             Some(0)
         }
@@ -195,13 +228,18 @@ pub fn message(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> Option<is
                 0 => vec![unit],
                 high => vec![high, unit],
             };
-            let text: String = char::decode_utf16(units).filter_map(Result::ok).filter(|c| !c.is_control()).collect();
+            let text: String = char::decode_utf16(units)
+                .filter_map(Result::ok)
+                .filter(|c| !c.is_control())
+                .collect();
             if !text.is_empty() {
                 push(Raw::Text(text), mods());
             }
             Some(0)
         }
-        WM_SYSCHAR | WM_DEADCHAR | WM_SYSDEADCHAR | WM_UNICHAR | WM_HOTKEY | WM_APPCOMMAND => Some(0),
+        WM_SYSCHAR | WM_DEADCHAR | WM_SYSDEADCHAR | WM_UNICHAR | WM_HOTKEY | WM_APPCOMMAND => {
+            Some(0)
+        }
         // Raw input must still be let go of by the system.
         // SAFETY: the window's own message, answered as the system would.
         WM_INPUT => Some(unsafe { DefWindowProcW(window, msg, wparam, lparam) }),
@@ -248,7 +286,10 @@ pub(crate) fn poll() {
     let Some(hwnd) = foreground else {
         return;
     };
-    for (i, vk) in [VK_F1, VK_F3, VK_ESCAPE, VK_LBUTTON].into_iter().enumerate() {
+    for (i, vk) in [VK_F1, VK_F3, VK_ESCAPE, VK_LBUTTON]
+        .into_iter()
+        .enumerate()
+    {
         // SAFETY: a plain query.
         let down = unsafe { GetAsyncKeyState(i32::from(vk)) } < 0;
         if DOWN[i].swap(down, Relaxed) == down {
@@ -260,7 +301,14 @@ pub(crate) fn poll() {
             (2, true) if super::captured() => super::set_menu(false),
             (3, _) if super::captured() => {
                 let at = cursor_share(hwnd);
-                push(Raw::Button { at, button: 0, pressed: down }, mods_async());
+                push(
+                    Raw::Button {
+                        at,
+                        button: 0,
+                        pressed: down,
+                    },
+                    mods_async(),
+                );
             }
             _ => {}
         }
@@ -281,7 +329,11 @@ pub(crate) fn poll() {
 fn mods_async() -> Mods {
     // SAFETY: plain queries.
     let down = |vk: VIRTUAL_KEY| unsafe { GetAsyncKeyState(i32::from(vk)) } < 0;
-    Mods { alt: down(VK_MENU), ctrl: down(VK_CONTROL), shift: down(VK_SHIFT) }
+    Mods {
+        alt: down(VK_MENU),
+        ctrl: down(VK_CONTROL),
+        shift: down(VK_SHIFT),
+    }
 }
 
 /// The foreground window if it is one of this process's.
@@ -307,10 +359,45 @@ fn cursor_share(hwnd: HWND) -> [f32; 2] {
 pub(crate) fn key(vk: u16) -> Option<egui::Key> {
     use egui::Key as K;
     const LETTERS: [K; 26] = [
-        K::A, K::B, K::C, K::D, K::E, K::F, K::G, K::H, K::I, K::J, K::K, K::L, K::M, K::N, K::O, K::P, K::Q,
-        K::R, K::S, K::T, K::U, K::V, K::W, K::X, K::Y, K::Z,
+        K::A,
+        K::B,
+        K::C,
+        K::D,
+        K::E,
+        K::F,
+        K::G,
+        K::H,
+        K::I,
+        K::J,
+        K::K,
+        K::L,
+        K::M,
+        K::N,
+        K::O,
+        K::P,
+        K::Q,
+        K::R,
+        K::S,
+        K::T,
+        K::U,
+        K::V,
+        K::W,
+        K::X,
+        K::Y,
+        K::Z,
     ];
-    const DIGITS: [K; 10] = [K::Num0, K::Num1, K::Num2, K::Num3, K::Num4, K::Num5, K::Num6, K::Num7, K::Num8, K::Num9];
+    const DIGITS: [K; 10] = [
+        K::Num0,
+        K::Num1,
+        K::Num2,
+        K::Num3,
+        K::Num4,
+        K::Num5,
+        K::Num6,
+        K::Num7,
+        K::Num8,
+        K::Num9,
+    ];
     Some(match vk {
         VK_LEFT => K::ArrowLeft,
         VK_RIGHT => K::ArrowRight,

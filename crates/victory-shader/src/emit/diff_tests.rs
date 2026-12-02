@@ -1135,7 +1135,14 @@ fn translated_compute_matches_pc() {
         .collect();
     // Two cubes: the face and the cube in red, the texel in green and blue.
     let cube_array_texels: Vec<[f32; 4]> = (0..192)
-        .map(|i| [(i / 16) as f32, (i % 4) as f32 * 0.25, (i / 4 % 4) as f32 * 0.25, 1.0])
+        .map(|i| {
+            [
+                (i / 16) as f32,
+                (i % 4) as f32 * 0.25,
+                (i / 4 % 4) as f32 * 0.25,
+                1.0,
+            ]
+        })
         .collect();
     // Buffers: 16 float4, 8 structures of 16 bytes, 32 raw dwords; the
     // root CBV's 16 float4 and the root SRV's 32 dwords.

@@ -41,11 +41,13 @@ static ORIGINAL: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 /// Whether the probe is on (`VICTORY_BVH_PROBE`, see the module).
 fn on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| match std::env::var("VICTORY_BVH_PROBE").as_deref().map(str::trim) {
-        Ok("0") => false,
-        Ok("1") => true,
-        _ => std::env::var("VICTORY_BVH_BUILDER").is_ok_and(|v| v.trim() == "1"),
-    })
+    *ON.get_or_init(
+        || match std::env::var("VICTORY_BVH_PROBE").as_deref().map(str::trim) {
+            Ok("0") => false,
+            Ok("1") => true,
+            _ => std::env::var("VICTORY_BVH_BUILDER").is_ok_and(|v| v.trim() == "1"),
+        },
+    )
 }
 
 // The D3D12 descriptions, as d3d12.h lays them out (the console's header
@@ -171,7 +173,11 @@ impl Counts {
             let mut triangles = 0;
             for g in geometries {
                 if g.kind == TRIANGLES {
-                    let n = if g.index_format == NO_INDICES { g.vertex_count } else { g.index_count };
+                    let n = if g.index_format == NO_INDICES {
+                        g.vertex_count
+                    } else {
+                        g.index_count
+                    };
                     triangles += u64::from(n / 3);
                 } else {
                     // The AABB count is the first word after the flags.
@@ -308,7 +314,11 @@ extern "system" fn build(this: usize, list: usize, count: u32, descs: *const Bat
         for d in all {
             // SAFETY: as above.
             let g = unsafe { geometries(&d.desc.inputs) };
-            seen.extend(g.iter().filter(|g| g.kind == TRIANGLES).map(|g| (g.vertex_format, g.index_format)));
+            seen.extend(
+                g.iter()
+                    .filter(|g| g.kind == TRIANGLES)
+                    .map(|g| (g.vertex_format, g.index_format)),
+            );
             each.push((d.desc, g, d.postbuild_count));
         }
         tally(|c, formats| {
@@ -342,7 +352,13 @@ extern "system" fn copy(this: usize, list: usize, dest: u64, source: u64, mode: 
     f(this, list, dest, source, mode)
 }
 
-extern "system" fn rehydrate(this: usize, list: usize, count: u32, descs: *const BuildDesc, sizes: *const u64) -> i32 {
+extern "system" fn rehydrate(
+    this: usize,
+    list: usize,
+    count: u32,
+    descs: *const BuildDesc,
+    sizes: *const u64,
+) -> i32 {
     tally(|c, _| {
         c.rehydrate_calls += 1;
         c.rehydrated += u64::from(count);
@@ -363,7 +379,10 @@ fn wrap(dll: &str, name: &str, address: usize) -> usize {
         return address;
     };
     ORIGINAL[i].store(address, Ordering::Relaxed);
-    tracing::info!(export = name, "structure builder (VICTORY_BVH_PROBE): the title's calls of this export are counted");
+    tracing::info!(
+        export = name,
+        "structure builder (VICTORY_BVH_PROBE): the title's calls of this export are counted"
+    );
     match i {
         0 => build as BuildFn as usize,
         1 => copy as CopyFn as usize,
@@ -417,7 +436,13 @@ mod tests {
     fn desc(kind: u32, flags: u32, count: u32, dest: u64, source: u64) -> BuildDesc {
         BuildDesc {
             dest,
-            inputs: Inputs { kind, flags, count, layout: 0, descs: 0 },
+            inputs: Inputs {
+                kind,
+                flags,
+                count,
+                layout: 0,
+                descs: 0,
+            },
             source,
             scratch: 0,
         }
@@ -430,27 +455,50 @@ mod tests {
         let g = [triangles(57, 300, 50), triangles(NO_INDICES, 0, 30)];
         c.build(&desc(1, ALLOW_UPDATE | FAST_TRACE, 2, 0x100, 0), &g, 1);
         // Its refit in place, and one from another structure.
-        c.build(&desc(1, ALLOW_UPDATE | PERFORM_UPDATE, 2, 0x100, 0x100), &g, 0);
-        c.build(&desc(1, PERFORM_UPDATE | FAST_BUILD, 1, 0x200, 0x300), &g[..1], 0);
+        c.build(
+            &desc(1, ALLOW_UPDATE | PERFORM_UPDATE, 2, 0x100, 0x100),
+            &g,
+            0,
+        );
+        c.build(
+            &desc(1, PERFORM_UPDATE | FAST_BUILD, 1, 0x200, 0x300),
+            &g[..1],
+            0,
+        );
         // A top level of 40 instances.
         c.build(&desc(TOP, FAST_BUILD, 40, 0x400, 0), &[], 0);
-        assert_eq!((c.bottom, c.bottom_refits, c.top, c.top_refits), (1, 2, 1, 0));
+        assert_eq!(
+            (c.bottom, c.bottom_refits, c.top, c.top_refits),
+            (1, 2, 1, 0)
+        );
         assert_eq!(c.refits_elsewhere, 1);
         assert_eq!(c.geometries, 5);
         assert_eq!(c.triangles, 110 + 110 + 100);
         assert_eq!(c.refit_triangles, 210);
         assert_eq!(c.instances, 40);
         assert_eq!(c.largest, 110);
-        assert_eq!((c.allow_update, c.fast_trace, c.fast_build, c.postbuild), (2, 1, 2, 1));
+        assert_eq!(
+            (c.allow_update, c.fast_trace, c.fast_build, c.postbuild),
+            (2, 1, 2, 1)
+        );
         let text = line(&c, 2.0);
-        assert!(text.contains("bottom levels 0.5 built and 1.0 refitted"), "{text}");
+        assert!(
+            text.contains("bottom levels 0.5 built and 1.0 refitted"),
+            "{text}"
+        );
         assert!(text.contains("20 instances"), "{text}");
     }
 
     #[test]
     fn geometry_descriptions_are_read_in_both_layouts() {
         let g = [triangles(57, 3, 3), triangles(57, 6, 6)];
-        let mut i = Inputs { kind: 1, flags: 0, count: 2, layout: 0, descs: g.as_ptr() as u64 };
+        let mut i = Inputs {
+            kind: 1,
+            flags: 0,
+            count: 2,
+            layout: 0,
+            descs: g.as_ptr() as u64,
+        };
         // SAFETY: pointers to live descriptions.
         assert_eq!(unsafe { geometries(&i) }.len(), 2);
         let pointers = [&g[1] as *const GeometryDesc, std::ptr::null()];

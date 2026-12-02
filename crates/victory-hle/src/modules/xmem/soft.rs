@@ -188,7 +188,10 @@ fn soft_cache_put(slot_idx: usize, page: usize, epoch: u64, slice: &Slice, windo
     SOFT_CACHE.with(|cell| {
         if let Ok(mut cache) = cell.try_borrow_mut() {
             let slots = cache.get_or_insert_with(|| {
-                (0..SOFT_CACHE_LEN).map(|_| SoftCacheSlot::default()).collect::<Vec<_>>().into_boxed_slice()
+                (0..SOFT_CACHE_LEN)
+                    .map(|_| SoftCacheSlot::default())
+                    .collect::<Vec<_>>()
+                    .into_boxed_slice()
             });
             slots[slot_idx] = SoftCacheSlot {
                 page,
@@ -260,11 +263,18 @@ pub(super) fn aside() -> u8 {
     }
     match ASIDE.load(Ordering::Relaxed) {
         UNSET => {
-            let asked = std::env::var("VICTORY_SOFT_TITLE_MAPS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0u8).min(2);
+            let asked = std::env::var("VICTORY_SOFT_TITLE_MAPS")
+                .ok()
+                .and_then(|v| v.trim().parse().ok())
+                .unwrap_or(0u8)
+                .min(2);
             let aside = if level() == 0 { 0 } else { asked };
             ASIDE.store(aside, Ordering::Relaxed);
             if aside > 0 {
-                tracing::info!(aside, "the title's scattered maps go into the table of streamed pages, their system calls beside it (VICTORY_SOFT_TITLE_MAPS)");
+                tracing::info!(
+                    aside,
+                    "the title's scattered maps go into the table of streamed pages, their system calls beside it (VICTORY_SOFT_TITLE_MAPS)"
+                );
             }
             aside
         }
@@ -280,7 +290,10 @@ thread_local! {
 /// Whether the title's scattered maps of `pages` (addresses) are done beside
 /// it: all of them whole pages of reservations of its own.
 pub(super) fn takes_scatter(pages: impl IntoIterator<Item = usize>) -> bool {
-    aside() > 0 && pages.into_iter().all(|at| at % PAGE == 0 && reservation(at).is_some())
+    aside() > 0
+        && pages
+            .into_iter()
+            .all(|at| at % PAGE == 0 && reservation(at).is_some())
 }
 
 /// A view that leaves ([`Leaving`]).
@@ -306,7 +319,10 @@ struct Leaving {
     holes: Vec<usize>,
 }
 
-static LEAVING: Mutex<Leaving> = Mutex::new(Leaving { views: std::collections::HashMap::with_hasher(Fixed), holes: Vec::new() });
+static LEAVING: Mutex<Leaving> = Mutex::new(Leaving {
+    views: std::collections::HashMap::with_hasher(Fixed),
+    holes: Vec::new(),
+});
 /// Something of [`LEAVING`] is done.
 static LEFT: Condvar = Condvar::new();
 /// How many are in [`LEAVING`] (the way out of those that find none).
@@ -459,7 +475,10 @@ fn settle_ahead(wanted: &[(usize, Option<Slice>)]) {
         }
     }
     let mut l = leaving();
-    while asked.iter().any(|at| l.views.get(at).is_some_and(|left| left.begun)) {
+    while asked
+        .iter()
+        .any(|at| l.views.get(at).is_some_and(|left| left.begun))
+    {
         l = LEFT.wait(l).unwrap_or_else(|e| e.into_inner());
     }
 }
@@ -481,9 +500,14 @@ fn settle(physical: &mut Physical, base: usize, len: usize) {
         loop {
             let mut l = leaving();
             let there = if end - first <= 64 * PAGE {
-                (first..end).step_by(PAGE).find(|at| l.views.contains_key(at) && !stay.contains(at))
+                (first..end)
+                    .step_by(PAGE)
+                    .find(|at| l.views.contains_key(at) && !stay.contains(at))
             } else {
-                l.views.keys().copied().find(|at| (first..end).contains(at) && !stay.contains(at))
+                l.views
+                    .keys()
+                    .copied()
+                    .find(|at| (first..end).contains(at) && !stay.contains(at))
             };
             let Some(at) = there else { break };
             if l.views.get(&at).is_some_and(|left| left.begun) {
@@ -512,7 +536,10 @@ fn settle(physical: &mut Physical, base: usize, len: usize) {
 pub(super) fn settled() {
     let began = std::time::Instant::now();
     while LEAVES.load(Ordering::Acquire) != 0 {
-        assert!(began.elapsed().as_secs() < 30, "views are left that nothing unmaps");
+        assert!(
+            began.elapsed().as_secs() < 30,
+            "views are left that nothing unmaps"
+        );
         std::thread::yield_now();
     }
 }
@@ -525,7 +552,13 @@ struct Work {
     map: VecDeque<usize>,
 }
 
-static BESIDE: (Mutex<Work>, Condvar) = (Mutex::new(Work { unmap: VecDeque::new(), map: VecDeque::new() }), Condvar::new());
+static BESIDE: (Mutex<Work>, Condvar) = (
+    Mutex::new(Work {
+        unmap: VecDeque::new(),
+        map: VecDeque::new(),
+    }),
+    Condvar::new(),
+);
 
 /// How many threads unmap and map beside the title. More are no faster: an
 /// unmapping takes the longer the more threads unmap at once (`leave_bench`).
@@ -615,7 +648,10 @@ pub(super) fn scatter_aside(wanted: &[(usize, usize)]) -> bool {
 /// [`apply`] with no system call: what is to be made beside the title is
 /// returned (unmappings, mappings). With [`super::PHYSICAL`] and the GPU
 /// side's change of mapping held.
-fn apply_aside(physical: &mut Physical, wanted: Vec<(usize, Option<Slice>)>) -> (Vec<usize>, Vec<usize>) {
+fn apply_aside(
+    physical: &mut Physical,
+    wanted: Vec<(usize, Option<Slice>)>,
+) -> (Vec<usize>, Vec<usize>) {
     hooks();
     let mut last: BTreeMap<usize, Option<Slice>> = BTreeMap::new();
     for (at, slice) in wanted {
@@ -626,7 +662,12 @@ fn apply_aside(physical: &mut Physical, wanted: Vec<(usize, Option<Slice>)>) -> 
     // is cut here (it has to be mapped again around the page).
     let mut gone: Vec<(usize, Slice)> = Vec::new();
     for &at in last.keys() {
-        let there = physical.views.range(..=at).next_back().filter(|(base, v)| at < **base + v.0).map(|(base, v)| (*base, v.0));
+        let there = physical
+            .views
+            .range(..=at)
+            .next_back()
+            .filter(|(base, v)| at < **base + v.0)
+            .map(|(base, v)| (*base, v.0));
         match there {
             Some((base, PAGE)) if base == at => {
                 if let Some((_, slice)) = physical.views.remove(&at) {
@@ -670,9 +711,17 @@ fn apply_aside(physical: &mut Physical, wanted: Vec<(usize, Option<Slice>)>) -> 
                 }
             }
             let old = match want {
-                Some(slice) => {
-                    table.insert(at, Entry { slice: slice.clone(), mapped: false, own, busy: false }).map(|e| e.slice)
-                }
+                Some(slice) => table
+                    .insert(
+                        at,
+                        Entry {
+                            slice: slice.clone(),
+                            mapped: false,
+                            own,
+                            busy: false,
+                        },
+                    )
+                    .map(|e| e.slice),
                 None => {
                     if own {
                         physical.holes.insert(at, PAGE);
@@ -734,7 +783,12 @@ fn apply_aside(physical: &mut Physical, wanted: Vec<(usize, Option<Slice>)>) -> 
     let shown = runs(changed.iter().filter(|c| c.2.is_some()).map(|c| c.0));
     for (at, _, new) in changed {
         if let Some(new) = new {
-            victory_gpu::title_memory_view(at, PAGE, new.section.handle as usize, (new.index * PAGE) as u64);
+            victory_gpu::title_memory_view(
+                at,
+                PAGE,
+                new.section.handle as usize,
+                (new.index * PAGE) as u64,
+            );
         }
     }
     for (at, n) in shown {
@@ -764,7 +818,15 @@ thread_local! {
 /// With the GPU side's change of mapping held (no reader in place reads there).
 fn leaves(at: usize, slice: &Slice) {
     victory_gpu::title_memory_leaving(at, true);
-    leaving().views.insert(at, Left { begun: false, stays: false, since: std::time::Instant::now(), shows: shows_page(slice) });
+    leaving().views.insert(
+        at,
+        Left {
+            begun: false,
+            stays: false,
+            since: std::time::Instant::now(),
+            shows: shows_page(slice),
+        },
+    );
     LEAVES.fetch_add(1, Ordering::Release);
     LEAVES_NOW.with_borrow_mut(|l| l.push(at));
     count(15, 1);
@@ -774,7 +836,9 @@ fn leaves(at: usize, slice: &Slice) {
 fn leaving_now() -> Vec<usize> {
     let mine = LEAVES_NOW.with_borrow_mut(std::mem::take);
     let l = leaving();
-    mine.into_iter().filter(|at| l.views.contains_key(at)).collect()
+    mine.into_iter()
+        .filter(|at| l.views.contains_key(at))
+        .collect()
 }
 
 /// A wait for another thread, with locks held that others wait for: named once
@@ -790,7 +854,11 @@ static SLOW: AtomicU64 = AtomicU64::new(0);
 
 impl Slow {
     fn new(what: &'static str) -> Slow {
-        Slow { since: std::time::Instant::now(), said: false, what }
+        Slow {
+            since: std::time::Instant::now(),
+            said: false,
+            what,
+        }
     }
 
     /// Gives the other thread a turn.
@@ -962,7 +1030,9 @@ fn slices_of(wanted: &[(usize, usize)]) -> (bool, Vec<(usize, Option<Slice>)>) {
     let slices = wanted
         .iter()
         .map(|&(at, page)| {
-            let slice = (page != 0).then(|| table.pages.get(&page).cloned()).flatten();
+            let slice = (page != 0)
+                .then(|| table.pages.get(&page).cloned())
+                .flatten();
             if page != 0 && slice.is_none() {
                 tracing::warn!(page, "a map of the title's: unknown page");
                 ok = false;
@@ -1083,7 +1153,11 @@ fn apply(physical: &mut Physical, wanted: Vec<(usize, Option<Slice>)>) {
     count(0, changed.len() as u64);
     // The notes, as for a mapping (`super::prepare`, `super::tell`).
     let shown: Vec<(usize, usize)> = runs({
-        let mut at: Vec<usize> = changed.iter().filter(|c| c.2.is_some()).map(|c| c.0).collect();
+        let mut at: Vec<usize> = changed
+            .iter()
+            .filter(|c| c.2.is_some())
+            .map(|c| c.0)
+            .collect();
         at.sort_unstable();
         at.into_iter()
     });
@@ -1172,7 +1246,12 @@ fn unmap_or_leave(at: usize, slice: &Slice) -> bool {
     let unmapped = unmap_for_good(at);
     if unmapped == Unmapped::Stays {
         victory_gpu::title_memory_leaving(at, true);
-        let left = Left { begun: false, stays: true, since: std::time::Instant::now(), shows: shows_page(slice) };
+        let left = Left {
+            begun: false,
+            stays: true,
+            since: std::time::Instant::now(),
+            shows: shows_page(slice),
+        };
         if leaving().views.insert(at, left).is_none() {
             LEAVES.fetch_add(1, Ordering::Release);
         }
@@ -1184,7 +1263,10 @@ fn unmap_or_leave(at: usize, slice: &Slice) -> bool {
 /// that is the page's own now.
 fn unmap_view(at: usize) -> bool {
     #[cfg(test)]
-    if let Some(left) = REFUSED.lock().unwrap_or_else(|e| e.into_inner()).get_mut(&at)
+    if let Some(left) = REFUSED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_mut(&at)
         && *left > 0
     {
         *left -= 1;
@@ -1220,7 +1302,11 @@ pub(super) fn take(physical: &mut Physical, base: usize, len: usize) {
         let mut slow = Slow::new("pages taken out of the table");
         let mut table = loop {
             let table = table_mut();
-            let Some(busy) = table.range(first..base + len).find(|(_, e)| e.busy).map(|(&at, _)| at) else {
+            let Some(busy) = table
+                .range(first..base + len)
+                .find(|(_, e)| e.busy)
+                .map(|(&at, _)| at)
+            else {
                 break table;
             };
             drop(table);
@@ -1350,9 +1436,20 @@ fn behind_now(at: usize, len: usize) -> Option<Behind> {
     let table = table();
     let mut slices = Vec::with_capacity((end - first).div_ceil(PAGE));
     for page in (first..end).step_by(PAGE) {
-        slices.push(table.get(&page).filter(|e| !e.mapped && !e.busy)?.slice.clone());
+        slices.push(
+            table
+                .get(&page)
+                .filter(|e| !e.mapped && !e.busy)?
+                .slice
+                .clone(),
+        );
     }
-    Some(Behind { at, slices, within: at - first, len })
+    Some(Behind {
+        at,
+        slices,
+        within: at - first,
+        len,
+    })
 }
 
 impl Behind {
@@ -1363,11 +1460,11 @@ impl Behind {
     pub(crate) fn still(&self) -> bool {
         let first = self.at - self.within;
         let table = table();
-        let same = self
-            .slices
-            .iter()
-            .enumerate()
-            .all(|(k, slice)| table.get(&(first + k * PAGE)).is_some_and(|e| shows_page(&e.slice) == shows_page(slice)));
+        let same = self.slices.iter().enumerate().all(|(k, slice)| {
+            table
+                .get(&(first + k * PAGE))
+                .is_some_and(|e| shows_page(&e.slice) == shows_page(slice))
+        });
         drop(table);
         if !same {
             static SAID: AtomicU64 = AtomicU64::new(0);
@@ -1387,7 +1484,10 @@ impl Behind {
     /// Runs `fill` on the bytes, in place if the pages are consecutive ones,
     /// else on a buffer that is copied into them; tells who looks at the
     /// addresses that show them. `None`: the host failed (nothing was told).
-    pub(crate) fn write<E>(&self, fill: impl FnOnce(&mut [u8]) -> Result<usize, E>) -> Option<Result<(), E>> {
+    pub(crate) fn write<E>(
+        &self,
+        fill: impl FnOnce(&mut [u8]) -> Result<usize, E>,
+    ) -> Option<Result<(), E>> {
         let runs = super::runs_of(self.slices.iter());
         let slices: Vec<Option<Slice>> = self.slices.iter().cloned().map(Some).collect();
         let _coming = coming(&slices, self.within, self.len);
@@ -1427,7 +1527,11 @@ fn coming(slices: &[Option<Slice>], within: usize, len: usize) -> Option<victory
 
 /// [`coming`], of a page list's bytes.
 /// Nothing with the table off: the streaming path of 11:55 told nothing so.
-pub(super) fn coming_into(pages: &[usize], offset: usize, len: usize) -> Option<victory_gpu::Coming> {
+pub(super) fn coming_into(
+    pages: &[usize],
+    offset: usize,
+    len: usize,
+) -> Option<victory_gpu::Coming> {
     if level() == 0 || !victory_gpu::soft_told() {
         return None;
     }
@@ -1460,15 +1564,24 @@ static MAPPING_NOW: AtomicUsize = AtomicUsize::new(0);
 fn told_mapped(at: usize, n: usize) {
     let mut slow = Slow::new("the telling of a change of the table");
     while MAPPING_NOW.load(Ordering::SeqCst) != 0 {
-        let slices: Vec<Slice> =
-            table().range(at..at + n * PAGE).map(|(_, e)| e.slice.clone()).collect();
+        let slices: Vec<Slice> = table()
+            .range(at..at + n * PAGE)
+            .map(|(_, e)| e.slice.clone())
+            .collect();
         let others: Vec<usize> = {
             let shown = super::SHOWN.read().unwrap_or_else(|e| e.into_inner());
-            slices.iter().flat_map(|s| shown.at(s)).map(|s| s.0).collect()
+            slices
+                .iter()
+                .flat_map(|s| shown.at(s))
+                .map(|s| s.0)
+                .collect()
         };
         let busy = {
             let table = table();
-            others.iter().copied().find(|at| table.get(at).is_some_and(|e| e.busy))
+            others
+                .iter()
+                .copied()
+                .find(|at| table.get(at).is_some_and(|e| e.busy))
         };
         let Some(busy) = busy else { return };
         slow.turn(busy);
@@ -1502,7 +1615,9 @@ fn map_now(page: usize) -> bool {
         slow.turn(page);
     };
     // A view before it that could not be unmapped: once more.
-    if LEAVES.load(Ordering::Acquire) != 0 && leaving().views.get(&page).is_some_and(|left| left.stays) {
+    if LEAVES.load(Ordering::Acquire) != 0
+        && leaving().views.get(&page).is_some_and(|left| left.stays)
+    {
         leave_now(page);
     }
     // From the moment the view is there any thread of the title's may write it,
@@ -1523,7 +1638,12 @@ fn map_now(page: usize) -> bool {
         // Ordinary view memory from now on (guarded and asked as such), and
         // writable: the same bytes guarded at other views are looked at
         // again.
-        victory_gpu::title_memory_soft_mapped(page, PAGE, slice.section.handle as usize, (slice.index * PAGE) as u64);
+        victory_gpu::title_memory_soft_mapped(
+            page,
+            PAGE,
+            slice.section.handle as usize,
+            (slice.index * PAGE) as u64,
+        );
     }
     drop(coming);
     mapping.done = done;
@@ -1572,7 +1692,13 @@ fn ahead() -> usize {
     if let Some(n) = AHEAD_IN_TEST.get() {
         return n;
     }
-    *AHEAD.get_or_init(|| std::env::var("VICTORY_SOFT_AHEAD").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0usize).min(64))
+    *AHEAD.get_or_init(|| {
+        std::env::var("VICTORY_SOFT_AHEAD")
+            .ok()
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0usize)
+            .min(64)
+    })
 }
 
 #[cfg(test)]
@@ -1612,7 +1738,9 @@ fn touched(page: usize, ns: u64, after: bool) {
 /// many, milliseconds, the longest, how many of the page after the one before.
 fn by_thread(secs: f64) -> String {
     let mut all: Vec<(u32, [u64; 4])> =
-        std::mem::take(&mut *BY_THREAD.lock().unwrap_or_else(|e| e.into_inner())).into_iter().collect();
+        std::mem::take(&mut *BY_THREAD.lock().unwrap_or_else(|e| e.into_inner()))
+            .into_iter()
+            .collect();
     all.sort_unstable_by_key(|t| std::cmp::Reverse(t.1[1]));
     let threads = all.len();
     let some: Vec<String> = all
@@ -1629,13 +1757,19 @@ fn by_thread(secs: f64) -> String {
             )
         })
         .collect();
-    if some.is_empty() { "none".to_owned() } else { format!("{} of {threads} threads: {}", some.len(), some.join(", ")) }
+    if some.is_empty() {
+        "none".to_owned()
+    } else {
+        format!("{} of {threads} threads: {}", some.len(), some.join(", "))
+    }
 }
 
 /// The name the title (or we) gave the thread, if one.
 fn thread_name(id: u32) -> String {
     use windows_sys::Win32::Foundation::{CloseHandle, LocalFree};
-    use windows_sys::Win32::System::Threading::{GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
+    use windows_sys::Win32::System::Threading::{
+        GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION,
+    };
     // SAFETY: a handle of our own, closed again; the text Windows gives is
     // zero-terminated and freed as it asks.
     unsafe {
@@ -1672,7 +1806,10 @@ fn fault(at: usize, write: bool, pc: usize) -> bool {
     // (A panic goes no further than here, what is above is Windows'; and it is
     // tried once more, the access would end the title.)
     let done = std::panic::catch_unwind(|| map_now(page)).unwrap_or_else(|_| {
-        tracing::error!(at = format_args!("{at:#x}"), "mapping a page the title touched panicked: tried again");
+        tracing::error!(
+            at = format_args!("{at:#x}"),
+            "mapping a page the title touched panicked: tried again"
+        );
         std::panic::catch_unwind(|| map_now(page)).unwrap_or(false)
     });
     if done {
@@ -1786,9 +1923,7 @@ fn read_write(title: usize, host: *mut u8, len: usize, write: bool) -> bool {
             & 1
             != 0;
     if !write && !committed {
-        if !was_cached
-            && let Some(e) = cache_epoch
-        {
+        if !was_cached && let Some(e) = cache_epoch {
             soft_cache_put(slot_idx, page, e, &slice, 0);
         }
         // Never written anywhere: zeros.
@@ -1839,13 +1974,29 @@ fn read_write_run(title: usize, host: *mut u8, len: usize, write: bool) -> usize
     let first_page = title - title % PAGE;
     let last_page = (end - 1) - (end - 1) % PAGE;
     if first_page == last_page {
-        return if read_write(title, host, len, write) { len } else { 0 };
+        return if read_write(title, host, len, write) {
+            len
+        } else {
+            0
+        };
     }
 
     enum Op {
-        Zero { dst_off: usize, bytes: usize },
-        Copy { src: usize, dst_off: usize, bytes: usize },
-        MapFallback { slice: Slice, within: usize, dst_off: usize, bytes: usize },
+        Zero {
+            dst_off: usize,
+            bytes: usize,
+        },
+        Copy {
+            src: usize,
+            dst_off: usize,
+            bytes: usize,
+        },
+        MapFallback {
+            slice: Slice,
+            within: usize,
+            dst_off: usize,
+            bytes: usize,
+        },
     }
 
     let on_wine = super::on_wine();
@@ -1873,10 +2024,16 @@ fn read_write_run(title: usize, host: *mut u8, len: usize, write: bool) -> usize
             if !write && !committed {
                 zero_pages += 1;
                 match ops.last_mut() {
-                    Some(Op::Zero { dst_off, bytes: prev }) if *dst_off + *prev == handled => {
+                    Some(Op::Zero {
+                        dst_off,
+                        bytes: prev,
+                    }) if *dst_off + *prev == handled => {
                         *prev += bytes;
                     }
-                    _ => ops.push(Op::Zero { dst_off: handled, bytes }),
+                    _ => ops.push(Op::Zero {
+                        dst_off: handled,
+                        bytes,
+                    }),
                 }
             } else if let Some(at) = slice.section.window(slice.index, 1) {
                 if !sections
@@ -1887,12 +2044,18 @@ fn read_write_run(title: usize, host: *mut u8, len: usize, write: bool) -> usize
                 }
                 let src = at + within;
                 match ops.last_mut() {
-                    Some(Op::Copy { src: psrc, dst_off, bytes: prev })
-                        if *psrc + *prev == src && *dst_off + *prev == handled =>
-                    {
+                    Some(Op::Copy {
+                        src: psrc,
+                        dst_off,
+                        bytes: prev,
+                    }) if *psrc + *prev == src && *dst_off + *prev == handled => {
                         *prev += bytes;
                     }
-                    _ => ops.push(Op::Copy { src, dst_off: handled, bytes }),
+                    _ => ops.push(Op::Copy {
+                        src,
+                        dst_off: handled,
+                        bytes,
+                    }),
                 }
             } else {
                 ops.push(Op::MapFallback {
@@ -1920,7 +2083,11 @@ fn read_write_run(title: usize, host: *mut u8, len: usize, write: bool) -> usize
                 // SAFETY: `dst_off + bytes <= len`; caller guarantees `host` is writable.
                 unsafe { host.add(dst_off).write_bytes(0, bytes) };
             }
-            Op::Copy { src, dst_off, bytes } => {
+            Op::Copy {
+                src,
+                dst_off,
+                bytes,
+            } => {
                 // SAFETY: `sections` keeps each section's permanent window alive for the copy.
                 unsafe {
                     if write {
@@ -1930,7 +2097,12 @@ fn read_write_run(title: usize, host: *mut u8, len: usize, write: bool) -> usize
                     }
                 }
             }
-            Op::MapFallback { slice, within, dst_off, bytes } => {
+            Op::MapFallback {
+                slice,
+                within,
+                dst_off,
+                bytes,
+            } => {
                 let Some(mut view) = super::View::map(&slice, 1) else {
                     return dst_off;
                 };
@@ -1956,81 +2128,91 @@ pub(super) fn line(secs: f64) -> Option<String> {
         return None;
     }
     let n: [u64; 32] = std::array::from_fn(|i| COUNTS[i].swap(0, Ordering::Relaxed));
-    let [read, written, passed, told_elsewhere, through_other, gpu_only] = victory_gpu::soft_counts();
+    let [
+        read,
+        written,
+        passed,
+        told_elsewhere,
+        through_other,
+        gpu_only,
+    ] = victory_gpu::soft_counts();
     let (pages, mapped) = {
         let table = table();
         (table.len(), table.values().filter(|e| e.mapped).count())
     };
     let per = |n: u64| n as f64 / secs;
-    Some(format!(
-        "streamed pages in our table (VICTORY_SOFT_PAGES={}) per second: {:.0} pages changed ({:.0} of them the same page again) by {:.1} page-mapping copies and {:.1} maps of the title's; \
+    Some(
+        format!(
+            "streamed pages in our table (VICTORY_SOFT_PAGES={}) per second: {:.0} pages changed ({:.0} of them the same page again) by {:.1} page-mapping copies and {:.1} maps of the title's; \
          {:.1} pages touched and mapped ({:.1} by the title's code, the rest by ours; {:.2} ms in those faults; the GPU side's handler passed {:.1}; {:.1} could not be mapped), {:.1} so mapped unmapped again, \
          {:.1} views of before taken away, {:.1} handed back to the title's own maps, {:.1} mapped for a kernel write, {:.1} for a kernel read; our GPU side read {:.0} and wrote {:.0} pages through it \
          (reads that found only zeros {:.0}, {:.0} of them of pages never committed); pages in it changed by writes told or done at an address of theirs {:.1}, whose other view (its page pool) was opened for writing {:.1}; {:.1} pages put in it in memory only the GPU uses; now {} pages in it, {} of them mapped",
-        level(),
-        per(n[0]),
-        per(n[1]),
-        per(n[2]),
-        per(n[3]),
-        per(n[4]),
-        per(n[11]),
-        n[5] as f64 / 1e6 / secs,
-        per(passed),
-        per(n[10]),
-        per(n[6]),
-        per(n[7]),
-        per(n[8]),
-        per(n[9]),
-        per(n[31]),
-        per(read),
-        per(written),
-        per(n[12] + n[13]),
-        per(n[12]),
-        per(told_elsewhere),
-        per(through_other),
-        per(gpu_only),
-        pages,
-        mapped
-    ) + &{
-        let [calls, scattered, ns, longest] = std::array::from_fn(|i| SCATTERED[i].swap(0, Ordering::Relaxed));
-        format!(
-            "; the title's scattered maps (VICTORY_SOFT_TITLE_MAPS={}): {:.1} calls of {:.0} pages, {:.2} ms in them, the longest {:.2} ms; {:.1} pages put in the table, \
+            level(),
+            per(n[0]),
+            per(n[1]),
+            per(n[2]),
+            per(n[3]),
+            per(n[4]),
+            per(n[11]),
+            n[5] as f64 / 1e6 / secs,
+            per(passed),
+            per(n[10]),
+            per(n[6]),
+            per(n[7]),
+            per(n[8]),
+            per(n[9]),
+            per(n[31]),
+            per(read),
+            per(written),
+            per(n[12] + n[13]),
+            per(n[12]),
+            per(told_elsewhere),
+            per(through_other),
+            per(gpu_only),
+            pages,
+            mapped
+        ) + &{
+            let [calls, scattered, ns, longest] =
+                std::array::from_fn(|i| SCATTERED[i].swap(0, Ordering::Relaxed));
+            format!(
+                "; the title's scattered maps (VICTORY_SOFT_TITLE_MAPS={}): {:.1} calls of {:.0} pages, {:.2} ms in them, the longest {:.2} ms; {:.1} pages put in the table, \
              {:.1} of them mapped beside it; {:.1} views left to be unmapped beside it, {:.1} of them unmapped in its call after all; {:.1} maps where the old view was still to go; \
              at most {} unmappings and {} mappings to do beside it; {:.1} of those maps of the page the old view shows, the views left {:.1} ms before on average; {:.1} pages over another; \
              per second the calls waited {:.2} ms for the page lock (one at most {:.2}), {:.2} ms for the change of mapping (at most {:.2}), {:.2} ms for old views to go before either (at most {:.2}); \
              an unmapping beside them takes {:.0} us; pages DirectStorage wrote straight into, not mapped (VICTORY_SOFT_WRITE_PAGES) {:.1}; what is told once more (VICTORY_SOFT_TOLD={}): {:.2} ms a second in the telling, {:.2} waiting for mappings, {:.2} marking the pages bytes come into; \
              pages touched and mapped per second by thread (VICTORY_SOFT_AHEAD={}): {}",
-            aside(),
-            per(calls),
-            per(scattered),
-            ns as f64 / 1e6 / secs,
-            longest as f64 / 1e6,
-            per(n[14]),
-            per(n[17]),
-            per(n[15]),
-            per(n[16]),
-            per(n[18]),
-            MOST_BESIDE[0].swap(0, Ordering::Relaxed),
-            MOST_BESIDE[1].swap(0, Ordering::Relaxed),
-            per(n[19]),
-            n[20] as f64 / 1e3 / n[18].max(1) as f64,
-            per(n[26]),
-            n[21] as f64 / 1e6 / secs,
-            LONGEST[0].swap(0, Ordering::Relaxed) as f64 / 1e6,
-            n[22] as f64 / 1e6 / secs,
-            LONGEST[1].swap(0, Ordering::Relaxed) as f64 / 1e6,
-            n[23] as f64 / 1e6 / secs,
-            LONGEST[2].swap(0, Ordering::Relaxed) as f64 / 1e6,
-            n[24] as f64 / n[25].max(1) as f64,
-            per(n[27]),
-            u8::from(victory_gpu::soft_told()),
-            n[28] as f64 / 1e6 / secs,
-            n[29] as f64 / 1e6 / secs,
-            n[30] as f64 / 1e6 / secs,
-            ahead(),
-            by_thread(secs),
-        )
-    })
+                aside(),
+                per(calls),
+                per(scattered),
+                ns as f64 / 1e6 / secs,
+                longest as f64 / 1e6,
+                per(n[14]),
+                per(n[17]),
+                per(n[15]),
+                per(n[16]),
+                per(n[18]),
+                MOST_BESIDE[0].swap(0, Ordering::Relaxed),
+                MOST_BESIDE[1].swap(0, Ordering::Relaxed),
+                per(n[19]),
+                n[20] as f64 / 1e3 / n[18].max(1) as f64,
+                per(n[26]),
+                n[21] as f64 / 1e6 / secs,
+                LONGEST[0].swap(0, Ordering::Relaxed) as f64 / 1e6,
+                n[22] as f64 / 1e6 / secs,
+                LONGEST[1].swap(0, Ordering::Relaxed) as f64 / 1e6,
+                n[23] as f64 / 1e6 / secs,
+                LONGEST[2].swap(0, Ordering::Relaxed) as f64 / 1e6,
+                n[24] as f64 / n[25].max(1) as f64,
+                per(n[27]),
+                u8::from(victory_gpu::soft_told()),
+                n[28] as f64 / 1e6 / secs,
+                n[29] as f64 / 1e6 / secs,
+                n[30] as f64 / 1e6 / secs,
+                ahead(),
+                by_thread(secs),
+            )
+        },
+    )
 }
 
 /// Tests: a place at which who comes by with an address of a range is held
@@ -2069,7 +2251,9 @@ impl Pause {
     fn reached(&self) -> bool {
         let (held, _) = self
             .1
-            .wait_timeout_while(self.lock(), std::time::Duration::from_secs(10), |h| h.1 == 0)
+            .wait_timeout_while(self.lock(), std::time::Duration::from_secs(10), |h| {
+                h.1 == 0
+            })
             .unwrap_or_else(|e| e.into_inner());
         held.1 != 0
     }
@@ -2098,7 +2282,10 @@ static PAUSE_LEAVING: Pause = Pause::new();
 static PANIC_AT: AtomicUsize = AtomicUsize::new(0);
 #[cfg(test)]
 fn panic_at(at: usize) {
-    if PANIC_AT.compare_exchange(at, 0, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+    if PANIC_AT
+        .compare_exchange(at, 0, Ordering::SeqCst, Ordering::SeqCst)
+        .is_ok()
+    {
         panic!("as the test asks, at {at:#x}");
     }
 }
@@ -2375,8 +2562,13 @@ mod tests {
     }
 
     fn scatter(at: usize, pages: &[usize]) {
-        let to: Vec<*mut c_void> = (0..pages.len()).map(|k| (at + k * PAGE) as *mut c_void).collect();
-        assert_eq!(XMemMapPhysicalPagesScatter(to.as_ptr(), to.len(), pages.as_ptr()), 1);
+        let to: Vec<*mut c_void> = (0..pages.len())
+            .map(|k| (at + k * PAGE) as *mut c_void)
+            .collect();
+        assert_eq!(
+            XMemMapPhysicalPagesScatter(to.as_ptr(), to.len(), pages.as_ptr()),
+            1
+        );
     }
 
     fn within(what: impl Fn() -> bool) -> bool {
@@ -2425,7 +2617,10 @@ mod tests {
         // Writes into the pages are told at these addresses.
         assert_eq!(shown_at(&pages[1..2], 0, 8), [(cpu + PAGE, 8)]);
         assert_eq!(shown_at(&pages[..1], 0, 8), [(cpu, 8)]);
-        assert_eq!(copies(&[(heap as u64, cpu as u64, PAGE as u64)]), Some(true));
+        assert_eq!(
+            copies(&[(heap as u64, cpu as u64, PAGE as u64)]),
+            Some(true)
+        );
         assert_eq!(through_table(heap), Some(40));
         // The kernel writes: mapped first.
         before_kernel_write(cpu + 2 * PAGE + 8, 8);
@@ -2437,12 +2632,25 @@ mod tests {
         assert!(shown_at(&pages[1..2], 0, 8).is_empty() && shown_at(&pages[2..], 0, 8).is_empty());
         assert!(PAUSE_LEAVING.reached());
         PAUSE_LEAVING.let_on();
-        assert!(within(|| (0..3).all(|k| state(cpu + k * PAGE) == MEM_RESERVE)));
-        assert!(within(|| !leaving().views.keys().any(|at| (cpu..cpu + 3 * PAGE).contains(at))));
+        assert!(within(
+            || (0..3).all(|k| state(cpu + k * PAGE) == MEM_RESERVE)
+        ));
+        assert!(within(|| !leaving()
+            .views
+            .keys()
+            .any(|at| (cpu..cpu + 3 * PAGE).contains(at))));
         // And again, over placeholders of one page each.
         scatter(cpu, &[pages[2], 0, pages[1]]);
         // SAFETY: as above.
-        assert_eq!(unsafe { (word(cpu).read_volatile(), word(cpu + 2 * PAGE).read_volatile()) }, (42, 41));
+        assert_eq!(
+            unsafe {
+                (
+                    word(cpu).read_volatile(),
+                    word(cpu + 2 * PAGE).read_volatile(),
+                )
+            },
+            (42, 41)
+        );
         scatter(cpu, &[0, 0, 0]);
         assert_eq!(copies(&[(heap as u64, 0, PAGE as u64)]), Some(true));
         assert_eq!(XMemFreePhysicalPages(3, pages.as_ptr()), 1);
@@ -2459,12 +2667,16 @@ mod tests {
         let pages = allocate(4);
         let cpu = reserve(4);
         scatter(cpu, &pages);
-        assert!(within(|| (0..4).all(|k| mapped_at(cpu + k * PAGE) == Some(true) && state(cpu + k * PAGE) == MEM_COMMIT)));
+        assert!(within(|| (0..4).all(|k| mapped_at(cpu + k * PAGE)
+            == Some(true)
+            && state(cpu + k * PAGE) == MEM_COMMIT)));
         // The same pages again: nothing changes.
         scatter(cpu, &pages);
         assert!((0..4).all(|k| mapped_at(cpu + k * PAGE) == Some(true)));
         scatter(cpu, &[0; 4]);
-        assert!(within(|| (0..4).all(|k| state(cpu + k * PAGE) == MEM_RESERVE)));
+        assert!(within(
+            || (0..4).all(|k| state(cpu + k * PAGE) == MEM_RESERVE)
+        ));
         assert_eq!(XMemFreePhysicalPages(4, pages.as_ptr()), 1);
     }
 
@@ -2480,7 +2692,11 @@ mod tests {
         let pages = allocate(8);
         let cpu = reserve(8);
         scatter(cpu, &pages);
-        let mapped = || (0..8).filter(|&k| mapped_at(cpu + k * PAGE) == Some(true)).collect::<Vec<_>>();
+        let mapped = || {
+            (0..8)
+                .filter(|&k| mapped_at(cpu + k * PAGE) == Some(true))
+                .collect::<Vec<_>>()
+        };
         AHEAD_IN_TEST.set(Some(3));
         // SAFETY: the table shows it; the fault maps it.
         let touch = |k: usize| unsafe { word(cpu + k * PAGE).read_volatile() };
@@ -2498,7 +2714,12 @@ mod tests {
         AHEAD_IN_TEST.set(None);
         // SAFETY: a plain query.
         let me = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
-        let mine = BY_THREAD.lock().unwrap_or_else(|e| e.into_inner()).get(&me).copied().unwrap_or_default();
+        let mine = BY_THREAD
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&me)
+            .copied()
+            .unwrap_or_default();
         assert_eq!((mine[0], mine[3]), (5, 2));
         scatter(cpu, &[0; 8]);
         settled();
@@ -2534,9 +2755,15 @@ mod tests {
             });
             assert_eq!((wrote, round), (Some(Ok(())), 1));
             assert_eq!(super::super::TOLD.take(), [(at, len)]);
-            assert!((0..4).all(|k| state(cpu + k * PAGE) == MEM_RESERVE && mapped_at(cpu + k * PAGE) == Some(false)));
+            assert!((0..4).all(|k| state(cpu + k * PAGE) == MEM_RESERVE
+                && mapped_at(cpu + k * PAGE) == Some(false)));
             assert_eq!(through_table(cpu + PAGE), before, "the bytes before it");
-            assert_eq!(through_table(cpu + 2 * PAGE), Some(u64::from_le_bytes(std::array::from_fn(|i| ((0xff00 + i) % 251) as u8))));
+            assert_eq!(
+                through_table(cpu + 2 * PAGE),
+                Some(u64::from_le_bytes(std::array::from_fn(
+                    |i| ((0xff00 + i) % 251) as u8
+                )))
+            );
             // SAFETY: the table shows it; the fault maps it.
             let seen = |i: usize| unsafe { ((at + i) as *const u8).read_volatile() };
             for i in [0, 1, PAGE - 0x101, PAGE - 0x100, PAGE, len - 1] {
@@ -2654,7 +2881,10 @@ mod tests {
         });
         assert!(waits(&title));
         // SAFETY: there, and nothing unmaps it while the reader reads.
-        assert_eq!((state(cpu), unsafe { word(cpu).read_volatile() }), (MEM_COMMIT, 61));
+        assert_eq!(
+            (state(cpu), unsafe { word(cpu).read_volatile() }),
+            (MEM_COMMIT, 61)
+        );
         drop(reading);
         title.join().unwrap();
         assert!(within(|| state(cpu) == MEM_RESERVE));
@@ -2695,7 +2925,11 @@ mod tests {
                             }
                             // (Asked of the system in place of a read: a lost
                             // page would end the test program.)
-                            if state(cpu + k * PAGE) == MEM_COMMIT { read += 1 } else { lost += 1 }
+                            if state(cpu + k * PAGE) == MEM_COMMIT {
+                                read += 1
+                            } else {
+                                lost += 1
+                            }
                             drop(reading);
                         }
                     }
@@ -2714,11 +2948,16 @@ mod tests {
             scatter(cpu, &[0; N]);
         }
         stop.store(true, Ordering::Relaxed);
-        let (read, lost) = readers.into_iter().map(|r| r.join().unwrap()).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+        let (read, lost) = readers
+            .into_iter()
+            .map(|r| r.join().unwrap())
+            .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
         println!("read {read}, lost {lost}");
         assert!(read > 0);
         assert_eq!(lost, 0, "of {read}");
-        assert!(within(|| (0..N).all(|k| state(cpu + k * PAGE) == MEM_RESERVE)));
+        assert!(within(
+            || (0..N).all(|k| state(cpu + k * PAGE) == MEM_RESERVE)
+        ));
         assert_eq!(XMemFreePhysicalPages(N, pages.as_ptr()), 1);
     }
 
@@ -2770,14 +3009,28 @@ mod tests {
         anew();
         // SAFETY: a file of ours; the pages are the test's.
         let (done, _) = written(&|file| unsafe {
-            windows_sys::Win32::Storage::FileSystem::WriteFile(file, at as *const u8, len as u32, n_at as *mut u32, std::ptr::null_mut())
+            windows_sys::Win32::Storage::FileSystem::WriteFile(
+                file,
+                at as *const u8,
+                len as u32,
+                n_at as *mut u32,
+                std::ptr::null_mut(),
+            )
         });
         assert_eq!(done, 0, "the kernel does not fault them in");
         // Ours; and as if the pages went after they were mapped.
         for unmapped in [false, true] {
             anew();
             files::tests::unmapped(unmapped);
-            let (done, got) = written(&|file| files::WriteFile(file, at as *const u8, len as u32, n_at as *mut u32, std::ptr::null_mut()));
+            let (done, got) = written(&|file| {
+                files::WriteFile(
+                    file,
+                    at as *const u8,
+                    len as u32,
+                    n_at as *mut u32,
+                    std::ptr::null_mut(),
+                )
+            });
             files::tests::unmapped(false);
             assert!(done != 0 && got == want, "{unmapped}");
             assert_eq!(n as usize, len);
@@ -2789,9 +3042,15 @@ mod tests {
             let mode: Vec<u16> = "wb".encode_utf16().chain([0]).collect();
             let file = files::_wfopen(name.as_ptr(), mode.as_ptr());
             assert!(!file.is_null());
-            assert_eq!(files::fwrite(at as *const u8, piece, len / piece, file), len / piece);
+            assert_eq!(
+                files::fwrite(at as *const u8, piece, len / piece, file),
+                len / piece
+            );
             files::tests::close(file);
-            assert!(std::fs::read(&path).unwrap() == want[..len / piece * piece], "{piece}");
+            assert!(
+                std::fs::read(&path).unwrap() == want[..len / piece * piece],
+                "{piece}"
+            );
         }
         // Read back into pages nothing touched.
         std::fs::write(&path, want).unwrap();
@@ -2800,9 +3059,21 @@ mod tests {
         }
         anew();
         let file = std::fs::File::open(&path).unwrap();
-        assert_ne!(files::ReadFile(file.as_raw_handle().cast(), at as *mut u8, len as u32, &mut n, std::ptr::null_mut()), 0);
+        assert_ne!(
+            files::ReadFile(
+                file.as_raw_handle().cast(),
+                at as *mut u8,
+                len as u32,
+                &mut n,
+                std::ptr::null_mut()
+            ),
+            0
+        );
         // SAFETY: the test's pages.
-        assert!(n as usize == len && unsafe { std::slice::from_raw_parts(at as *const u8, len) } == want);
+        assert!(
+            n as usize == len
+                && unsafe { std::slice::from_raw_parts(at as *const u8, len) } == want
+        );
         // A socket, sent from and received into such pages.
         use std::os::windows::io::AsRawSocket;
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -2813,16 +3084,28 @@ mod tests {
         }
         anew();
         let small = 3000;
-        let sent = crate::modules::net::send(one.as_raw_socket() as usize, (cpu + PAGE - 1000) as *const u8, small, 0);
+        let sent = crate::modules::net::send(
+            one.as_raw_socket() as usize,
+            (cpu + PAGE - 1000) as *const u8,
+            small,
+            0,
+        );
         assert_eq!(sent, small);
         let mut got = 0;
         while got < small {
-            let n = crate::modules::net::recv(two.as_raw_socket() as usize, (cpu + 4 * PAGE - 1000 + got as usize) as *mut u8, small - got, 0);
+            let n = crate::modules::net::recv(
+                two.as_raw_socket() as usize,
+                (cpu + 4 * PAGE - 1000 + got as usize) as *mut u8,
+                small - got,
+                0,
+            );
             assert!(n > 0);
             got += n;
         }
         // SAFETY: the test's pages.
-        let there = unsafe { std::slice::from_raw_parts((cpu + 4 * PAGE - 1000) as *const u8, small as usize) };
+        let there = unsafe {
+            std::slice::from_raw_parts((cpu + 4 * PAGE - 1000) as *const u8, small as usize)
+        };
         assert!(there == &data[PAGE - 1000..PAGE + 2000]);
         scatter(cpu, &[0; N]);
         settled();
@@ -2858,13 +3141,19 @@ mod tests {
             // SAFETY: the table shows it.
             unsafe { word(cpu).read_volatile() }
         });
-        assert!(within(|| title.is_finished()), "waits for a thread that is gone");
+        assert!(
+            within(|| title.is_finished()),
+            "waits for a thread that is gone"
+        );
         assert_eq!(title.join().unwrap(), 20);
         // Unmapping: the same; the title's next call there does it itself.
         PANIC_AT.store(cpu, Ordering::SeqCst);
         scatter(cpu, &[0]);
         assert!(within(|| PANIC_AT.load(Ordering::SeqCst) == 0));
-        assert!(within(|| !leaving().views.get(&cpu).is_some_and(|left| left.begun)));
+        assert!(within(|| !leaving()
+            .views
+            .get(&cpu)
+            .is_some_and(|left| left.begun)));
         let second = pages[1];
         let title = std::thread::spawn(move || {
             let _aside = Aside::of(1);
@@ -2872,14 +3161,20 @@ mod tests {
             // SAFETY: as above.
             unsafe { word(cpu).read_volatile() }
         });
-        assert!(within(|| title.is_finished()), "waits for a thread that is gone");
+        assert!(
+            within(|| title.is_finished()),
+            "waits for a thread that is gone"
+        );
         assert_eq!(title.join().unwrap(), 21);
         // The threads beside the title are there still: both, a page each.
         let _held = PAUSE_LEAVING.hold(cpu, 2);
         scatter(cpu + PAGE, &pages[..1]);
         assert!(within(|| mapped_at(cpu + PAGE) == Some(true)));
         scatter(cpu, &[0, 0]);
-        assert!(within(|| [cpu, cpu + PAGE].iter().all(|at| leaving().views.get(at).is_some_and(|left| left.begun))));
+        assert!(within(|| [cpu, cpu + PAGE].iter().all(|at| leaving()
+            .views
+            .get(at)
+            .is_some_and(|left| left.begun))));
         PAUSE_LEAVING.let_on();
         settled();
         // In a fault: tried again, and the access is made.
@@ -2926,7 +3221,9 @@ mod tests {
         // Once, twice: done in the same go.
         refuse(cpu, 2);
         scatter(cpu, &[0]);
-        assert!(within(|| state(cpu) == MEM_RESERVE && !leaving().views.contains_key(&cpu)));
+        assert!(within(
+            || state(cpu) == MEM_RESERVE && !leaving().views.contains_key(&cpu)
+        ));
         // For longer: the call goes on, the old page is not to be had.
         scatter(cpu, &pages[..1]);
         assert_eq!(touch(cpu), 90);
@@ -2949,13 +3246,19 @@ mod tests {
         assert_eq!(touch(cpu), 91);
         assert!(!leaving().views.contains_key(&cpu));
         // A page of the table's own, taken back while Windows refuses.
-        assert_eq!(copies(&[(heap as u64, cpu as u64, PAGE as u64)]), Some(true));
+        assert_eq!(
+            copies(&[(heap as u64, cpu as u64, PAGE as u64)]),
+            Some(true)
+        );
         assert_eq!(touch(heap), 91);
         refuse(heap, u32::MAX);
         assert_eq!(copies(&[(heap as u64, 0, PAGE as u64)]), Some(true));
         assert_eq!(protection(heap), PAGE_NOACCESS);
         refuse(heap, 0);
-        assert_eq!(copies(&[(heap as u64, cpu as u64, PAGE as u64)]), Some(true));
+        assert_eq!(
+            copies(&[(heap as u64, cpu as u64, PAGE as u64)]),
+            Some(true)
+        );
         assert_eq!(touch(heap), 91);
         assert_eq!(copies(&[(heap as u64, 0, PAGE as u64)]), Some(true));
         scatter(cpu, &[0]);
@@ -2989,7 +3292,9 @@ mod tests {
             let _aside = Aside::of(2);
             scatter(cpu, &again);
             // SAFETY: as above.
-            (0..4).map(|k| unsafe { word(cpu + k * PAGE).read_volatile() }).collect::<Vec<_>>()
+            (0..4)
+                .map(|k| unsafe { word(cpu + k * PAGE).read_volatile() })
+                .collect::<Vec<_>>()
         });
         assert!(waits(&title));
         // Another of the title's calls, and a reader, go on.
@@ -3046,15 +3351,24 @@ mod tests {
         PAUSE_LEAVING.let_on();
         assert_eq!(title.join().unwrap(), 81);
         assert!(waited);
-        assert_eq!(XMemMapPhysicalPages(cpu as *mut c_void, 1, std::ptr::null()), cpu as *mut c_void);
+        assert_eq!(
+            XMemMapPhysicalPages(cpu as *mut c_void, 1, std::ptr::null()),
+            cpu as *mut c_void
+        );
         drop(held);
         let _held = touched();
-        let title = std::thread::spawn(move || title_virtual_free(cpu as *mut c_void, 0, MEM_RELEASE));
+        let title =
+            std::thread::spawn(move || title_virtual_free(cpu as *mut c_void, 0, MEM_RELEASE));
         let waited = waits(&title);
         PAUSE_LEAVING.let_on();
         title.join().unwrap();
         assert!(waited);
-        assert!(!leaving().views.keys().any(|at| (cpu..cpu + 2 * PAGE).contains(at)));
+        assert!(
+            !leaving()
+                .views
+                .keys()
+                .any(|at| (cpu..cpu + 2 * PAGE).contains(at))
+        );
         assert_eq!(XMemFreePhysicalPages(2, pages.as_ptr()), 1);
     }
 
@@ -3071,15 +3385,22 @@ mod tests {
             // SAFETY: mapped read-write.
             unsafe { word(pool + k * PAGE).write(90 + k as u64) };
         }
-        assert_eq!(copies(&[(heap as u64, pool as u64, PAGE as u64)]), Some(true));
+        assert_eq!(
+            copies(&[(heap as u64, pool as u64, PAGE as u64)]),
+            Some(true)
+        );
         let _held = PAUSE_MAPPING.hold(heap, 1);
         // SAFETY: the table shows it.
         let toucher = std::thread::spawn(move || unsafe { word(heap).read_volatile() });
         assert!(PAUSE_MAPPING.reached());
-        let changer = std::thread::spawn(move || copies(&[(heap as u64, (pool + PAGE) as u64, PAGE as u64)]));
+        let changer =
+            std::thread::spawn(move || copies(&[(heap as u64, (pool + PAGE) as u64, PAGE as u64)]));
         let said = SLOW.load(Ordering::Relaxed);
         let waited = waits(&changer);
-        assert!(within(|| SLOW.load(Ordering::Relaxed) > said), "a wait that long names itself");
+        assert!(
+            within(|| SLOW.load(Ordering::Relaxed) > said),
+            "a wait that long names itself"
+        );
         PAUSE_MAPPING.let_on();
         assert_eq!(changer.join().unwrap(), Some(true));
         assert!(matches!(toucher.join().unwrap(), 90 | 91));
@@ -3161,9 +3482,14 @@ mod tests {
                 rounds += 1;
             }
             stop.store(true, Ordering::Relaxed);
-            assert!(readers.into_iter().map(|r| r.join().unwrap()).sum::<u64>() > 0 && rounds > 50, "{rounds}");
+            assert!(
+                readers.into_iter().map(|r| r.join().unwrap()).sum::<u64>() > 0 && rounds > 50,
+                "{rounds}"
+            );
             scatter(cpu, &[0; N]);
-            assert!(within(|| (0..N).all(|k| state(cpu + k * PAGE) == MEM_RESERVE)));
+            assert!(within(
+                || (0..N).all(|k| state(cpu + k * PAGE) == MEM_RESERVE)
+            ));
         }
         assert_eq!(XMemFreePhysicalPages(N, pages.as_ptr()), 1);
     }
@@ -3189,7 +3515,8 @@ mod tests {
                 assert!(write_physical(&[*page], 0, &0u64.to_le_bytes()));
             }
             // By the GPU's address: the newest read of each reader.
-            let read: std::sync::Arc<[Mutex<[Option<(u64, u64)>; N]>; 2]> = std::sync::Arc::new([const { Mutex::new([None; N]) }; 2]);
+            let read: std::sync::Arc<[Mutex<[Option<(u64, u64)>; N]>; 2]> =
+                std::sync::Arc::new([const { Mutex::new([None; N]) }; 2]);
             let stop = std::sync::Arc::new(AtomicBool::new(false));
             let readers: Vec<_> = (0..2)
                 .map(|r| {
@@ -3197,7 +3524,11 @@ mod tests {
                     std::thread::spawn(move || {
                         while !stop.load(Ordering::Relaxed) {
                             for k in 0..N {
-                                let asked = victory_gpu::title_memory_asking(gpu + k * PAGE, PAGE, r == 1 && k == 0);
+                                let asked = victory_gpu::title_memory_asking(
+                                    gpu + k * PAGE,
+                                    PAGE,
+                                    r == 1 && k == 0,
+                                );
                                 let seen = through_table(gpu + k * PAGE);
                                 read[r].lock().unwrap()[k] = seen.map(|v| (asked, v));
                             }
@@ -3263,21 +3594,37 @@ mod tests {
                         }
                     }
                     _ => {
-                        assert!(write_physical(&pages[p..p + 1], 0, &(next() as u64 | 1).to_le_bytes()) || rounds == 0);
-                        holds[p] = u64::from_le_bytes(super::super::page_window(&pages[p..p + 1], 0, 8).unwrap().bytes().try_into().unwrap());
+                        assert!(
+                            write_physical(&pages[p..p + 1], 0, &(next() as u64 | 1).to_le_bytes())
+                                || rounds == 0
+                        );
+                        holds[p] = u64::from_le_bytes(
+                            super::super::page_window(&pages[p..p + 1], 0, 8)
+                                .unwrap()
+                                .bytes()
+                                .try_into()
+                                .unwrap(),
+                        );
                         super::super::pages_written(&pages[p..p + 1], 0, 8);
                     }
                 }
                 for k in 0..N {
                     let Some(p) = at_gpu[k] else { continue };
                     for reader in read.iter() {
-                        let Some((asked, value)) = reader.lock().unwrap()[k] else { continue };
+                        let Some((asked, value)) = reader.lock().unwrap()[k] else {
+                            continue;
+                        };
                         if !victory_gpu::title_memory_unchanged(gpu + k * PAGE, PAGE, asked) {
                             changed += 1;
                             continue;
                         }
                         known += 1;
-                        assert_eq!(value, holds[p], "level {level}, round {rounds}: read at {asked} and said to be what is there: {k} shows {p}; cpu {at_cpu:?} gpu {at_gpu:?}; {:?}", &ops[ops.len().saturating_sub(12)..]);
+                        assert_eq!(
+                            value,
+                            holds[p],
+                            "level {level}, round {rounds}: read at {asked} and said to be what is there: {k} shows {p}; cpu {at_cpu:?} gpu {at_gpu:?}; {:?}",
+                            &ops[ops.len().saturating_sub(12)..]
+                        );
                     }
                 }
             }
@@ -3296,7 +3643,10 @@ mod tests {
 
     #[test]
     fn runs_are_pages_side_by_side() {
-        assert_eq!(runs([1, 2, 3, 5, 7, 8].map(|k| k * PAGE).into_iter()), [(PAGE, 3), (5 * PAGE, 1), (7 * PAGE, 2)]);
+        assert_eq!(
+            runs([1, 2, 3, 5, 7, 8].map(|k| k * PAGE).into_iter()),
+            [(PAGE, 3), (5 * PAGE, 1), (7 * PAGE, 2)]
+        );
         assert!(runs(std::iter::empty()).is_empty());
     }
 
@@ -3379,7 +3729,9 @@ mod tests {
                             scope.spawn(|| {
                                 while !stop.load(Ordering::Relaxed) {
                                     let at = Box::new([0u8; 1 << 20]);
-                                    std::hint::black_box(state(std::hint::black_box(&at[..]).as_ptr() as usize));
+                                    std::hint::black_box(state(
+                                        std::hint::black_box(&at[..]).as_ptr() as usize,
+                                    ));
                                     for k in (0..1 << 20).step_by(4096) {
                                         std::hint::black_box(at[k]);
                                     }
@@ -3432,7 +3784,10 @@ mod tests {
                     }
                     stop.store(true, Ordering::Relaxed);
                 });
-                println!("{threads} threads, load {load}: a map {:.2} us, an unmapping {:.2} us (wall time over the pages)", us[0], us[1]);
+                println!(
+                    "{threads} threads, load {load}: a map {:.2} us, an unmapping {:.2} us (wall time over the pages)",
+                    us[0], us[1]
+                );
             }
         }
         scatter(cpu, &vec![0; N]);

@@ -25,7 +25,10 @@ const WAIT_VECTOR: u32 = 0xBF8C_3F70;
 /// MUBUF `op vdata, v1, s[12:15], 0 idxen` (the element index in `v1`, root
 /// constant 0); `op` up to 0xFF (GFX10's bit 7 is bit 25 of the first word).
 const fn mubuf_idx(op: u32, vdata: u8) -> [u32; 2] {
-    [0xE000_2000 | (op >> 7 & 1) << 25 | (op & 0x7F) << 18, 0x8003_0001 | (vdata as u32) << 8]
+    [
+        0xE000_2000 | (op >> 7 & 1) << 25 | (op & 0x7F) << 18,
+        0x8003_0001 | (vdata as u32) << 8,
+    ]
 }
 const LOAD_FORMAT_X: u32 = 0x00;
 const LOAD_D16_X: u32 = 0x80;
@@ -77,7 +80,11 @@ fn run_typed(
     mut check: impl FnMut(&str, u32, u32, &[u32]),
 ) {
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    let devices: &[(&str, bool)] = if warp { &[("hardware", false), ("warp", true)] } else { &[("hardware", false)] };
+    let devices: &[(&str, bool)] = if warp {
+        &[("hardware", false), ("warp", true)]
+    } else {
+        &[("hardware", false)]
+    };
     for &(label, warp) in devices {
         let Ok(host) = Host::new(warp) else {
             eprintln!("no SM 6.6 {label} device; skipped");
@@ -101,7 +108,14 @@ fn run_typed(
                     &pso,
                     &Dispatch {
                         roots: vec![(0, Root::Constants(ud))],
-                        views: &[View::RawUav(1), View::TypedUav { data, format, bytes }],
+                        views: &[
+                            View::RawUav(1),
+                            View::TypedUav {
+                                data,
+                                format,
+                                bytes,
+                            },
+                        ],
                         samplers: &[],
                         groups: [1, 1, 1],
                     },
@@ -122,10 +136,18 @@ const DATA: [u32; 4] = [0x3C00_0001, 0xFFFF_8001, 0x0400_0005, 0x3555_7BFF];
 fn d16_accesses_of_a_float_table_view_move_halves_as_they_are() {
     for half in 0..2u8 {
         let shader = program(&mubuf_idx(LOAD_D16_XYZW, 5), 5 + half);
-        run_typed(&shader, &DATA, DXGI_FORMAT_R16G16B16A16_FLOAT, 8, &[0, 1], true, |backend, index, got, _| {
-            let want = DATA[(2 * index + u32::from(half)) as usize];
-            assert_eq!(got, want, "{backend}: element {index}, dword {half}");
-        });
+        run_typed(
+            &shader,
+            &DATA,
+            DXGI_FORMAT_R16G16B16A16_FLOAT,
+            8,
+            &[0, 1],
+            true,
+            |backend, index, got, _| {
+                let want = DATA[(2 * index + u32::from(half)) as usize];
+                assert_eq!(got, want, "{backend}: element {index}, dword {half}");
+            },
+        );
     }
 }
 
@@ -135,10 +157,18 @@ fn d16_accesses_of_a_float_table_view_move_halves_as_they_are() {
 #[test]
 fn a_plain_load_of_an_integer_table_view_gives_the_integer() {
     let shader = program(&mubuf_idx(LOAD_FORMAT_X, 5), 5);
-    run_typed(&shader, &DATA, DXGI_FORMAT_R16_UINT, 2, &[0, 1, 2, 3, 4], true, |backend, index, got, _| {
-        let want = DATA[(index / 2) as usize] >> (16 * (index % 2)) & 0xFFFF;
-        assert_eq!(got, want, "{backend}: element {index}");
-    });
+    run_typed(
+        &shader,
+        &DATA,
+        DXGI_FORMAT_R16_UINT,
+        2,
+        &[0, 1, 2, 3, 4],
+        true,
+        |backend, index, got, _| {
+            let want = DATA[(index / 2) as usize] >> (16 * (index % 2)) & 0xFFFF;
+            assert_eq!(got, want, "{backend}: element {index}");
+        },
+    );
 }
 
 /// d16 loads and stores of a table view of an integer format, on the
@@ -167,24 +197,55 @@ fn d16_integer_cases(warp: bool) {
     for format in [DXGI_FORMAT_R16G16B16A16_UINT, DXGI_FORMAT_R16G16B16A16_SINT] {
         for half in 0..2u8 {
             let shader = program(&mubuf_idx(LOAD_D16_XYZW, 5), 5 + half);
-            run_typed(&shader, &DATA, format, 8, &[0, 1], warp, |backend, index, got, _| {
-                let want = DATA[(2 * index + u32::from(half)) as usize];
-                assert_eq!(got, want, "{backend}: {format:?} element {index}, dword {half}");
-            });
+            run_typed(
+                &shader,
+                &DATA,
+                format,
+                8,
+                &[0, 1],
+                warp,
+                |backend, index, got, _| {
+                    let want = DATA[(2 * index + u32::from(half)) as usize];
+                    assert_eq!(
+                        got, want,
+                        "{backend}: {format:?} element {index}, dword {half}"
+                    );
+                },
+            );
         }
     }
     let shader = program(&mubuf_idx(LOAD_D16_X, 5), 5);
-    run_typed(&shader, &DATA, DXGI_FORMAT_R16_UINT, 2, &[0, 1, 2, 3, 4], warp, |backend, index, got, _| {
-        let want = DATA[(index / 2) as usize] >> (16 * (index % 2)) & 0xFFFF;
-        assert_eq!(got, want, "{backend}: R16_UINT d16_x element {index}");
-    });
+    run_typed(
+        &shader,
+        &DATA,
+        DXGI_FORMAT_R16_UINT,
+        2,
+        &[0, 1, 2, 3, 4],
+        warp,
+        |backend, index, got, _| {
+            let want = DATA[(index / 2) as usize] >> (16 * (index % 2)) & 0xFFFF;
+            assert_eq!(got, want, "{backend}: R16_UINT d16_x element {index}");
+        },
+    );
     // Element 0 loaded and stored to element 1.
     let mut body = mubuf_idx(LOAD_D16_XYZW, 5).to_vec();
     body.push(WAIT_VECTOR);
     body.push(0x7E02_0281); // v_mov_b32 v1, 1
     body.extend(mubuf_idx(STORE_D16_XYZW, 5));
     let shader = program(&body, 5);
-    run_typed(&shader, &DATA, DXGI_FORMAT_R16G16B16A16_UINT, 8, &[0], warp, |backend, _, _, after| {
-        assert_eq!(after, [DATA[0], DATA[1], DATA[0], DATA[1]], "{backend}: the copy");
-    });
+    run_typed(
+        &shader,
+        &DATA,
+        DXGI_FORMAT_R16G16B16A16_UINT,
+        8,
+        &[0],
+        warp,
+        |backend, _, _, after| {
+            assert_eq!(
+                after,
+                [DATA[0], DATA[1], DATA[0], DATA[1]],
+                "{backend}: the copy"
+            );
+        },
+    );
 }

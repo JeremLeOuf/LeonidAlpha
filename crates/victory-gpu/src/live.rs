@@ -18,7 +18,12 @@ pub(crate) struct LiveBool {
 
 impl LiveBool {
     pub(crate) const fn new(name: &'static str, init: fn() -> bool) -> LiveBool {
-        LiveBool { name, init, state: AtomicU8::new(0), start: AtomicU8::new(0) }
+        LiveBool {
+            name,
+            init,
+            state: AtomicU8::new(0),
+            start: AtomicU8::new(0),
+        }
     }
 
     fn begin(&self) -> u8 {
@@ -70,13 +75,22 @@ const UNREAD: u64 = u64::MAX;
 
 impl LiveF32 {
     pub(crate) const fn new(name: &'static str, init: fn() -> f32) -> LiveF32 {
-        LiveF32 { name, init, bits: AtomicU64::new(UNREAD), start: AtomicU64::new(UNREAD) }
+        LiveF32 {
+            name,
+            init,
+            bits: AtomicU64::new(UNREAD),
+            start: AtomicU64::new(UNREAD),
+        }
     }
 
     fn begin(&self) -> u64 {
         let at_start = u64::from((self.init)().to_bits());
-        let _ = self.start.compare_exchange(UNREAD, at_start, Relaxed, Relaxed);
-        let _ = self.bits.compare_exchange(UNREAD, at_start, Relaxed, Relaxed);
+        let _ = self
+            .start
+            .compare_exchange(UNREAD, at_start, Relaxed, Relaxed);
+        let _ = self
+            .bits
+            .compare_exchange(UNREAD, at_start, Relaxed, Relaxed);
         self.bits.load(Relaxed)
     }
 
@@ -108,7 +122,12 @@ impl LiveF32 {
 }
 
 fn env_f32(name: &str) -> Option<f32> {
-    std::env::var(name).ok()?.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+    std::env::var(name)
+        .ok()?
+        .trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|v| v.is_finite())
 }
 
 /// The stand-in's level for the indirect light (`crate::ambient`): the
@@ -135,12 +154,17 @@ pub(crate) static AMBIENT_CAMERA: LiveBool = LiveBool::new("VICTORY_AMBIENT_CAME
 /// The creases' shade is on.
 pub(crate) static AMBIENT_SHADED: LiveBool = LiveBool::new("VICTORY_AMBIENT_SHADE on", || true);
 /// The creases' shade: strength and radius in metres (`VICTORY_AMBIENT_SHADE`).
-pub(crate) static AMBIENT_STRENGTH: LiveF32 = LiveF32::new("VICTORY_AMBIENT_SHADE strength", || shade_set()[0]);
-pub(crate) static AMBIENT_RADIUS: LiveF32 = LiveF32::new("VICTORY_AMBIENT_SHADE radius", || shade_set()[1]);
+pub(crate) static AMBIENT_STRENGTH: LiveF32 =
+    LiveF32::new("VICTORY_AMBIENT_SHADE strength", || shade_set()[0]);
+pub(crate) static AMBIENT_RADIUS: LiveF32 =
+    LiveF32::new("VICTORY_AMBIENT_SHADE radius", || shade_set()[1]);
 /// The most the air scatters, as a multiple of the light around (0: what the
 /// title has; `VICTORY_AMBIENT_AIR`).
-pub(crate) static AMBIENT_AIR: LiveF32 =
-    LiveF32::new("VICTORY_AMBIENT_AIR", || env_f32("VICTORY_AMBIENT_AIR").filter(|v| *v > 0.0).unwrap_or(0.0));
+pub(crate) static AMBIENT_AIR: LiveF32 = LiveF32::new("VICTORY_AMBIENT_AIR", || {
+    env_f32("VICTORY_AMBIENT_AIR")
+        .filter(|v| *v > 0.0)
+        .unwrap_or(0.0)
+});
 /// The most the alpha light froxels hold indoors (glass, smoke, particles and
 /// haze), as a multiple of the light around (`VICTORY_AMBIENT_ALPHA`, default 2;
 /// `0` or `off`: what the title has).
@@ -158,30 +182,37 @@ fn alpha_at_start() -> f32 {
 /// How fast the slow mean of the light around follows (time constant in ms;
 /// 0: 0.04 of the way a frame) and the factor of a change taken at once
 /// (`VICTORY_AMBIENT_SETTLE=<ms>,<jump>`).
-pub(crate) static AMBIENT_SETTLE_MS: LiveF32 = LiveF32::new("VICTORY_AMBIENT_SETTLE ms", || settle_set()[0]);
-pub(crate) static AMBIENT_JUMP: LiveF32 = LiveF32::new("VICTORY_AMBIENT_SETTLE jump", || settle_set()[1]);
+pub(crate) static AMBIENT_SETTLE_MS: LiveF32 =
+    LiveF32::new("VICTORY_AMBIENT_SETTLE ms", || settle_set()[0]);
+pub(crate) static AMBIENT_JUMP: LiveF32 =
+    LiveF32::new("VICTORY_AMBIENT_SETTLE jump", || settle_set()[1]);
 
 /// The reflections' stand-in (`crate::ambient`, `VICTORY_REFLECT_STANDIN`):
 /// the estimate's share (0: the title's reflections), the most a pixel
 /// reflects as a multiple of it (`VICTORY_REFLECT_STANDIN_MOST`, 2) and the
 /// least (`VICTORY_REFLECT_STANDIN_LEAST`, 0).
-pub(crate) static REFLECT_LEVEL: LiveF32 = LiveF32::new("VICTORY_REFLECT_STANDIN", reflect_at_start);
+pub(crate) static REFLECT_LEVEL: LiveF32 =
+    LiveF32::new("VICTORY_REFLECT_STANDIN", reflect_at_start);
 /// The glass reflections' stand-in (`crate::ambient`, `VICTORY_REFLECT_GLASS`,
 /// on by default at 1; `0` or `off`: off; shares limit/floor/sky-lit test with
 /// opaque).
-pub(crate) static REFLECT_GLASS: LiveF32 = LiveF32::new("VICTORY_REFLECT_GLASS", glass_reflect_at_start);
+pub(crate) static REFLECT_GLASS: LiveF32 =
+    LiveF32::new("VICTORY_REFLECT_GLASS", glass_reflect_at_start);
 /// The water reflections' stand-in (`crate::ambient`, `VICTORY_REFLECT_WATER`,
 /// on by default at 1; `0` or `off`: off; shares limit/floor/sky-lit test with
 /// opaque).
-pub(crate) static REFLECT_WATER: LiveF32 = LiveF32::new("VICTORY_REFLECT_WATER", water_reflect_at_start);
+pub(crate) static REFLECT_WATER: LiveF32 =
+    LiveF32::new("VICTORY_REFLECT_WATER", water_reflect_at_start);
 /// Post-`CS_RayMiss` reflection bound (`crate::ambient`, `VICTORY_REFLECT_RAYMISS`,
 /// on by default at 1; `0` or `off`: off; bounds missed rays at half-res before
 /// spatial/temporal denoising using the ray's own packed direction).
-pub(crate) static REFLECT_RAYMISS: LiveF32 = LiveF32::new("VICTORY_REFLECT_RAYMISS", raymiss_reflect_at_start);
+pub(crate) static REFLECT_RAYMISS: LiveF32 =
+    LiveF32::new("VICTORY_REFLECT_RAYMISS", raymiss_reflect_at_start);
 /// Secondary views' ambient stand-in (`crate::ambient`, `VICTORY_AMBIENT_SECONDARY`,
 /// on by default at 1; `0` or `off`: off; pause menu, wardrobe, and mirrors via
 /// `CS_ApplyProbeIrradiance`).
-pub(crate) static AMBIENT_SECONDARY: LiveF32 = LiveF32::new("VICTORY_AMBIENT_SECONDARY", secondary_at_start);
+pub(crate) static AMBIENT_SECONDARY: LiveF32 =
+    LiveF32::new("VICTORY_AMBIENT_SECONDARY", secondary_at_start);
 /// Off-screen local light gathering (`crate::ambient`, `VICTORY_AMBIENT_LIGHTS`,
 /// on by default at 1; `0` or `off`: off; injects nearby behind-camera lamps and
 /// signs from the title's uploaded light list into the ambient estimate).
@@ -197,10 +228,14 @@ pub(crate) static PARTICLE_DEPTH: LiveBool = LiveBool::new("VICTORY_PARTICLE_DEP
     std::env::var("VICTORY_PARTICLE_DEPTH").map_or(true, |v| !matches!(v.trim(), "0" | "off"))
 });
 pub(crate) static REFLECT_MOST: LiveF32 = LiveF32::new("VICTORY_REFLECT_STANDIN_MOST", || {
-    env_f32("VICTORY_REFLECT_STANDIN_MOST").filter(|v| *v >= 0.0).unwrap_or(2.0)
+    env_f32("VICTORY_REFLECT_STANDIN_MOST")
+        .filter(|v| *v >= 0.0)
+        .unwrap_or(2.0)
 });
 pub(crate) static REFLECT_LEAST: LiveF32 = LiveF32::new("VICTORY_REFLECT_STANDIN_LEAST", || {
-    env_f32("VICTORY_REFLECT_STANDIN_LEAST").filter(|v| *v >= 0.0).unwrap_or(0.0)
+    env_f32("VICTORY_REFLECT_STANDIN_LEAST")
+        .filter(|v| *v >= 0.0)
+        .unwrap_or(0.0)
 });
 /// The reflections' stand-in counts a view as out of doors (where the
 /// title's reflections stay) only where the title's own diffuse light is
@@ -213,9 +248,11 @@ pub(crate) static REFLECT_SKYLIT: LiveBool = LiveBool::new("VICTORY_REFLECT_SKYL
 /// Reflections and alpha froxels evaluate the outdoors/sky-lit gate per place
 /// from the smoothed local title diffuse light (`crate::ambient`,
 /// `VICTORY_AMBIENT_LOCAL_GATE`; on, `0` or `off`: whole-view median as before).
-pub(crate) static AMBIENT_LOCAL_GATE: LiveBool = LiveBool::new("VICTORY_AMBIENT_LOCAL_GATE", || {
-    std::env::var("VICTORY_AMBIENT_LOCAL_GATE").map_or(true, |v| !matches!(v.trim(), "0" | "off"))
-});
+pub(crate) static AMBIENT_LOCAL_GATE: LiveBool =
+    LiveBool::new("VICTORY_AMBIENT_LOCAL_GATE", || {
+        std::env::var("VICTORY_AMBIENT_LOCAL_GATE")
+            .map_or(true, |v| !matches!(v.trim(), "0" | "off"))
+    });
 
 #[cfg(windows)]
 fn reflect_at_start() -> f32 {
@@ -294,34 +331,51 @@ fn shade_set() -> [f32; 2] {
 fn settle_set() -> [f32; 2] {
     let set = std::env::var("VICTORY_AMBIENT_SETTLE").unwrap_or_else(|_| "250,3".to_owned());
     let mut parts = set.split(',').map(|p| p.trim().parse::<f32>().ok());
-    let ms = parts.next().flatten().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(0.0);
-    let jump = parts.next().flatten().filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(3.0);
+    let ms = parts
+        .next()
+        .flatten()
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(0.0);
+    let jump = parts
+        .next()
+        .flatten()
+        .filter(|v| v.is_finite() && *v >= 0.0)
+        .unwrap_or(3.0);
     [ms, jump]
 }
 
 /// Our frame clock's interval in place of the title's (`crate::frame`,
 /// `VICTORY_FRAME_INTERVAL_MS`): whether it is used, and the milliseconds.
 pub(crate) static FRAME_INTERVAL_SET: LiveBool =
-    LiveBool::new("VICTORY_FRAME_INTERVAL_MS set", || crate::frame::asked().is_some());
+    LiveBool::new("VICTORY_FRAME_INTERVAL_MS set", || {
+        crate::frame::asked().is_some()
+    });
 pub(crate) static FRAME_INTERVAL_MS: LiveF32 = LiveF32::new("VICTORY_FRAME_INTERVAL_MS", || {
     crate::frame::asked().map_or(33.333, |d| d.as_secs_f32() * 1000.0)
 });
 /// The waiting for host pipelines allowed per title frame
 /// (`crate::pipeline` make, `VICTORY_PIPELINE_WAIT_MS`).
 pub(crate) static PIPELINE_WAIT_MS: LiveF32 = LiveF32::new("VICTORY_PIPELINE_WAIT_MS", || {
-    let millis = std::env::var("VICTORY_PIPELINE_WAIT_MS").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(500);
+    let millis = std::env::var("VICTORY_PIPELINE_WAIT_MS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .unwrap_or(500);
     tracing::info!(millis, "host pipeline wait budget per frame");
     millis as f32
 });
 /// Texture refreshes (`crate::texture`): not waiting for the runtime's
 /// remapping, and hot textures.
-pub(crate) static TEXTURE_NO_WAIT: LiveBool =
-    LiveBool::new("VICTORY_TEXTURE_NO_WAIT", || std::env::var_os("VICTORY_TEXTURE_NO_WAIT").is_some_and(|v| v == "1"));
-pub(crate) static TEXTURE_HOT: LiveBool =
-    LiveBool::new("VICTORY_TEXTURE_HOT", || std::env::var_os("VICTORY_TEXTURE_HOT").is_none_or(|v| v != "0"));
+pub(crate) static TEXTURE_NO_WAIT: LiveBool = LiveBool::new("VICTORY_TEXTURE_NO_WAIT", || {
+    std::env::var_os("VICTORY_TEXTURE_NO_WAIT").is_some_and(|v| v == "1")
+});
+pub(crate) static TEXTURE_HOT: LiveBool = LiveBool::new("VICTORY_TEXTURE_HOT", || {
+    std::env::var_os("VICTORY_TEXTURE_HOT").is_none_or(|v| v != "0")
+});
 /// The overlay's size (`VICTORY_OVERLAY_SCALE`).
 pub(crate) static OVERLAY_SCALE: LiveF32 = LiveF32::new("VICTORY_OVERLAY_SCALE", || {
-    env_f32("VICTORY_OVERLAY_SCALE").filter(|v| (0.25..=4.0).contains(v)).unwrap_or(1.0)
+    env_f32("VICTORY_OVERLAY_SCALE")
+        .filter(|v| (0.25..=4.0).contains(v))
+        .unwrap_or(1.0)
 });
 
 /// The startup card (`VICTORY_STARTUP_CARD` if set; else what the menu
@@ -343,7 +397,8 @@ fn startup_card_changed() {
 /// swap chain is FFX's (made at the start when asked for and the DLL is
 /// there); otherwise a change applies at the next start. Saved when changed
 /// in the menu.
-pub(crate) static FRAMEGEN: LiveBool = LiveBool::new("VICTORY_FSR_FRAMEGEN", crate::framegen::asked);
+pub(crate) static FRAMEGEN: LiveBool =
+    LiveBool::new("VICTORY_FSR_FRAMEGEN", crate::framegen::asked);
 
 fn framegen_changed() {
     crate::overlay::save("fsr_framegen", if FRAMEGEN.get() { "1" } else { "0" });
@@ -351,9 +406,11 @@ fn framegen_changed() {
 
 /// The menu's Cheats tab (`VICTORY_CHEATS` if set; else what the menu saved
 /// last; off by default). Saved when changed in the menu.
-pub(crate) static CHEATS: LiveBool = LiveBool::new("VICTORY_CHEATS", || match std::env::var_os("VICTORY_CHEATS") {
-    Some(v) => v != "0",
-    None => crate::overlay::saved("cheats").is_some_and(|v| v == "1"),
+pub(crate) static CHEATS: LiveBool = LiveBool::new("VICTORY_CHEATS", || {
+    match std::env::var_os("VICTORY_CHEATS") {
+        Some(v) => v != "0",
+        None => crate::overlay::saved("cheats").is_some_and(|v| v == "1"),
+    }
 });
 
 fn cheats_changed() {
@@ -365,7 +422,13 @@ pub(crate) enum Kind {
     Bool(&'static LiveBool),
     /// With its range, the decimals shown and its unit ("ms", "×", "m"; ""
     /// for none).
-    Number { value: &'static LiveF32, min: f32, max: f32, decimals: usize, unit: &'static str },
+    Number {
+        value: &'static LiveF32,
+        min: f32,
+        max: f32,
+        decimals: usize,
+        unit: &'static str,
+    },
 }
 
 /// A switch the menu can change.
@@ -412,8 +475,20 @@ fn frame_interval_changed() {
     crate::frame::interval_changed();
 }
 
-const fn number(value: &'static LiveF32, min: f32, max: f32, decimals: usize, unit: &'static str) -> Kind {
-    Kind::Number { value, min, max, decimals, unit }
+const fn number(
+    value: &'static LiveF32,
+    min: f32,
+    max: f32,
+    decimals: usize,
+    unit: &'static str,
+) -> Kind {
+    Kind::Number {
+        value,
+        min,
+        max,
+        decimals,
+        unit,
+    }
 }
 
 /// The switches the menu can change, in the order shown.

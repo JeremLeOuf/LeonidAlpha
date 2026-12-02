@@ -240,19 +240,47 @@ pub(crate) fn role(container: &[u8]) -> Option<Role> {
     } else if has(b"CS_CollisionRaytraced") {
         Some(Role::Particle)
     } else if has(b"CS_TemporalResolve2_Opaque") {
-        Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED, depth: REFLECT_DEPTH }))
+        Some(Role::Reflect(ReflectKind {
+            target: ReflectTarget::Opaque,
+            slots: REFLECTED,
+            depth: REFLECT_DEPTH,
+        }))
     } else if has(b"CS_TemporalResolve1_Opaque") {
-        Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED_1, depth: REFLECT_DEPTH }))
+        Some(Role::Reflect(ReflectKind {
+            target: ReflectTarget::Opaque,
+            slots: REFLECTED_1,
+            depth: REFLECT_DEPTH,
+        }))
     } else if has(b"CS_TemporalResolveOpaque") {
-        Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED_PLAIN, depth: REFLECT_DEPTH }))
+        Some(Role::Reflect(ReflectKind {
+            target: ReflectTarget::Opaque,
+            slots: REFLECTED_PLAIN,
+            depth: REFLECT_DEPTH,
+        }))
     } else if has(b"CS_TemporalResolve1_Alpha") {
-        Some(Role::Reflect(ReflectKind { target: ReflectTarget::Glass, slots: REFLECTED_1, depth: REFLECT_DEPTH }))
+        Some(Role::Reflect(ReflectKind {
+            target: ReflectTarget::Glass,
+            slots: REFLECTED_1,
+            depth: REFLECT_DEPTH,
+        }))
     } else if has(b"CS_TemporalResolve2_Water") {
-        Some(Role::Reflect(ReflectKind { target: ReflectTarget::Water, slots: REFLECTED, depth: WATER_DEPTH }))
+        Some(Role::Reflect(ReflectKind {
+            target: ReflectTarget::Water,
+            slots: REFLECTED,
+            depth: WATER_DEPTH,
+        }))
     } else if has(b"CS_TemporalResolve1_Water") {
-        Some(Role::Reflect(ReflectKind { target: ReflectTarget::Water, slots: REFLECTED_1, depth: WATER_DEPTH }))
+        Some(Role::Reflect(ReflectKind {
+            target: ReflectTarget::Water,
+            slots: REFLECTED_1,
+            depth: WATER_DEPTH,
+        }))
     } else if has(b"CS_TemporalResolveWater") {
-        Some(Role::Reflect(ReflectKind { target: ReflectTarget::Water, slots: REFLECTED_WATER_PLAIN, depth: WATER_DEPTH }))
+        Some(Role::Reflect(ReflectKind {
+            target: ReflectTarget::Water,
+            slots: REFLECTED_WATER_PLAIN,
+            depth: WATER_DEPTH,
+        }))
     } else {
         None
     }
@@ -370,7 +398,13 @@ fn camera_frame_from_view(bytes: &[u8]) -> Option<CameraFrame> {
     let right = norm([w(4) / tan_x, w(7) / tan_x, w(10) / tan_x])?;
     let up = norm([w(5) / tan_y, w(8) / tan_y, w(11) / tan_y])?;
     let forward = norm([w(6), w(9), w(12)])?;
-    let cross = |a: [f32; 3], b: [f32; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let cross = |a: [f32; 3], b: [f32; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
     let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let p = |base: usize| ([w(base), w(base + 1), w(base + 2)], w(base + 3));
     let (n0, d0) = p(40);
@@ -392,7 +426,16 @@ fn camera_frame_from_view(bytes: &[u8]) -> Option<CameraFrame> {
     if !pos.into_iter().all(f32::is_finite) || (dot(n3, pos) + d3).abs() > 0.05 {
         return None;
     }
-    Some(CameraFrame { pos, right, up, forward, tan_x, tan_y, near, far })
+    Some(CameraFrame {
+        pos,
+        right,
+        up,
+        forward,
+        tan_x,
+        tan_y,
+        near,
+        far,
+    })
 }
 
 /// Extracts `[near, tan_y]` from the title's 288-byte view constants buffer
@@ -403,13 +446,18 @@ pub(crate) fn camera_from_view(bytes: &[u8]) -> Option<[f32; 2]> {
     if bytes.len() < 60 {
         return None;
     }
-    let word = |i: usize| -> Option<f32> { Some(f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().ok()?)) };
+    let word = |i: usize| -> Option<f32> {
+        Some(f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().ok()?))
+    };
     let tan_x = word(0)?;
     let tan_y = word(1)?;
     let proj_a = word(2)?;
     let near = word(13)?;
     let far = word(14)?;
-    if ![tan_x, tan_y, proj_a, near, far].into_iter().all(f32::is_finite) {
+    if ![tan_x, tan_y, proj_a, near, far]
+        .into_iter()
+        .all(f32::is_finite)
+    {
         return None;
     }
     if !(0.01..10.0).contains(&tan_x) || !(0.01..10.0).contains(&tan_y) {
@@ -434,7 +482,12 @@ enum Set {
 
 fn parse(set: &str) -> Set {
     let set = set.trim();
-    let number = |t: &str| t.trim().parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0);
+    let number = |t: &str| {
+        t.trim()
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0)
+    };
     match set.strip_prefix("constant:") {
         Some(level) => number(level).map_or(Set::Off, Set::Constant),
         None => number(set).map_or(Set::Off, Set::Estimate),
@@ -462,7 +515,11 @@ fn reflect_parse(set: Option<&str>) -> f32 {
     match set.map(str::trim) {
         None | Some("") => REFLECT_DEFAULT,
         Some("on") => 1.0,
-        Some(v) => v.parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(0.0),
+        Some(v) => v
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(0.0),
     }
 }
 
@@ -474,7 +531,11 @@ const REFLECT_DEFAULT: f32 = 1.0;
 /// Whether the reflections' stand-in acts now: the estimate is on and the
 /// menu's level is above 0.
 fn reflect_level() -> f32 {
-    if matches!(set(), Set::Estimate(_)) { crate::live::REFLECT_LEVEL.get().max(0.0) } else { 0.0 }
+    if matches!(set(), Set::Estimate(_)) {
+        crate::live::REFLECT_LEVEL.get().max(0.0)
+    } else {
+        0.0
+    }
 }
 
 /// The glass reflections' stand-in for the run's start (`VICTORY_REFLECT_GLASS`):
@@ -492,11 +553,19 @@ pub(crate) fn water_reflect_at_start() -> f32 {
 }
 
 fn glass_reflect_level() -> f32 {
-    if matches!(set(), Set::Estimate(_)) { crate::live::REFLECT_GLASS.get().max(0.0) } else { 0.0 }
+    if matches!(set(), Set::Estimate(_)) {
+        crate::live::REFLECT_GLASS.get().max(0.0)
+    } else {
+        0.0
+    }
 }
 
 fn water_reflect_level() -> f32 {
-    if matches!(set(), Set::Estimate(_)) { crate::live::REFLECT_WATER.get().max(0.0) } else { 0.0 }
+    if matches!(set(), Set::Estimate(_)) {
+        crate::live::REFLECT_WATER.get().max(0.0)
+    } else {
+        0.0
+    }
 }
 
 /// The post-`CS_RayMiss` reflection bound's share for the run's start
@@ -507,7 +576,11 @@ pub(crate) fn raymiss_reflect_at_start() -> f32 {
 }
 
 fn raymiss_reflect_level() -> f32 {
-    if matches!(set(), Set::Estimate(_)) { crate::live::REFLECT_RAYMISS.get().max(0.0) } else { 0.0 }
+    if matches!(set(), Set::Estimate(_)) {
+        crate::live::REFLECT_RAYMISS.get().max(0.0)
+    } else {
+        0.0
+    }
 }
 
 /// The secondary views' ambient stand-in for the run's start
@@ -529,7 +602,11 @@ pub(crate) fn lights_at_start() -> f32 {
 }
 
 fn lights_level() -> f32 {
-    if matches!(set(), Set::Estimate(_)) { crate::live::AMBIENT_LIGHTS.get().max(0.0) } else { 0.0 }
+    if matches!(set(), Set::Estimate(_)) {
+        crate::live::AMBIENT_LIGHTS.get().max(0.0)
+    } else {
+        0.0
+    }
 }
 
 fn laser_depth_on() -> bool {
@@ -555,14 +632,22 @@ fn alpha_parse(set: Option<&str>) -> f32 {
     match set.map(str::trim) {
         None | Some("") | Some("on") => ALPHA_DEFAULT,
         Some("0") | Some("off") => 0.0,
-        Some(v) => v.parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(0.0),
+        Some(v) => v
+            .parse::<f32>()
+            .ok()
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(0.0),
     }
 }
 
 /// Whether the alpha froxels' stand-in acts now: the estimate is on and the
 /// menu's bound multiple is above 0.
 fn alpha_limit() -> f32 {
-    if matches!(set(), Set::Estimate(_)) { crate::live::AMBIENT_ALPHA.get().max(0.0) } else { 0.0 }
+    if matches!(set(), Set::Estimate(_)) {
+        crate::live::AMBIENT_ALPHA.get().max(0.0)
+    } else {
+        0.0
+    }
 }
 
 /// The stand-in's level for the run's start: the estimate's share or the
@@ -586,8 +671,12 @@ pub(crate) fn level_at_start() -> f32 {
 mod live {
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F6, VK_F7, VK_F8, VK_F9};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VK_F6, VK_F7, VK_F8, VK_F9,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId,
+    };
 
     use crate::live::{AMBIENT_LEVEL, AMBIENT_SHADED, AMBIENT_STRENGTH};
 
@@ -609,14 +698,22 @@ mod live {
 
     /// The creases' shade strength to use now.
     pub(super) fn strength() -> f32 {
-        if AMBIENT_SHADED.get() { AMBIENT_STRENGTH.get() } else { 0.0 }
+        if AMBIENT_SHADED.get() {
+            AMBIENT_STRENGTH.get()
+        } else {
+            0.0
+        }
     }
 
     /// Looks at the keys at most every 50 ms; a key acts when pressed.
     fn poll() {
         let now = crate::host::coarse_ms();
         let last = LOOKED.load(Relaxed);
-        if now < last + 50 || LOOKED.compare_exchange(last, now, Relaxed, Relaxed).is_err() {
+        if now < last + 50
+            || LOOKED
+                .compare_exchange(last, now, Relaxed, Relaxed)
+                .is_err()
+        {
             return;
         }
         let mut process = 0;
@@ -636,7 +733,10 @@ mod live {
                     let step = if i == 0 { -0.1 } else { 0.1 };
                     let to = ((level + step) * 10.0).round().clamp(0.0, 30.0) / 10.0;
                     AMBIENT_LEVEL.store(to);
-                    tracing::info!(level = to, "ambient: the stand-in's level (F6 lower, F7 higher)");
+                    tracing::info!(
+                        level = to,
+                        "ambient: the stand-in's level (F6 lower, F7 higher)"
+                    );
                 }
                 2 => {
                     let shaded = !AMBIENT_SHADED.get();
@@ -645,7 +745,10 @@ mod live {
                 }
                 _ => {
                     reset();
-                    tracing::info!(level = AMBIENT_LEVEL.get(), "ambient: back to what the run started with (F9)");
+                    tracing::info!(
+                        level = AMBIENT_LEVEL.get(),
+                        "ambient: back to what the run started with (F9)"
+                    );
                 }
             }
         }
@@ -655,11 +758,13 @@ mod live {
     /// button).
     pub(crate) fn reset() {
         use crate::live::{
-            AMBIENT_AIR, AMBIENT_ALPHA, AMBIENT_CAMERA, AMBIENT_JUMP, AMBIENT_LIGHTS, AMBIENT_LOCAL_GATE,
-            AMBIENT_RADIUS, AMBIENT_SECONDARY, AMBIENT_SETTLE_MS, LASER_DEPTH, PARTICLE_DEPTH,
+            AMBIENT_AIR, AMBIENT_ALPHA, AMBIENT_CAMERA, AMBIENT_JUMP, AMBIENT_LIGHTS,
+            AMBIENT_LOCAL_GATE, AMBIENT_RADIUS, AMBIENT_SECONDARY, AMBIENT_SETTLE_MS, LASER_DEPTH,
+            PARTICLE_DEPTH,
         };
         use crate::live::{
-            REFLECT_GLASS, REFLECT_LEAST, REFLECT_LEVEL, REFLECT_MOST, REFLECT_RAYMISS, REFLECT_SKYLIT, REFLECT_WATER,
+            REFLECT_GLASS, REFLECT_LEAST, REFLECT_LEVEL, REFLECT_MOST, REFLECT_RAYMISS,
+            REFLECT_SKYLIT, REFLECT_WATER,
         };
         AMBIENT_LEVEL.store(AMBIENT_LEVEL.start());
         AMBIENT_SHADED.store(AMBIENT_SHADED.start());
@@ -777,7 +882,10 @@ fn frame_ms(role: Role) -> f32 {
 /// Strength (0 with the shade off) and radius of the creases' shade, as the
 /// menu and the keys have them (`VICTORY_AMBIENT_SHADE` at first).
 fn shade() -> [f32; 2] {
-    [live::strength(), crate::live::AMBIENT_RADIUS.get().max(0.01)]
+    [
+        live::strength(),
+        crate::live::AMBIENT_RADIUS.get().max(0.01),
+    ]
 }
 
 const SOURCE: &str = r#"
@@ -2691,14 +2799,18 @@ fn pipelines_from<const N: usize>(
             }
             let desc = D3D12_COMPUTE_PIPELINE_STATE_DESC {
                 pRootSignature: std::mem::transmute_copy(&root),
-                CS: D3D12_SHADER_BYTECODE { pShaderBytecode: code.as_ptr().cast(), BytecodeLength: code.len() },
+                CS: D3D12_SHADER_BYTECODE {
+                    pShaderBytecode: code.as_ptr().cast(),
+                    BytecodeLength: code.len(),
+                },
                 ..Default::default()
             };
             made.push(device.CreateComputePipelineState(&desc)?);
         }
     }
     let root = root.ok_or_else(windows::core::Error::empty)?;
-    let made: [ID3D12PipelineState; N] = made.try_into().map_err(|_| windows::core::Error::empty())?;
+    let made: [ID3D12PipelineState; N] =
+        made.try_into().map_err(|_| windows::core::Error::empty())?;
     Ok((root, made))
 }
 
@@ -2717,8 +2829,13 @@ fn pipelines<const N: usize>(
 #[cfg_attr(not(feature = "diagnostics"), allow(dead_code))]
 pub(crate) fn reflect_pipelines(
     device: &ID3D12Device,
-) -> windows::core::Result<(ID3D12RootSignature, ID3D12PipelineState, ID3D12PipelineState)> {
-    let (root, [sky, mirror]) = pipelines(device, [("SKY", s!("sky_share")), ("MIRROR", s!("mirror"))])?;
+) -> windows::core::Result<(
+    ID3D12RootSignature,
+    ID3D12PipelineState,
+    ID3D12PipelineState,
+)> {
+    let (root, [sky, mirror]) =
+        pipelines(device, [("SKY", s!("sky_share")), ("MIRROR", s!("mirror"))])?;
     Ok((root, sky, mirror))
 }
 
@@ -2732,15 +2849,18 @@ pub(crate) fn reflect_pipelines(
 pub(crate) fn ambient_pipelines(
     device: &ID3D12Device,
 ) -> windows::core::Result<(ID3D12RootSignature, [ID3D12PipelineState; 7])> {
-    pipelines(device, [
-        ("KEEP", s!("keep")),
-        ("KEEP", s!("mean")),
-        ("PLACE", s!("place")),
-        ("GATHER", s!("gather")),
-        ("TITLE", s!("tally")),
-        ("TITLE", s!("typical")),
-        ("RAISE", s!("raise")),
-    ])
+    pipelines(
+        device,
+        [
+            ("KEEP", s!("keep")),
+            ("KEEP", s!("mean")),
+            ("PLACE", s!("place")),
+            ("GATHER", s!("gather")),
+            ("TITLE", s!("tally")),
+            ("TITLE", s!("typical")),
+            ("RAISE", s!("raise")),
+        ],
+    )
 }
 
 /// Where the title's own light (its median, `f32`) and the number of places
@@ -2790,7 +2910,10 @@ pub(crate) fn reflect_words_gated(
     } else {
         -2.0
     };
-    for (to, v) in words.iter_mut().zip([level, gate, 0.0, 1.0, camera[0], camera[1]]) {
+    for (to, v) in words
+        .iter_mut()
+        .zip([level, gate, 0.0, 1.0, camera[0], camera[1]])
+    {
         *to = v.to_bits();
     }
     words[6] = size[0];
@@ -2802,37 +2925,75 @@ pub(crate) fn reflect_words_gated(
     words
 }
 
-fn make(device: &ID3D12Device, buffer: impl Fn(u64) -> Option<ID3D12Resource>) -> windows::core::Result<Pass> {
-    let (root, [keep, mean, place, gather, tally, typical, raise, air, alpha, sky_bands, sky_local, probe, mirror]) = pipelines(device, [
-        ("KEEP", s!("keep")),
-        ("KEEP", s!("mean")),
-        ("PLACE", s!("place")),
-        ("GATHER", s!("gather")),
-        ("TITLE", s!("tally")),
-        ("TITLE", s!("typical")),
-        ("RAISE", s!("raise")),
-        ("AIR", s!("clear_air")),
-        ("ALPHA", s!("bound_alpha")),
-        ("SKY", s!("sky_bands")),
-        ("SKY", s!("sky_local")),
-        ("SKY", s!("sample_probe")),
-        ("MIRROR", s!("mirror")),
-    ])?;
+fn make(
+    device: &ID3D12Device,
+    buffer: impl Fn(u64) -> Option<ID3D12Resource>,
+) -> windows::core::Result<Pass> {
+    let (
+        root,
+        [
+            keep,
+            mean,
+            place,
+            gather,
+            tally,
+            typical,
+            raise,
+            air,
+            alpha,
+            sky_bands,
+            sky_local,
+            probe,
+            mirror,
+        ],
+    ) = pipelines(
+        device,
+        [
+            ("KEEP", s!("keep")),
+            ("KEEP", s!("mean")),
+            ("PLACE", s!("place")),
+            ("GATHER", s!("gather")),
+            ("TITLE", s!("tally")),
+            ("TITLE", s!("typical")),
+            ("RAISE", s!("raise")),
+            ("AIR", s!("clear_air")),
+            ("ALPHA", s!("bound_alpha")),
+            ("SKY", s!("sky_bands")),
+            ("SKY", s!("sky_local")),
+            ("SKY", s!("sample_probe")),
+            ("MIRROR", s!("mirror")),
+        ],
+    )?;
     let (
         ext_root,
-        [raymiss, tally_raw, secondary_u32, secondary_f32, secondary_f16, lights, add_lights, cache_depth, laser, particle],
-    ) = pipelines_from(device, SOURCE_EXT, [
-        ("RAYMISS", s!("bound_raymiss")),
-        ("TALLY_RAW", s!("tally_raw")),
-        ("SECONDARY_U32", s!("secondary_u32")),
-        ("SECONDARY_F32", s!("secondary_f32")),
-        ("SECONDARY_F16", s!("secondary_f16")),
-        ("LIGHTS", s!("gather_lights")),
-        ("ADD_LIGHTS", s!("add_lights")),
-        ("CACHE_DEPTH", s!("cache_depth")),
-        ("LASER", s!("march_laser")),
-        ("PARTICLE", s!("collide_particles")),
-    ])?;
+        [
+            raymiss,
+            tally_raw,
+            secondary_u32,
+            secondary_f32,
+            secondary_f16,
+            lights,
+            add_lights,
+            cache_depth,
+            laser,
+            particle,
+        ],
+    ) = pipelines_from(
+        device,
+        SOURCE_EXT,
+        [
+            ("RAYMISS", s!("bound_raymiss")),
+            ("TALLY_RAW", s!("tally_raw")),
+            ("SECONDARY_U32", s!("secondary_u32")),
+            ("SECONDARY_F32", s!("secondary_f32")),
+            ("SECONDARY_F16", s!("secondary_f16")),
+            ("LIGHTS", s!("gather_lights")),
+            ("ADD_LIGHTS", s!("add_lights")),
+            ("CACHE_DEPTH", s!("cache_depth")),
+            ("LASER", s!("march_laser")),
+            ("PARTICLE", s!("collide_particles")),
+        ],
+    )?;
     let made = |bytes| buffer(bytes).ok_or_else(windows::core::Error::empty);
     Ok(Pass {
         root,
@@ -2889,7 +3050,10 @@ pub(crate) fn probe_buffers() -> Option<(ID3D12Resource, ID3D12Resource)> {
 }
 
 fn uav_barrier(list: &crate::host::rec::Rec) {
-    let barrier = D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_UAV, ..Default::default() };
+    let barrier = D3D12_RESOURCE_BARRIER {
+        Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
+        ..Default::default()
+    };
     // SAFETY: an open list; the barrier names no resource.
     unsafe { list.barriers(&[barrier]) };
 }
@@ -2903,7 +3067,9 @@ fn uav_barriers(list: &crate::host::rec::Rec, resources: &[&ID3D12Resource]) {
             Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
             Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
             Anonymous: D3D12_RESOURCE_BARRIER_0 {
-                UAV: std::mem::ManuallyDrop::new(D3D12_RESOURCE_UAV_BARRIER { pResource: std::mem::ManuallyDrop::new(None) }),
+                UAV: std::mem::ManuallyDrop::new(D3D12_RESOURCE_UAV_BARRIER {
+                    pResource: std::mem::ManuallyDrop::new(None),
+                }),
             },
         }
     }; 5];
@@ -2983,8 +3149,12 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
     let wanted = match role {
         Role::Reflect(k) => match k.target {
             ReflectTarget::Opaque => any_extra && GATHERED.load(Ordering::Relaxed),
-            ReflectTarget::Glass => glass > 0.0 && GATHERED.load(Ordering::Relaxed) && SKY_READY.load(Ordering::Relaxed),
-            ReflectTarget::Water => water > 0.0 && GATHERED.load(Ordering::Relaxed) && SKY_READY.load(Ordering::Relaxed),
+            ReflectTarget::Glass => {
+                glass > 0.0 && GATHERED.load(Ordering::Relaxed) && SKY_READY.load(Ordering::Relaxed)
+            }
+            ReflectTarget::Water => {
+                water > 0.0 && GATHERED.load(Ordering::Relaxed) && SKY_READY.load(Ordering::Relaxed)
+            }
         },
         Role::Radiance => lit || any_extra,
         Role::Resolve { .. } => lit || any_extra || need_depth_cache,
@@ -3003,7 +3173,9 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
         Role::Secondary => secondary > 0.0 && matches!(views.format, 42 | 26 | 10),
         Role::Lights => lights > 0.0 && views.aux0.is_some() && views.aux1.is_some(),
         Role::Laser => laser_depth && DEPTH_CACHED.load(Ordering::Relaxed) && views.aux0.is_some(),
-        Role::Particle => particle_depth && DEPTH_CACHED.load(Ordering::Relaxed) && views.aux0.is_some(),
+        Role::Particle => {
+            particle_depth && DEPTH_CACHED.load(Ordering::Relaxed) && views.aux0.is_some()
+        }
     };
     if !wanted {
         return false;
@@ -3011,7 +3183,13 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
     let kept = KEPT.load(Ordering::Relaxed);
     if !matches!(
         role,
-        Role::Radiance | Role::RayMiss | Role::Secondary | Role::Lights | Role::Laser | Role::Particle | Role::Resolve { .. }
+        Role::Radiance
+            | Role::RayMiss
+            | Role::Secondary
+            | Role::Lights
+            | Role::Laser
+            | Role::Particle
+            | Role::Resolve { .. }
     ) && constant == 0.0
         && !kept
     {
@@ -3102,7 +3280,12 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
                 // so it can overlap with the title's `CS_RayMiss` finishing `u0`.
                 if let Some(probe) = views.probe {
                     let mut pwords = [0u32; 15];
-                    pwords[13] = if crate::live::REFLECT_SKYLIT.get() { 1.0f32 } else { 0.0 }.to_bits();
+                    pwords[13] = if crate::live::REFLECT_SKYLIT.get() {
+                        1.0f32
+                    } else {
+                        0.0
+                    }
+                    .to_bits();
                     let s = l.quiet();
                     s.SetComputeRootSignature(&pass.root);
                     s.SetComputeRoot32BitConstants(0, 15, pwords.as_ptr().cast(), 0);
@@ -3133,7 +3316,12 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
                     // Wait for both `CS_RayMiss` (`u0`) and `sample_probe` (`stats`).
                     uav_barrier(l);
                     bind_ext(&words, views.depth, meta, view_buf, views.image);
-                    dispatch(&pass.raymiss, views.size[0].div_ceil(8), views.size[1].div_ceil(8), 1);
+                    dispatch(
+                        &pass.raymiss,
+                        views.size[0].div_ceil(8),
+                        views.size[1].div_ceil(8),
+                        1,
+                    );
                     uav_barrier(l);
                 } else if views.probe.is_some() {
                     uav_barriers(l, &[&pass.stats]);
@@ -3143,7 +3331,10 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
             Role::Secondary => {
                 let [strength, radius] = shade();
                 let mut words = [0u32; 16];
-                for (to, v) in words.iter_mut().zip([secondary, 0.0, strength, radius, camera[0], camera[1]]) {
+                for (to, v) in words
+                    .iter_mut()
+                    .zip([secondary, 0.0, strength, radius, camera[0], camera[1]])
+                {
                     *to = v.to_bits();
                 }
                 words[6] = views.size[0];
@@ -3162,7 +3353,13 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
             Role::Lights => {
                 // Only reads SRVs and writes `pass.extra` (never touches `u0`).
                 let words = [0u32; 16];
-                bind_ext(&words, views.depth, views.aux0.unwrap(), views.aux1.unwrap(), views.image);
+                bind_ext(
+                    &words,
+                    views.depth,
+                    views.aux0.unwrap(),
+                    views.aux1.unwrap(),
+                    views.image,
+                );
                 dispatch(&pass.lights, 1, 1, 1);
                 uav_barriers(l, &[&pass.extra]);
                 LIGHTS_READY.store(true, Ordering::Relaxed);
@@ -3171,7 +3368,13 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
             Role::Laser => {
                 let words = [0u32; 16];
                 uav_barrier(l);
-                bind_ext(&words, views.depth, views.aux0.unwrap(), views.depth, views.image);
+                bind_ext(
+                    &words,
+                    views.depth,
+                    views.aux0.unwrap(),
+                    views.depth,
+                    views.image,
+                );
                 dispatch(&pass.laser, 12, 1, 1);
                 uav_barrier(l);
                 return true;
@@ -3179,9 +3382,19 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
             Role::Particle => {
                 let mut words = [0u32; 16];
                 words[15] = views.size[1]; // emitter_idx
-                let groups_x = if views.size[0] > 0 { views.size[0].min(1024) } else { 256 };
+                let groups_x = if views.size[0] > 0 {
+                    views.size[0].min(1024)
+                } else {
+                    256
+                };
                 uav_barrier(l);
-                bind_ext(&words, views.depth, views.aux0.unwrap(), views.depth, views.image);
+                bind_ext(
+                    &words,
+                    views.depth,
+                    views.aux0.unwrap(),
+                    views.depth,
+                    views.image,
+                );
                 dispatch(&pass.particle, groups_x, 1, 1);
                 uav_barrier(l);
                 return true;
@@ -3219,7 +3432,11 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
             words[8] = follow(role).to_bits();
             words[9] = if role == Role::Alpha { alpha } else { 4.0f32 }.to_bits();
             words[10] = air().to_bits();
-            words[11] = u32::from(if role == Role::Alpha { local_gate } else { crate::lightprobe::on() });
+            words[11] = u32::from(if role == Role::Alpha {
+                local_gate
+            } else {
+                crate::lightprobe::on()
+            });
             words[12] = settle().map_or(0.0, |s| s.jump).to_bits();
             words[13] = settle().map_or(0.0, |s| s.fresh).to_bits();
             words[14] = (frame_ms(role) / 1000.0).to_bits();
@@ -3242,7 +3459,9 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
         let [w, h] = [views.size[0].div_ceil(8), views.size[1].div_ceil(8)];
         let [px, py, pz] = POINTS_GROUPS;
         match role {
-            Role::RayMiss | Role::Secondary | Role::Lights | Role::Laser | Role::Particle => unreachable!(),
+            Role::RayMiss | Role::Secondary | Role::Lights | Role::Laser | Role::Particle => {
+                unreachable!()
+            }
             Role::Radiance => {
                 // `keep` reads title's `u0` radiance; neither pass writes `u0`.
                 uav_barrier(l);
@@ -3273,7 +3492,8 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
             Role::Resolve { .. } => {
                 let do_estimate = (lit || any_extra) && constant == 0.0 && kept;
                 let use_raw_tally = do_estimate && views.aux0.is_some();
-                let do_add_lights = do_estimate && lights > 0.0 && LIGHTS_READY.load(Ordering::Relaxed);
+                let do_add_lights =
+                    do_estimate && lights > 0.0 && LIGHTS_READY.load(Ordering::Relaxed);
                 let do_cache_depth = need_depth_cache && views.aux1.is_some();
                 let do_raise = lit && (constant > 0.0 || kept);
                 let bind_ext_resolve = || {
@@ -3312,12 +3532,19 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
                             dispatch(&pass.tally_raw, px, py, pz);
                         }
                         if do_cache_depth {
-                            dispatch(&pass.cache_depth, CACHED_W.div_ceil(8), CACHED_H.div_ceil(8), 1);
+                            dispatch(
+                                &pass.cache_depth,
+                                CACHED_W.div_ceil(8),
+                                CACHED_H.div_ceil(8),
+                                1,
+                            );
                             DEPTH_CACHED.store(true, Ordering::Relaxed);
                         }
                     }
                     match (do_estimate, do_cache_depth) {
-                        (true, true) => uav_barriers(l, &[&pass.cells, &pass.stats, &pass.skies, &pass.extra]),
+                        (true, true) => {
+                            uav_barriers(l, &[&pass.cells, &pass.stats, &pass.skies, &pass.extra])
+                        }
                         (true, false) => uav_barriers(l, &[&pass.cells, &pass.stats, &pass.skies]),
                         (false, true) => uav_barriers(l, &[&pass.extra]),
                         (false, false) => {}
@@ -3428,63 +3655,133 @@ mod tests {
 
     #[test]
     fn roles_by_name() {
-        assert_eq!(role(b"..CS_ScreenProbes_TemporalResolve_a911b49c_Wrapped.."), Some(Role::Resolve { cb: false }));
-        assert_eq!(role(b"..CS_ScreenProbes_TemporalResolve_ReflectiveCaustics.."), Some(Role::Resolve { cb: false }));
-        assert_eq!(role(b"..CS_ScreenProbes_TemporalResolve_CB_1234.."), Some(Role::Resolve { cb: true }));
+        assert_eq!(
+            role(b"..CS_ScreenProbes_TemporalResolve_a911b49c_Wrapped.."),
+            Some(Role::Resolve { cb: false })
+        );
+        assert_eq!(
+            role(b"..CS_ScreenProbes_TemporalResolve_ReflectiveCaustics.."),
+            Some(Role::Resolve { cb: false })
+        );
+        assert_eq!(
+            role(b"..CS_ScreenProbes_TemporalResolve_CB_1234.."),
+            Some(Role::Resolve { cb: true })
+        );
         assert_eq!(
             role(b"..CS_ScreenProbes_TemporalResolve_CB_ReflectiveCaustics.."),
             Some(Role::Resolve { cb: true })
         );
-        assert_eq!(role(b"..CS_CacheScreenSpaceRadiance_eed2fc35.."), Some(Role::Radiance));
-        assert_eq!(role(b"CS_AccumulateLocalLightInscatteringVolume_7e2f5eef"), Some(Role::Air));
-        assert_eq!(role(b"..CS_SpatialFilterAlpha_0b922bb7.."), Some(Role::Alpha));
+        assert_eq!(
+            role(b"..CS_CacheScreenSpaceRadiance_eed2fc35.."),
+            Some(Role::Radiance)
+        );
+        assert_eq!(
+            role(b"CS_AccumulateLocalLightInscatteringVolume_7e2f5eef"),
+            Some(Role::Air)
+        );
+        assert_eq!(
+            role(b"..CS_SpatialFilterAlpha_0b922bb7.."),
+            Some(Role::Alpha)
+        );
         assert_eq!(role(b"..CS_RayMiss_06bb6e72.."), Some(Role::RayMiss));
         assert_eq!(role(b"..CS_RayMiss_Volumetrics_47ab71a3.."), None);
         assert_eq!(role(b"..CS_ScreenProbe_RayMiss_b48d48f8.."), None);
-        assert_eq!(role(b"..CS_ApplyProbeIrradiance_f433b6fd.."), Some(Role::Secondary));
-        assert_eq!(role(b"..CS_ShadowTileBalanceRTCost_7b2c3c1d.."), Some(Role::Lights));
-        assert_eq!(role(b"..CS_LaserLightShadowRaytracing_32ed072b.."), Some(Role::Laser));
-        assert_eq!(role(b"..CS_CollisionRaytraced_caf96a32.."), Some(Role::Particle));
+        assert_eq!(
+            role(b"..CS_ApplyProbeIrradiance_f433b6fd.."),
+            Some(Role::Secondary)
+        );
+        assert_eq!(
+            role(b"..CS_ShadowTileBalanceRTCost_7b2c3c1d.."),
+            Some(Role::Lights)
+        );
+        assert_eq!(
+            role(b"..CS_LaserLightShadowRaytracing_32ed072b.."),
+            Some(Role::Laser)
+        );
+        assert_eq!(
+            role(b"..CS_CollisionRaytraced_caf96a32.."),
+            Some(Role::Particle)
+        );
         assert_eq!(role(b"CS_TemporalResolve"), None);
         assert_eq!(
             role(b"..CS_TemporalResolve2_Opaque_FrameStatistics_357e0818_Wrapped.."),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED, depth: REFLECT_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Opaque,
+                slots: REFLECTED,
+                depth: REFLECT_DEPTH
+            }))
         );
         assert_eq!(
             role(b"..CS_TemporalResolve1_Opaque_6547aeeef562cc81.."),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED_1, depth: REFLECT_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Opaque,
+                slots: REFLECTED_1,
+                depth: REFLECT_DEPTH
+            }))
         );
         assert_eq!(
             role(b"..CS_TemporalResolve1_Opaque_FrameStatistics_0ffd.."),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED_1, depth: REFLECT_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Opaque,
+                slots: REFLECTED_1,
+                depth: REFLECT_DEPTH
+            }))
         );
         assert_eq!(
             role(b"..CS_TemporalResolveOpaque_81c535cf.."),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED_PLAIN, depth: REFLECT_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Opaque,
+                slots: REFLECTED_PLAIN,
+                depth: REFLECT_DEPTH
+            }))
         );
         assert_eq!(
             role(b"..CS_TemporalResolveOpaque2_3c9d.."),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED_PLAIN, depth: REFLECT_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Opaque,
+                slots: REFLECTED_PLAIN,
+                depth: REFLECT_DEPTH
+            }))
         );
         assert_eq!(
             role(b"..CS_TemporalResolveOpaque_FrameStatistics_4031.."),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Opaque, slots: REFLECTED_PLAIN, depth: REFLECT_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Opaque,
+                slots: REFLECTED_PLAIN,
+                depth: REFLECT_DEPTH
+            }))
         );
         assert_eq!(
             role(b"CS_TemporalResolve1_Alpha_34992f2b"),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Glass, slots: REFLECTED_1, depth: REFLECT_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Glass,
+                slots: REFLECTED_1,
+                depth: REFLECT_DEPTH
+            }))
         );
         assert_eq!(
             role(b"CS_TemporalResolve2_Water_9a33a94e"),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Water, slots: REFLECTED, depth: WATER_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Water,
+                slots: REFLECTED,
+                depth: WATER_DEPTH
+            }))
         );
         assert_eq!(
             role(b"CS_TemporalResolve1_Water_cdaa46da"),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Water, slots: REFLECTED_1, depth: WATER_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Water,
+                slots: REFLECTED_1,
+                depth: WATER_DEPTH
+            }))
         );
         assert_eq!(
             role(b"CS_TemporalResolveWater_441c0b39"),
-            Some(Role::Reflect(ReflectKind { target: ReflectTarget::Water, slots: REFLECTED_WATER_PLAIN, depth: WATER_DEPTH }))
+            Some(Role::Reflect(ReflectKind {
+                target: ReflectTarget::Water,
+                slots: REFLECTED_WATER_PLAIN,
+                depth: WATER_DEPTH
+            }))
         );
         assert_eq!(role(b"CS_TemporalResolveAlpha_0687"), None);
     }
@@ -3526,29 +3823,52 @@ mod tests {
     #[ignore = "needs the title's containers"]
     fn the_views_are_read_by_the_programs() {
         use victory_shader::{Container, FourCC, ResourceType, RootType};
-        let folder = std::env::var("VICTORY_TEST_CONTAINERS").unwrap_or_else(|_| r"C:\victory-captures\containers".into());
+        let folder = std::env::var("VICTORY_TEST_CONTAINERS")
+            .unwrap_or_else(|_| r"C:\victory-captures\containers".into());
         let used = |hash: &str| {
             let bytes = std::fs::read(format!("{folder}\\{hash}.cdxil")).expect("the container");
             let c = Container::parse(&bytes).expect("a container");
-            let part = c.part(FourCC::DXIL).or(c.part(FourCC::ACCC)).expect("a program");
+            let part = c
+                .part(FourCC::DXIL)
+                .or(c.part(FourCC::ACCC))
+                .expect("a program");
             let programs = victory_shader::native_programs(part.data).expect("programs");
-            programs.into_iter().flat_map(|p| p.used).collect::<Vec<_>>()
+            programs
+                .into_iter()
+                .flat_map(|p| p.used)
+                .collect::<Vec<_>>()
         };
-        let has = |used: &[victory_shader::UsedResource], kind: ResourceType, (slot, at): (u8, u32)| {
-            used.iter().any(|u| u.kind == kind && u.root == RootType::Table && (u.slot, u.table_offset_dwords) == (slot, at))
-        };
+        let has =
+            |used: &[victory_shader::UsedResource], kind: ResourceType, (slot, at): (u8, u32)| {
+                used.iter().any(|u| {
+                    u.kind == kind
+                        && u.root == RootType::Table
+                        && (u.slot, u.table_offset_dwords) == (slot, at)
+                })
+            };
         // CS_ScreenProbes_TemporalResolve_ReflectiveCaustics.
         let resolve = used("34fb51b8a0312e82");
         for u in resolve.iter().filter(|u| u.slot == 0) {
-            eprintln!("resolve {:?} {:?} slot {} at {}", u.kind, u.root, u.slot, u.table_offset_dwords);
+            eprintln!(
+                "resolve {:?} {:?} slot {} at {}",
+                u.kind, u.root, u.slot, u.table_offset_dwords
+            );
         }
         assert!(has(&resolve, ResourceType::Uav, LIGHT) && has(&resolve, ResourceType::Srv, DEPTH));
         // CS_TemporalResolve2_Opaque_FrameStatistics.
         let reflect = used("71883e40620a567a");
         for u in &reflect {
-            eprintln!("{:?} {:?} slot {} at {}", u.kind, u.root, u.slot, u.table_offset_dwords);
+            eprintln!(
+                "{:?} {:?} slot {} at {}",
+                u.kind, u.root, u.slot, u.table_offset_dwords
+            );
         }
-        assert!(REFLECTED.iter().any(|&at| has(&reflect, ResourceType::Uav, at)), "the reflections");
+        assert!(
+            REFLECTED
+                .iter()
+                .any(|&at| has(&reflect, ResourceType::Uav, at)),
+            "the reflections"
+        );
         assert!(has(&reflect, ResourceType::Srv, REFLECT_DEPTH), "the depth");
     }
 
@@ -3586,15 +3906,26 @@ mod tests {
             ("LASER", s!("march_laser")),
             ("PARTICLE", s!("collide_particles")),
         ] {
-            crate::host::compile(&format!("#define {part}\n{SOURCE_EXT}"), entry, s!("cs_5_1"))
-                .unwrap_or_else(|e| panic!("EXT/{part}: {e}"));
+            crate::host::compile(
+                &format!("#define {part}\n{SOURCE_EXT}"),
+                entry,
+                s!("cs_5_1"),
+            )
+            .unwrap_or_else(|e| panic!("EXT/{part}: {e}"));
         }
         // The replayer reads the title's own light where the passes put it,
         // past the light probe's sums, in the 256 bytes they have.
         assert!(SOURCE.contains(&format!("#define TITLE_AT {TITLE_AT}\n")));
         assert!(SOURCE.contains(&format!("#define SCALE_AT {SCALE_AT}\n")));
         assert!(SOURCE.contains(&format!("#define PROBE_AT {PROBE_AT}\n")));
-        const { assert!(TITLE_AT >= 16 && TITLE_AT + 8 <= SCALE_AT && SCALE_AT + 4 <= PROBE_AT && PROBE_AT + 16 <= 256) };
+        const {
+            assert!(
+                TITLE_AT >= 16
+                    && TITLE_AT + 8 <= SCALE_AT
+                    && SCALE_AT + 4 <= PROBE_AT
+                    && PROBE_AT + 16 <= 256
+            )
+        };
     }
 
     #[test]
@@ -3628,10 +3959,26 @@ mod tests {
             [v[0] / l, v[1] / l, v[2] / l]
         };
         let planes = [
-            norm([forward[0] * tan_x + right[0], forward[1] * tan_x + right[1], forward[2] * tan_x + right[2]]),
-            norm([forward[0] * tan_x - right[0], forward[1] * tan_x - right[1], forward[2] * tan_x - right[2]]),
-            norm([forward[0] * tan_y + up[0], forward[1] * tan_y + up[1], forward[2] * tan_y + up[2]]),
-            norm([forward[0] * tan_y - up[0], forward[1] * tan_y - up[1], forward[2] * tan_y - up[2]]),
+            norm([
+                forward[0] * tan_x + right[0],
+                forward[1] * tan_x + right[1],
+                forward[2] * tan_x + right[2],
+            ]),
+            norm([
+                forward[0] * tan_x - right[0],
+                forward[1] * tan_x - right[1],
+                forward[2] * tan_x - right[2],
+            ]),
+            norm([
+                forward[0] * tan_y + up[0],
+                forward[1] * tan_y + up[1],
+                forward[2] * tan_y + up[2],
+            ]),
+            norm([
+                forward[0] * tan_y - up[0],
+                forward[1] * tan_y - up[1],
+                forward[2] * tan_y - up[2],
+            ]),
         ];
         for (i, n) in planes.into_iter().enumerate() {
             let base = 40 + i * 4;
@@ -3646,7 +3993,12 @@ mod tests {
         }
         let cf = camera_frame_from_view(&bytes).expect("valid camera frame");
         for k in 0..3 {
-            assert!((cf.pos[k] - pos[k]).abs() < 1e-3, "pos[{k}] = {} vs {}", cf.pos[k], pos[k]);
+            assert!(
+                (cf.pos[k] - pos[k]).abs() < 1e-3,
+                "pos[{k}] = {} vs {}",
+                cf.pos[k],
+                pos[k]
+            );
             assert!((cf.right[k] - right[k]).abs() < 1e-5);
             assert!((cf.up[k] - up[k]).abs() < 1e-5);
             assert!((cf.forward[k] - forward[k]).abs() < 1e-5);
@@ -3676,13 +4028,31 @@ mod tests {
         assert_eq!(reflect_parse(Some("0")), 0.0);
         let words = reflect_words(0.7, 2.0, 0.25, [2560, 1440]);
         assert_eq!(f32::from_bits(words[0]), 0.7);
-        assert_eq!((f32::from_bits(words[4]), f32::from_bits(words[5])), (0.1, 0.45));
+        assert_eq!(
+            (f32::from_bits(words[4]), f32::from_bits(words[5])),
+            (0.1, 0.45)
+        );
         assert_eq!((words[6], words[7]), (2560, 1440));
-        assert_eq!((f32::from_bits(words[9]), f32::from_bits(words[10])), (2.0, 0.25));
+        assert_eq!(
+            (f32::from_bits(words[9]), f32::from_bits(words[10])),
+            (2.0, 0.25)
+        );
         assert_eq!(words[11], 1);
         assert_eq!(f32::from_bits(words[13]), 1.0);
-        let old = reflect_words_gated(0.7, 2.0, 0.25, [2560, 1440], [0.15, 0.1846], 1.0, false, false);
-        assert_eq!((f32::from_bits(old[4]), f32::from_bits(old[5])), (0.15, 0.1846));
+        let old = reflect_words_gated(
+            0.7,
+            2.0,
+            0.25,
+            [2560, 1440],
+            [0.15, 0.1846],
+            1.0,
+            false,
+            false,
+        );
+        assert_eq!(
+            (f32::from_bits(old[4]), f32::from_bits(old[5])),
+            (0.15, 0.1846)
+        );
         assert_eq!(old[11], 0);
         assert_eq!(f32::from_bits(old[13]), 0.0);
     }

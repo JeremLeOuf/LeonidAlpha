@@ -131,7 +131,10 @@ impl HostList {
             return None;
         }
         // SAFETY: an open list and our query heap.
-        unsafe { self.list.EndQuery(&made.heap, D3D12_QUERY_TYPE_TIMESTAMP, 2 * at) };
+        unsafe {
+            self.list
+                .EndQuery(&made.heap, D3D12_QUERY_TYPE_TIMESTAMP, 2 * at)
+        };
         marks.push((kind, name));
         Some(at)
     }
@@ -142,12 +145,20 @@ impl HostList {
             return;
         };
         // SAFETY: an open list and our query heap.
-        unsafe { self.list.EndQuery(&made.heap, D3D12_QUERY_TYPE_TIMESTAMP, 2 * at + 1) };
+        unsafe {
+            self.list
+                .EndQuery(&made.heap, D3D12_QUERY_TYPE_TIMESTAMP, 2 * at + 1)
+        };
     }
 
     /// At the list's close: the stamps go to the read-back buffer.
     pub(super) fn rt_close(&self) {
-        let n = self.rt.marks.lock().unwrap_or_else(|e| e.into_inner()).len() as u32;
+        let n = self
+            .rt
+            .marks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len() as u32;
         let Some(made) = self.rt.made.get().and_then(Option::as_ref) else {
             return;
         };
@@ -156,8 +167,14 @@ impl HostList {
         }
         // SAFETY: an open list, our heap and read-back buffer.
         unsafe {
-            self.list
-                .ResolveQueryData(&made.heap, D3D12_QUERY_TYPE_TIMESTAMP, 0, 2 * n, &made.back, 0)
+            self.list.ResolveQueryData(
+                &made.heap,
+                D3D12_QUERY_TYPE_TIMESTAMP,
+                0,
+                2 * n,
+                &made.back,
+                0,
+            )
         };
     }
 
@@ -172,7 +189,10 @@ impl HostList {
         }
         let n = 2 * marks.len();
         let mut data = std::ptr::null_mut();
-        let range = D3D12_RANGE { Begin: 0, End: n * 8 };
+        let range = D3D12_RANGE {
+            Begin: 0,
+            End: n * 8,
+        };
         // SAFETY: a read-back buffer the list resolved into, and that has
         // run; the words are cleared so a list reset without running again
         // reads none.
@@ -252,7 +272,11 @@ fn line(s: &Sums, frames: f64, ticks_per_ms: f64) -> String {
         .iter()
         .take(12)
         .map(|(name, (kind, n, ticks))| {
-            let k = if *kind == Kind::Builder { "builder" } else { "reads" };
+            let k = if *kind == Kind::Builder {
+                "builder"
+            } else {
+                "reads"
+            };
             format!("{name} ({k}) {:.2} ms in {:.1}", ms(*ticks), per(*n))
         })
         .collect();
@@ -264,7 +288,11 @@ fn line(s: &Sums, frames: f64, ticks_per_ms: f64) -> String {
         per(s.kinds[0].0),
         ms(s.kinds[1].1),
         per(s.kinds[1].0),
-        if top.is_empty() { "none".to_owned() } else { top.join(", ") },
+        if top.is_empty() {
+            "none".to_owned()
+        } else {
+            top.join(", ")
+        },
         per(s.lists),
         per(s.unwritten),
         per(s.untimed),
@@ -297,6 +325,9 @@ mod tests {
         assert!(text.contains("by address 3.00 ms in 1.0"), "{text}");
         // The costliest first.
         let at = |s: &str| text.find(s).unwrap();
-        assert!(at("CS_RaytraceVBuffer (reads) 3.00 ms") < at("CS_Refit (builder) 1.50 ms"), "{text}");
+        assert!(
+            at("CS_RaytraceVBuffer (reads) 3.00 ms") < at("CS_Refit (builder) 1.50 ms"),
+            "{text}"
+        );
     }
 }

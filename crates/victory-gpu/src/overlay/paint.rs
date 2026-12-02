@@ -108,7 +108,10 @@ fn compile(entry: PCSTR, target: PCSTR) -> windows::core::Result<ID3DBlob> {
         if let Some(errors) = errors {
             // SAFETY: the blob's own bytes.
             let text = unsafe {
-                std::slice::from_raw_parts(errors.GetBufferPointer().cast::<u8>(), errors.GetBufferSize())
+                std::slice::from_raw_parts(
+                    errors.GetBufferPointer().cast::<u8>(),
+                    errors.GetBufferSize(),
+                )
             };
             tracing::warn!(errors = %String::from_utf8_lossy(text), "overlay shader not compiled");
         }
@@ -119,23 +122,43 @@ fn compile(entry: PCSTR, target: PCSTR) -> windows::core::Result<ID3DBlob> {
 
 fn bytes(blob: &ID3DBlob) -> &[u8] {
     // SAFETY: the blob's own bytes, alive as long as it is.
-    unsafe { std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize()) }
+    unsafe {
+        std::slice::from_raw_parts(blob.GetBufferPointer().cast::<u8>(), blob.GetBufferSize())
+    }
 }
 
 /// Whether a target of this format holds linear light (egui's colours are
 /// sRGB-encoded).
 fn linear(format: DXGI_FORMAT) -> bool {
-    matches!(format, DXGI_FORMAT_R16G16B16A16_FLOAT | DXGI_FORMAT_R32G32B32A32_FLOAT | DXGI_FORMAT_R11G11B10_FLOAT)
+    matches!(
+        format,
+        DXGI_FORMAT_R16G16B16A16_FLOAT
+            | DXGI_FORMAT_R32G32B32A32_FLOAT
+            | DXGI_FORMAT_R11G11B10_FLOAT
+    )
 }
 
 /// The scissor of a clip rectangle in points, in pixels of a target that
 /// size; `None` if nothing of it is on the target.
 fn scissor(clip: egui::Rect, pixels_per_point: f32, (width, height): (u32, u32)) -> Option<RECT> {
-    let left = (clip.min.x * pixels_per_point).round().clamp(0.0, width as f32) as i32;
-    let top = (clip.min.y * pixels_per_point).round().clamp(0.0, height as f32) as i32;
-    let right = (clip.max.x * pixels_per_point).round().clamp(0.0, width as f32) as i32;
-    let bottom = (clip.max.y * pixels_per_point).round().clamp(0.0, height as f32) as i32;
-    (right > left && bottom > top).then_some(RECT { left, top, right, bottom })
+    let left = (clip.min.x * pixels_per_point)
+        .round()
+        .clamp(0.0, width as f32) as i32;
+    let top = (clip.min.y * pixels_per_point)
+        .round()
+        .clamp(0.0, height as f32) as i32;
+    let right = (clip.max.x * pixels_per_point)
+        .round()
+        .clamp(0.0, width as f32) as i32;
+    let bottom = (clip.max.y * pixels_per_point)
+        .round()
+        .clamp(0.0, height as f32) as i32;
+    (right > left && bottom > top).then_some(RECT {
+        left,
+        top,
+        right,
+        bottom,
+    })
 }
 
 impl Painter {
@@ -145,13 +168,15 @@ impl Painter {
         // SAFETY: plain creations from valid descriptions.
         unsafe {
             let root: ID3D12RootSignature = device.CreateRootSignature(0, bytes(&vs))?;
-            let heap: ID3D12DescriptorHeap = device.CreateDescriptorHeap(&D3D12_DESCRIPTOR_HEAP_DESC {
-                Type: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
-                NumDescriptors: VIEWS,
-                Flags: D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
-                NodeMask: 0,
-            })?;
-            let step = device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+            let heap: ID3D12DescriptorHeap =
+                device.CreateDescriptorHeap(&D3D12_DESCRIPTOR_HEAP_DESC {
+                    Type: D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+                    NumDescriptors: VIEWS,
+                    Flags: D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
+                    NodeMask: 0,
+                })?;
+            let step =
+                device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
             Ok(Painter {
                 root,
                 vs,
@@ -169,7 +194,11 @@ impl Painter {
         }
     }
 
-    fn pipeline(&mut self, device: &ID3D12Device, format: DXGI_FORMAT) -> windows::core::Result<ID3D12PipelineState> {
+    fn pipeline(
+        &mut self,
+        device: &ID3D12Device,
+        format: DXGI_FORMAT,
+    ) -> windows::core::Result<ID3D12PipelineState> {
         if let Some((_, pso)) = self.pipelines.iter().find(|(f, _)| *f == format) {
             return Ok(pso.clone());
         }
@@ -226,7 +255,10 @@ impl Painter {
                 },
                 PrimitiveTopologyType: D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
                 NumRenderTargets: 1,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
                 ..Default::default()
             };
             desc.RTVFormats[0] = format;
@@ -251,7 +283,11 @@ impl Painter {
 
     fn take_view(&mut self) -> Option<u32> {
         let frame = self.frame;
-        if let Some(i) = self.resting.iter().position(|&(at, _)| frame >= at + VIEW_REST) {
+        if let Some(i) = self
+            .resting
+            .iter()
+            .position(|&(at, _)| frame >= at + VIEW_REST)
+        {
             let (_, view) = self.resting.swap_remove(i);
             self.free_views.push(view);
         }
@@ -267,13 +303,17 @@ impl Painter {
     fn cpu_view(&self, view: u32) -> D3D12_CPU_DESCRIPTOR_HANDLE {
         // SAFETY: a plain query of our heap.
         let start = unsafe { self.heap.GetCPUDescriptorHandleForHeapStart() };
-        D3D12_CPU_DESCRIPTOR_HANDLE { ptr: start.ptr + (view * self.step) as usize }
+        D3D12_CPU_DESCRIPTOR_HANDLE {
+            ptr: start.ptr + (view * self.step) as usize,
+        }
     }
 
     fn gpu_view(&self, view: u32) -> D3D12_GPU_DESCRIPTOR_HANDLE {
         // SAFETY: a plain query of our heap.
         let start = unsafe { self.heap.GetGPUDescriptorHandleForHeapStart() };
-        D3D12_GPU_DESCRIPTOR_HANDLE { ptr: start.ptr + u64::from(view * self.step) }
+        D3D12_GPU_DESCRIPTOR_HANDLE {
+            ptr: start.ptr + u64::from(view * self.step),
+        }
     }
 
     /// Records egui's new and changed textures into `list` (before the
@@ -314,7 +354,10 @@ impl Painter {
                 DepthOrArraySize: 1,
                 MipLevels: 1,
                 Format: DXGI_FORMAT_R8G8B8A8_UNORM,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
                 ..Default::default()
             };
             let mut resource: Option<ID3D12Resource> = None;
@@ -322,7 +365,10 @@ impl Painter {
             // the air reads it.
             unsafe {
                 device.CreateCommittedResource(
-                    &D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() },
+                    &D3D12_HEAP_PROPERTIES {
+                        Type: D3D12_HEAP_TYPE_DEFAULT,
+                        ..Default::default()
+                    },
                     D3D12_HEAP_FLAG_NONE,
                     &desc,
                     D3D12_RESOURCE_STATE_COPY_DEST,
@@ -335,11 +381,21 @@ impl Painter {
                     ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,
                     Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
                     Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 {
-                        Texture2D: D3D12_TEX2D_SRV { MipLevels: 1, ..Default::default() },
+                        Texture2D: D3D12_TEX2D_SRV {
+                            MipLevels: 1,
+                            ..Default::default()
+                        },
                     },
                 };
                 device.CreateShaderResourceView(&resource, Some(&srv), self.cpu_view(view));
-                self.textures.insert(id, Texture { resource, view, size: [w, h] });
+                self.textures.insert(
+                    id,
+                    Texture {
+                        resource,
+                        view,
+                        size: [w, h],
+                    },
+                );
             }
         }
         let Some(texture) = self.textures.get(&id) else {
@@ -351,7 +407,9 @@ impl Painter {
         }
         let pitch = (w * 4).next_multiple_of(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
         let size = u64::from(pitch) * u64::from(h);
-        let (upload, data) = host.upload_buffer(size).ok_or_else(windows::core::Error::empty)?;
+        let (upload, data) = host
+            .upload_buffer(size)
+            .ok_or_else(windows::core::Error::empty)?;
         // SAFETY: a mapped buffer of `size` bytes; rows within it.
         unsafe {
             for (row, pixels) in image.pixels.chunks_exact(w as usize).enumerate() {
@@ -390,7 +448,9 @@ impl Painter {
             let to = D3D12_TEXTURE_COPY_LOCATION {
                 pResource: std::mem::transmute_copy(&texture.resource),
                 Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 },
+                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                    SubresourceIndex: 0,
+                },
             };
             l.CopyTextureRegion(&to, x, y, 0, &from, None);
             l.ResourceBarrier(&[transition(
@@ -438,7 +498,10 @@ impl Painter {
         if meshes.is_empty() {
             return Ok(());
         }
-        let vertex_bytes: usize = meshes.iter().map(|(_, m)| m.vertices.len() * size_of::<Vertex>()).sum();
+        let vertex_bytes: usize = meshes
+            .iter()
+            .map(|(_, m)| m.vertices.len() * size_of::<Vertex>())
+            .sum();
         let index_bytes: usize = meshes.iter().map(|(_, m)| m.indices.len() * 4).sum();
         let need = (vertex_bytes.next_multiple_of(256) + index_bytes) as u64;
         while self.uploads.len() <= slot {
@@ -446,9 +509,15 @@ impl Painter {
         }
         if self.uploads[slot].as_ref().is_none_or(|u| u.bytes < need) {
             let bytes = need.next_power_of_two().max(256 << 10);
-            let (buffer, data) = host.upload_buffer(bytes).ok_or_else(windows::core::Error::empty)?;
+            let (buffer, data) = host
+                .upload_buffer(bytes)
+                .ok_or_else(windows::core::Error::empty)?;
             // (The slot's last frame has finished: its buffer can go.)
-            self.uploads[slot] = Some(Upload { buffer, data, bytes });
+            self.uploads[slot] = Some(Upload {
+                buffer,
+                data,
+                bytes,
+            });
         }
         let pso = self.pipeline(&host.device, format)?;
         let Some(upload) = self.uploads[slot].as_ref() else {
@@ -461,16 +530,32 @@ impl Painter {
             let (mut v, mut i) = (0usize, index_at);
             for (_, mesh) in &meshes {
                 let n = mesh.vertices.len() * size_of::<Vertex>();
-                std::ptr::copy_nonoverlapping(mesh.vertices.as_ptr().cast::<u8>(), upload.data.add(v), n);
+                std::ptr::copy_nonoverlapping(
+                    mesh.vertices.as_ptr().cast::<u8>(),
+                    upload.data.add(v),
+                    n,
+                );
                 v += n;
                 let n = mesh.indices.len() * 4;
-                std::ptr::copy_nonoverlapping(mesh.indices.as_ptr().cast::<u8>(), upload.data.add(i), n);
+                std::ptr::copy_nonoverlapping(
+                    mesh.indices.as_ptr().cast::<u8>(),
+                    upload.data.add(i),
+                    n,
+                );
                 i += n;
             }
         }
         list.keep(&upload.buffer);
-        let points = [width as f32 / pixels_per_point, height as f32 / pixels_per_point];
-        let constants = [points[0].to_bits(), points[1].to_bits(), u32::from(linear(format)), 0];
+        let points = [
+            width as f32 / pixels_per_point,
+            height as f32 / pixels_per_point,
+        ];
+        let constants = [
+            points[0].to_bits(),
+            points[1].to_bits(),
+            u32::from(linear(format)),
+            0,
+        ];
         let l = &list.list;
         // SAFETY: an open list; live resources it keeps; views made for
         // textures we hold.
@@ -507,7 +592,9 @@ impl Painter {
             for (clip, mesh) in &meshes {
                 let count = mesh.indices.len() as u32;
                 let texture = self.textures.get(&mesh.texture_id);
-                if let (Some(rect), Some(texture)) = (scissor(**clip, pixels_per_point, (width, height)), texture) {
+                if let (Some(rect), Some(texture)) =
+                    (scissor(**clip, pixels_per_point, (width, height)), texture)
+                {
                     if bound != Some(texture.view) {
                         l.SetGraphicsRootDescriptorTable(1, self.gpu_view(texture.view));
                         bound = Some(texture.view);
@@ -561,15 +648,27 @@ mod tests {
         let mut painter = Painter::new(&host.device).expect("painter");
         let run = |ctx: &egui::Context| {
             let input = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width as f32, height as f32))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(width as f32, height as f32),
+                )),
                 ..Default::default()
             };
             ctx.run(input, |ctx| {
-                egui::Area::new(egui::Id::new("test")).fixed_pos(egui::pos2(20.0, 20.0)).show(ctx, |ui| {
-                    egui::Frame::new().fill(egui::Color32::from_rgb(200, 40, 40)).inner_margin(8.0).show(ui, |ui| {
-                        ui.label(egui::RichText::new("VIctory 123").color(egui::Color32::WHITE).size(20.0));
+                egui::Area::new(egui::Id::new("test"))
+                    .fixed_pos(egui::pos2(20.0, 20.0))
+                    .show(ctx, |ui| {
+                        egui::Frame::new()
+                            .fill(egui::Color32::from_rgb(200, 40, 40))
+                            .inner_margin(8.0)
+                            .show(ui, |ui| {
+                                ui.label(
+                                    egui::RichText::new("VIctory 123")
+                                        .color(egui::Color32::WHITE)
+                                        .size(20.0),
+                                );
+                            });
                     });
-                });
             })
         };
         // Twice: the first pass of egui only measures.
@@ -577,7 +676,10 @@ mod tests {
         let mut output = run(&ctx);
         let mut set = first.textures_delta.set;
         set.append(&mut output.textures_delta.set);
-        let output_textures = TexturesDelta { set, free: Vec::new() };
+        let output_textures = TexturesDelta {
+            set,
+            free: Vec::new(),
+        };
         let primitives = ctx.tessellate(std::mem::take(&mut output.shapes), 1.0);
         let target = {
             let mut resource = None;
@@ -588,7 +690,10 @@ mod tests {
                 DepthOrArraySize: 1,
                 MipLevels: 1,
                 Format: format,
-                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
                 Flags: D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
                 ..Default::default()
             };
@@ -596,7 +701,10 @@ mod tests {
             unsafe {
                 host.device
                     .CreateCommittedResource(
-                        &D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() },
+                        &D3D12_HEAP_PROPERTIES {
+                            Type: D3D12_HEAP_TYPE_DEFAULT,
+                            ..Default::default()
+                        },
                         D3D12_HEAP_FLAG_NONE,
                         &desc,
                         D3D12_RESOURCE_STATE_RENDER_TARGET,
@@ -609,12 +717,29 @@ mod tests {
         };
         let list = host.new_list().unwrap();
         let pitch = (width * 4).next_multiple_of(256);
-        let read = host.read_back_buffer(u64::from(pitch) * u64::from(height)).unwrap();
+        let read = host
+            .read_back_buffer(u64::from(pitch) * u64::from(height))
+            .unwrap();
         // SAFETY: an open list, live resources.
         unsafe {
-            list.list.ClearRenderTargetView(host.rtv(Some(&target), None), &[0.0, 0.0, 1.0, 1.0], None);
+            list.list.ClearRenderTargetView(
+                host.rtv(Some(&target), None),
+                &[0.0, 0.0, 1.0, 1.0],
+                None,
+            );
             painter.set_textures(host, &list, &output_textures);
-            painter.paint(host, 0, &list, &target, format, (width, height), 1.0, &primitives).unwrap();
+            painter
+                .paint(
+                    host,
+                    0,
+                    &list,
+                    &target,
+                    format,
+                    (width, height),
+                    1.0,
+                    &primitives,
+                )
+                .unwrap();
             list.list.ResourceBarrier(&[transition(
                 &target,
                 D3D12_RESOURCE_STATE_RENDER_TARGET,
@@ -639,7 +764,9 @@ mod tests {
             let from = D3D12_TEXTURE_COPY_LOCATION {
                 pResource: std::mem::transmute_copy(&target),
                 Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 },
+                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+                    SubresourceIndex: 0,
+                },
             };
             list.list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
         }
@@ -651,7 +778,8 @@ mod tests {
         // SAFETY: a read-back buffer the card has finished writing.
         let pixels: Vec<u8> = unsafe {
             read.Map(0, None, Some(&mut mapped)).unwrap();
-            let all = std::slice::from_raw_parts(mapped.cast::<u8>(), (pitch * height) as usize).to_vec();
+            let all =
+                std::slice::from_raw_parts(mapped.cast::<u8>(), (pitch * height) as usize).to_vec();
             read.Unmap(0, None);
             all
         };
@@ -663,7 +791,10 @@ mod tests {
         assert_eq!(at(width - 2, height - 2), [0, 0, 255, 255]);
         // Inside the frame, near its corner.
         let inside = at(23, 23);
-        assert!(inside[0] > 150 && inside[2] < 80, "the window's red: {inside:?}");
+        assert!(
+            inside[0] > 150 && inside[2] < 80,
+            "the window's red: {inside:?}"
+        );
         // The text: white-ish pixels in the frame's row band.
         let white = (20..200)
             .flat_map(|x| (28..48).map(move |y| (x, y)))
@@ -673,6 +804,9 @@ mod tests {
             })
             .count();
         assert!(white > 20, "text drawn: {white} white pixels");
-        eprintln!("overlay read back: corner {:?}, inside {inside:?}, {white} text pixels", at(2, 2));
+        eprintln!(
+            "overlay read back: corner {:?}, inside {inside:?}, {white} text pixels",
+            at(2, 2)
+        );
     }
 }

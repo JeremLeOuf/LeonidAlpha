@@ -94,14 +94,15 @@ fn pick(sizes: &[Option<u64>], total: u64) -> Option<usize> {
         .filter_map(|(i, s)| s.filter(|&s| s >= total).map(|s| (s, i)))
         .min()
         .map(|(_, i)| i);
-    fits.or_else(|| sizes.iter().position(Option::is_none)).or_else(|| {
-        sizes
-            .iter()
-            .enumerate()
-            .filter_map(|(i, s)| s.map(|s| (s, i)))
-            .max()
-            .map(|(_, i)| i)
-    })
+    fits.or_else(|| sizes.iter().position(Option::is_none))
+        .or_else(|| {
+            sizes
+                .iter()
+                .enumerate()
+                .filter_map(|(i, s)| s.map(|s| (s, i)))
+                .max()
+                .map(|(_, i)| i)
+        })
 }
 
 /// The idle buffers to let go (places in `idle`, biggest first) so that
@@ -169,13 +170,20 @@ fn make_queue(device: &ID3D12Device) -> Option<Queue> {
     // SAFETY: plain object creation.
     let made = unsafe {
         (|| -> windows::core::Result<Queue> {
-            let queue: ID3D12CommandQueue = device.CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
-                Type: D3D12_COMMAND_LIST_TYPE_COPY,
-                Priority: D3D12_COMMAND_QUEUE_PRIORITY_HIGH.0,
-                ..Default::default()
-            })?;
+            let queue: ID3D12CommandQueue =
+                device.CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
+                    Type: D3D12_COMMAND_LIST_TYPE_COPY,
+                    Priority: D3D12_COMMAND_QUEUE_PRIORITY_HIGH.0,
+                    ..Default::default()
+                })?;
             let fence: ID3D12Fence = device.CreateFence(0, D3D12_FENCE_FLAG_NONE)?;
-            Ok(Queue { queue, fence, sent: 0, free: Vec::new(), held: 0 })
+            Ok(Queue {
+                queue,
+                fence,
+                sent: 0,
+                free: Vec::new(),
+                held: 0,
+            })
         })()
     };
     match made {
@@ -194,10 +202,17 @@ fn make_slot(device: &ID3D12Device) -> Option<Slot> {
     // SAFETY: plain object creation.
     unsafe {
         (|| -> windows::core::Result<Slot> {
-            let allocator: ID3D12CommandAllocator = device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COPY)?;
-            let list: ID3D12GraphicsCommandList = device.CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_COPY, &allocator, None)?;
+            let allocator: ID3D12CommandAllocator =
+                device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COPY)?;
+            let list: ID3D12GraphicsCommandList =
+                device.CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_COPY, &allocator, None)?;
             list.Close()?;
-            Ok(Slot { allocator, list, bounce: None, used: 0 })
+            Ok(Slot {
+                allocator,
+                list,
+                bounce: None,
+                used: 0,
+            })
         })()
         .ok()
     }
@@ -228,7 +243,10 @@ pub(super) unsafe fn send(
         return None;
     }
     let mut guard = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(q) = guard.get_or_insert_with(|| make_queue(&host.device)).as_mut() else {
+    let Some(q) = guard
+        .get_or_insert_with(|| make_queue(&host.device))
+        .as_mut()
+    else {
         STATS[3].fetch_add(1, Relaxed);
         return None;
     };
@@ -242,7 +260,11 @@ pub(super) unsafe fn send(
         // As before: the slot given back last.
         None => q.free.pop(),
         Some(_) => {
-            let sizes: Vec<Option<u64>> = q.free.iter().map(|s| s.bounce.as_ref().map(|b| b.1)).collect();
+            let sizes: Vec<Option<u64>> = q
+                .free
+                .iter()
+                .map(|s| s.bounce.as_ref().map(|b| b.1))
+                .collect();
             pick(&sizes, total).map(|i| q.free.swap_remove(i))
         }
     };
@@ -284,7 +306,12 @@ pub(super) unsafe fn send(
             STATS[3].fetch_add(1, Relaxed);
             return None;
         };
-        super::name(&made, || format!("copies in the card's memory: what goes up, {} MB", size >> 20));
+        super::name(&made, || {
+            format!(
+                "copies in the card's memory: what goes up, {} MB",
+                size >> 20
+            )
+        });
         slot.bounce = Some((made, size));
         q.held += size;
         HELD.store(q.held, Relaxed);
@@ -302,7 +329,8 @@ pub(super) unsafe fn send(
                 at += bytes.next_multiple_of(256);
             }
             slot.list.Close()?;
-            q.queue.ExecuteCommandLists(&[Some(windows::core::Interface::cast(&slot.list)?)]);
+            q.queue
+                .ExecuteCommandLists(&[Some(windows::core::Interface::cast(&slot.list)?)]);
             q.sent += 1;
             q.queue.Signal(&q.fence, q.sent)?;
             Ok(())
@@ -321,7 +349,10 @@ pub(super) unsafe fn send(
         // what follows still finds the bytes.
         tracing::warn!(error = %e, "the drawing queue could not wait for the up queue: waited on the CPU");
         // SAFETY: as above; a null event waits until the value is reached.
-        let _ = unsafe { q.fence.SetEventOnCompletion(q.sent, windows::Win32::Foundation::HANDLE::default()) };
+        let _ = unsafe {
+            q.fence
+                .SetEventOnCompletion(q.sent, windows::Win32::Foundation::HANDLE::default())
+        };
     }
     let mut at = 0u64;
     for (i, r) in ranges.iter().enumerate() {
@@ -348,10 +379,20 @@ pub(super) fn give_back(mut slot: Slot) {
 /// submission of its slot ever sent.
 pub(super) fn trim() {
     let mut guard = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(Some(q)) = guard.as_mut() else { return };
+    let Some(Some(q)) = guard.as_mut() else {
+        return;
+    };
     let now = super::now_ms();
-    let things: Vec<(u64, u64)> =
-        q.free.iter().map(|s| (s.bounce.as_ref().map_or(0, |b| b.1), now.saturating_sub(s.used))).collect();
+    let things: Vec<(u64, u64)> = q
+        .free
+        .iter()
+        .map(|s| {
+            (
+                s.bounce.as_ref().map_or(0, |b| b.1),
+                now.saturating_sub(s.used),
+            )
+        })
+        .collect();
     // (Idle slots' buffers are not in use: their submissions ran.)
     for i in crate::vram::idle_beyond(&things, 32 << 20) {
         if let Some((_, gone)) = q.free[i].bounce.take() {
@@ -364,7 +405,8 @@ pub(super) fn trim() {
 
 /// For the frame-rate line.
 pub(super) fn line(frames: f64) {
-    let [subs, bytes, copies, before, kept, gone] = [0, 1, 2, 3, 4, 5].map(|i| STATS[i].swap(0, Relaxed) as f64 / frames);
+    let [subs, bytes, copies, before, kept, gone] =
+        [0, 1, 2, 3, 4, 5].map(|i| STATS[i].swap(0, Relaxed) as f64 / frames);
     if subs + before > 0.0 {
         let bound = match keep() {
             Some(keep) => format!("at most {} MB (VICTORY_UP_QUEUE_KEEP_MB)", keep >> 20),
@@ -412,13 +454,19 @@ mod tests {
     #[test]
     fn idle_buffers_go_biggest_first_to_stay_within_the_bound() {
         // 200 alive, idle among them 64, 8 and 100; 80 more within 256.
-        assert_eq!(room(200 * MB, 80 * MB, 256 * MB, &[64 * MB, 8 * MB, 100 * MB]), Some(vec![2]));
+        assert_eq!(
+            room(200 * MB, 80 * MB, 256 * MB, &[64 * MB, 8 * MB, 100 * MB]),
+            Some(vec![2])
+        );
         // It fits already.
         assert_eq!(room(100 * MB, 80 * MB, 256 * MB, &[64 * MB]), Some(vec![]));
         // 200 in use: 80 more cannot fit.
         assert_eq!(room(240 * MB, 80 * MB, 256 * MB, &[8 * MB, 32 * MB]), None);
         // Both go.
-        assert_eq!(room(240 * MB, 56 * MB, 256 * MB, &[8 * MB, 32 * MB]), Some(vec![1, 0]));
+        assert_eq!(
+            room(240 * MB, 56 * MB, 256 * MB, &[8 * MB, 32 * MB]),
+            Some(vec![1, 0])
+        );
     }
 
     #[test]

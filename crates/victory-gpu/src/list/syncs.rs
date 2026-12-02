@@ -144,7 +144,11 @@ pub(crate) fn plan(flags: u32, cache_only: bool) -> Plan {
     if !cache_only || flags & !(flag::CACHES | flag::PFP_SYNC_ME) != 0 {
         return Plan::Full;
     }
-    if flags & flag::PFP_SYNC_ME != 0 { Plan::Arguments } else { Plan::Nothing }
+    if flags & flag::PFP_SYNC_ME != 0 {
+        Plan::Arguments
+    } else {
+        Plan::Nothing
+    }
 }
 
 /// Since the last line: syncs, and of them left out, kept only for indirect
@@ -233,14 +237,26 @@ mod tests {
                 access_after,
             })
         };
-        let compute = global(sync::COMPUTE_SHADING, access::UNORDERED_ACCESS | access::SHADER_RESOURCE);
+        let compute = global(
+            sync::COMPUTE_SHADING,
+            access::UNORDERED_ACCESS | access::SHADER_RESOURCE,
+        );
         assert!(!groups_hold_parser(Some(&[compute])));
-        assert!(!groups_hold_parser(Some(&[global(sync::ALL_SHADING, access::SHADER_RESOURCE)])));
-        assert!(!groups_hold_parser(Some(&[global(sync::NONE, access::NO_ACCESS)])));
+        assert!(!groups_hold_parser(Some(&[global(
+            sync::ALL_SHADING,
+            access::SHADER_RESOURCE
+        )])));
+        assert!(!groups_hold_parser(Some(&[global(
+            sync::NONE,
+            access::NO_ACCESS
+        )])));
         assert!(!groups_hold_parser(Some(&[])));
         for (s, a) in [
             (sync::EXECUTE_INDIRECT, access::INDIRECT_ARGUMENT),
-            (sync::COMPUTE_SHADING | sync::EXECUTE_INDIRECT, access::UNORDERED_ACCESS | access::INDIRECT_ARGUMENT),
+            (
+                sync::COMPUTE_SHADING | sync::EXECUTE_INDIRECT,
+                access::UNORDERED_ACCESS | access::INDIRECT_ARGUMENT,
+            ),
             (sync::DRAW, access::VERTEX_BUFFER),
             (sync::INDEX_INPUT, access::INDEX_BUFFER),
             (sync::ALL, access::UNORDERED_ACCESS),
@@ -248,7 +264,10 @@ mod tests {
             (sync::COMPUTE_SHADING, access::INDIRECT_ARGUMENT),
             (0x100, access::SHADER_RESOURCE),
         ] {
-            assert!(groups_hold_parser(Some(&[compute, global(s, a)])), "{s:#x} {a:#x}");
+            assert!(
+                groups_hold_parser(Some(&[compute, global(s, a)])),
+                "{s:#x} {a:#x}"
+            );
         }
         let buffer = Item::Buffer(BufferBarrier {
             scopes: Scopes {

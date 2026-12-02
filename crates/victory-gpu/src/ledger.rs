@@ -37,7 +37,8 @@ static NAMES: Mutex<Vec<(String, bool)>> = Mutex::new(Vec::new());
 /// objects made since the start.
 static COUNTS: [[AtomicU64; 4]; SLOTS] = [const { [const { AtomicU64::new(0) }; 4] }; SLOTS];
 /// The big objects alive, by a number of ours: slot, bytes, what.
-static BIGS: std::sync::LazyLock<Mutex<HashMap<u64, (usize, u64, String)>>> = std::sync::LazyLock::new(Default::default);
+static BIGS: std::sync::LazyLock<Mutex<HashMap<u64, (usize, u64, String)>>> =
+    std::sync::LazyLock::new(Default::default);
 static NEXT_BIG: AtomicU64 = AtomicU64::new(1);
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -64,12 +65,18 @@ pub(crate) fn slot_in(cell: &'static OnceLock<usize>, name: &str, local: bool) -
 }
 
 /// The slot of buffers of `kind` made at the line `caller`.
-pub(crate) fn slot_at(kind: &str, caller: &'static std::panic::Location<'static>, local: bool) -> usize {
+pub(crate) fn slot_at(
+    kind: &str,
+    caller: &'static std::panic::Location<'static>,
+    local: bool,
+) -> usize {
     if !on() {
         return SLOTS - 1;
     }
     let file = caller.file();
-    let file = file.rsplit_once("src").map_or(file, |(_, f)| f.trim_start_matches(['/', '\\']));
+    let file = file
+        .rsplit_once("src")
+        .map_or(file, |(_, f)| f.trim_start_matches(['/', '\\']));
     slot(&format!("{kind} made at {file}:{}", caller.line()), local)
 }
 
@@ -104,7 +111,13 @@ impl Entry {
         } else {
             0
         };
-        Box::new(Entry { methods: &METHODS.0, references: AtomicU32::new(1), slot, bytes, big })
+        Box::new(Entry {
+            methods: &METHODS.0,
+            references: AtomicU32::new(1),
+            slot,
+            bytes,
+            big,
+        })
     }
 }
 
@@ -123,9 +136,17 @@ struct Methods([*const (); 3]);
 // SAFETY: function addresses only.
 unsafe impl Sync for Methods {}
 
-static METHODS: Methods = Methods([query as *const (), add_ref as *const (), release as *const ()]);
+static METHODS: Methods = Methods([
+    query as *const (),
+    add_ref as *const (),
+    release as *const (),
+]);
 
-unsafe extern "system" fn query(this: *mut c_void, iid: *const GUID, out: *mut *mut c_void) -> HRESULT {
+unsafe extern "system" fn query(
+    this: *mut c_void,
+    iid: *const GUID,
+    out: *mut *mut c_void,
+) -> HRESULT {
     const E_NOINTERFACE: HRESULT = HRESULT(0x8000_4002_u32 as i32);
     // SAFETY: COM's arguments.
     unsafe {
@@ -150,7 +171,10 @@ unsafe extern "system" fn add_ref(this: *mut c_void) -> u32 {
 unsafe extern "system" fn release(this: *mut c_void) -> u32 {
     // SAFETY: as above; the last reference frees the box it was made as.
     unsafe {
-        let left = (*this.cast::<Entry>()).references.fetch_sub(1, std::sync::atomic::Ordering::AcqRel) - 1;
+        let left = (*this.cast::<Entry>())
+            .references
+            .fetch_sub(1, std::sync::atomic::Ordering::AcqRel)
+            - 1;
         if left == 0 {
             drop(Box::from_raw(this.cast::<Entry>()));
         }
@@ -161,12 +185,19 @@ unsafe extern "system" fn release(this: *mut c_void) -> u32 {
 /// Notes `object` (a resource or a heap) of `bytes` made by the maker of
 /// `slot`; `what` names it if it is a big one. Noting the same object again
 /// takes the place of the note before (its count goes).
-pub(crate) fn note(object: &impl Interface, slot: usize, bytes: u64, what: impl FnOnce() -> String) {
+pub(crate) fn note(
+    object: &impl Interface,
+    slot: usize,
+    bytes: u64,
+    what: impl FnOnce() -> String,
+) {
     const KEY: GUID = GUID::from_u128(0x3c1d_9b7e_51a4_4f0e_8e62_a0b5_17c4_d2f9);
     if !on() || bytes == 0 {
         return;
     }
-    let Ok(object) = object.cast::<ID3D12Object>() else { return };
+    let Ok(object) = object.cast::<ID3D12Object>() else {
+        return;
+    };
     let made = Box::into_raw(Entry::new(slot, bytes, what));
     // SAFETY: a COM object of ours with one reference, which this takes and
     // drops at the end; the resource takes its own. If the resource does
@@ -193,7 +224,8 @@ pub(crate) fn measured<T>(name: &str, f: impl FnOnce() -> T) -> T {
     let host = on().then(crate::host::host).flatten();
     let before = host.and_then(|h| h.video_memory()).map(|m| m[1]);
     let out = f();
-    if let (Some(before), Some(after)) = (before, host.and_then(|h| h.video_memory()).map(|m| m[1])) {
+    if let (Some(before), Some(after)) = (before, host.and_then(|h| h.video_memory()).map(|m| m[1]))
+    {
         let change = after as i64 - before as i64;
         let mut measured = lock(&MEASURED);
         match measured.iter_mut().find(|m| m.0 == name) {
@@ -224,7 +256,11 @@ fn measured_list() -> String {
     if measured.is_empty() {
         return "none".into();
     }
-    measured.iter().map(|(name, bytes, n)| format!("{name} {} MB ({n} looks)", bytes >> 20)).collect::<Vec<_>>().join(", ")
+    measured
+        .iter()
+        .map(|(name, bytes, n)| format!("{name} {} MB ({n} looks)", bytes >> 20))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// One maker's part: its name, whether the card's own memory, objects
@@ -249,8 +285,18 @@ pub(crate) fn parts() -> Vec<Part> {
             if made == 0 {
                 return None;
             }
-            let (name, local) = names.get(i).cloned().unwrap_or_else(|| ("other makers".into(), true));
-            Some(Part { name, local, alive: c[0].load(Relaxed), bytes: c[1].load(Relaxed), peak: c[2].load(Relaxed), made })
+            let (name, local) = names
+                .get(i)
+                .cloned()
+                .unwrap_or_else(|| ("other makers".into(), true));
+            Some(Part {
+                name,
+                local,
+                alive: c[0].load(Relaxed),
+                bytes: c[1].load(Relaxed),
+                peak: c[2].load(Relaxed),
+                made,
+            })
         })
         .collect();
     parts.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
@@ -273,7 +319,15 @@ pub(crate) fn largest(n: usize) -> Vec<(u64, String, String)> {
     let names = lock(&NAMES).clone();
     let mut bigs: Vec<(u64, String, String)> = lock(&BIGS)
         .values()
-        .map(|(slot, bytes, what)| (*bytes, what.clone(), names.get(*slot).map_or_else(|| "other makers".into(), |n| n.0.clone())))
+        .map(|(slot, bytes, what)| {
+            (
+                *bytes,
+                what.clone(),
+                names
+                    .get(*slot)
+                    .map_or_else(|| "other makers".into(), |n| n.0.clone()),
+            )
+        })
         .collect();
     bigs.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     bigs.truncate(n);
@@ -298,7 +352,16 @@ pub(crate) fn line() -> Option<String> {
             .iter()
             .filter(|p| p.local == local && p.bytes > 0)
             .take(20)
-            .map(|p| format!("{} {:.0} MB in {} (most {:.0} MB, {} made)", p.name, mb(p.bytes), p.alive, mb(p.peak), p.made))
+            .map(|p| {
+                format!(
+                    "{} {:.0} MB in {} (most {:.0} MB, {} made)",
+                    p.name,
+                    mb(p.bytes),
+                    p.alive,
+                    mb(p.peak),
+                    p.made
+                )
+            })
             .collect::<Vec<_>>()
             .join(", ")
     };
@@ -313,7 +376,11 @@ pub(crate) fn line() -> Option<String> {
         list(true),
         mb(shared),
         list(false),
-        if big.is_empty() { "none of 16 MB or more".into() } else { big },
+        if big.is_empty() {
+            "none of 16 MB or more".into()
+        } else {
+            big
+        },
         measured_list(),
     ))
 }
@@ -340,12 +407,26 @@ mod tests {
             assert_eq!(release(a), 1);
             assert_eq!(release(a), 0);
         }
-        assert_eq!((c[0].load(Relaxed), c[1].load(Relaxed), c[2].load(Relaxed), c[3].load(Relaxed)), (1, 5 << 20, 8 << 20, 2));
+        assert_eq!(
+            (
+                c[0].load(Relaxed),
+                c[1].load(Relaxed),
+                c[2].load(Relaxed),
+                c[3].load(Relaxed)
+            ),
+            (1, 5 << 20, 8 << 20, 2)
+        );
         // SAFETY: as above.
         unsafe { release(b) };
         assert_eq!(c[1].load(Relaxed), 0);
-        let part = parts().into_iter().find(|p| p.name == "test: a maker that lives and goes").unwrap();
-        assert_eq!((part.alive, part.bytes, part.peak, part.made, part.local), (0, 0, 8 << 20, 2, true));
+        let part = parts()
+            .into_iter()
+            .find(|p| p.name == "test: a maker that lives and goes")
+            .unwrap();
+        assert_eq!(
+            (part.alive, part.bytes, part.peak, part.made, part.local),
+            (0, 0, 8 << 20, 2, true)
+        );
     }
 
     #[test]
@@ -361,7 +442,11 @@ mod tests {
             release(big);
             release(small);
         }
-        assert!(!largest(usize::MAX).into_iter().any(|b| b.1 == "test: a 40 MB thing"));
+        assert!(
+            !largest(usize::MAX)
+                .into_iter()
+                .any(|b| b.1 == "test: a 40 MB thing")
+        );
     }
 
     #[test]

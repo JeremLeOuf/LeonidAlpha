@@ -38,8 +38,16 @@ const PIPELINES: &str = "known-pipelines.bin";
 /// Compiler crashes and hangs recorded by `victory warm` and the runtime guard.
 pub const WARM_BAD_FILE: &str = "warm-bad.txt";
 /// Stages by their number in the files.
-const STAGES: [&str; 8] =
-    ["vertex", "pixel", "domain", "hull", "geometry", "compute", "amplification", "mesh"];
+const STAGES: [&str; 8] = [
+    "vertex",
+    "pixel",
+    "domain",
+    "hull",
+    "geometry",
+    "compute",
+    "amplification",
+    "mesh",
+];
 
 /// `VICTORY_PIPELINE_BOOK=1`: the pipelines the title creates are kept.
 fn on() -> bool {
@@ -70,7 +78,9 @@ fn book() -> Option<&'static Recorder> {
         let mut keys = HashSet::new();
         let mut shaders = HashSet::new();
         let ends = [
-            walk_shaders(&dir, |_, hash, _, _| { let _ = shaders.insert(hash); }),
+            walk_shaders(&dir, |_, hash, _, _| {
+                let _ = shaders.insert(hash);
+            }),
             walk_pipelines(&dir, |_, bytes| {
                 keys.extend(bytes.first_chunk::<16>().copied());
             }),
@@ -83,10 +93,20 @@ fn book() -> Option<&'static Recorder> {
                 let _ = f.set_len(end);
             }
         }
-        tracing::info!(pipelines = keys.len(), shaders = shaders.len(), "title pipelines known from earlier runs");
+        tracing::info!(
+            pipelines = keys.len(),
+            shaders = shaders.len(),
+            "title pipelines known from earlier runs"
+        );
         Some(Recorder {
             writer: writer::Writer::start(flush).ok()?,
-            book: Mutex::new(Book { dir, keys, shaders, new: Default::default(), added: 0 }),
+            book: Mutex::new(Book {
+                dir,
+                keys,
+                shaders,
+                new: Default::default(),
+                added: 0,
+            }),
         })
     })
     .as_ref()
@@ -97,7 +117,10 @@ pub(super) fn note(key: &str, shaders: &[Arc<Shader>], graphics: Option<&Graphic
     let Some(recorder) = book() else { return };
     let mut id = [0u8; 16];
     for (at, b) in id.iter_mut().enumerate() {
-        *b = key.get(2 * at..2 * at + 2).and_then(|x| u8::from_str_radix(x, 16).ok()).unwrap_or(0);
+        *b = key
+            .get(2 * at..2 * at + 2)
+            .and_then(|x| u8::from_str_radix(x, 16).ok())
+            .unwrap_or(0);
     }
     let mut book = recorder.book.lock().unwrap_or_else(|e| e.into_inner());
     if shaders.is_empty() || !book.keys.insert(id) {
@@ -129,14 +152,18 @@ pub(super) fn note(key: &str, shaders: &[Arc<Shader>], graphics: Option<&Graphic
 
 /// Appends pipelines noted since the last successful write, if the book is active.
 pub fn flush() {
-    let Some(Some(recorder)) = BOOK.get() else { return };
+    let Some(Some(recorder)) = BOOK.get() else {
+        return;
+    };
     flush_book(&recorder.book);
 }
 
 /// Gives the existing writer a short chance to save after the fatal GPU report.
 pub fn flush_on_gpu_failure() {
     if let Some(Some(recorder)) = BOOK.get() {
-        recorder.writer.request_flush(std::time::Duration::from_millis(250));
+        recorder
+            .writer
+            .request_flush(std::time::Duration::from_millis(250));
     }
 }
 
@@ -150,7 +177,11 @@ fn flush_book(book: &Mutex<Book>) {
         if book.added == 0 {
             return;
         }
-        (book.dir.clone(), std::mem::take(&mut book.new), std::mem::take(&mut book.added))
+        (
+            book.dir.clone(),
+            std::mem::take(&mut book.new),
+            std::mem::take(&mut book.added),
+        )
     };
     for (file, bytes) in [SHADERS, PIPELINES].into_iter().zip(&mut new) {
         if bytes.is_empty() {
@@ -200,7 +231,9 @@ fn append_bytes(mut out: impl Write, bytes: &mut Vec<u8>) -> std::io::Result<()>
 /// Calls `f` with each container's stage, hash, place and length; where the
 /// last whole one ends.
 fn walk_shaders(dir: &Path, mut f: impl FnMut(u8, [u8; 32], u64, u32)) -> u64 {
-    let Ok(file) = std::fs::File::open(dir.join(SHADERS)) else { return 0 };
+    let Ok(file) = std::fs::File::open(dir.join(SHADERS)) else {
+        return 0;
+    };
     let len = file.metadata().map_or(0, |m| m.len());
     let mut file = std::io::BufReader::new(file);
     let mut at = 0;
@@ -225,7 +258,9 @@ fn walk_pipelines(dir: &Path, mut f: impl FnMut(usize, &[u8])) -> u64 {
     let (mut at, mut n) = (0, 0);
     while let Some(head) = bytes.get(at..at + 4) {
         let size = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
-        let Some(entry) = bytes.get(at + 4..at + 4 + size) else { break };
+        let Some(entry) = bytes.get(at + 4..at + 4 + size) else {
+            break;
+        };
         f(n, entry);
         (at, n) = (at + 4 + size, n + 1);
     }
@@ -243,7 +278,13 @@ pub fn count(dir: &Path) -> usize {
 pub fn keys(dir: &Path) -> Vec<String> {
     let mut all = Vec::new();
     walk_pipelines(dir, |_, e| {
-        all.push(e.get(..16).unwrap_or_default().iter().map(|b| format!("{b:02x}")).collect());
+        all.push(
+            e.get(..16)
+                .unwrap_or_default()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect(),
+        );
     });
     all
 }
@@ -350,7 +391,8 @@ pub const DRIVER_CACHE_PARTS: usize = 10;
 pub fn others_of_this_executable() -> usize {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
-        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
     };
     let Some(name) = std::env::current_exe()
         .ok()
@@ -370,7 +412,11 @@ pub fn others_of_this_executable() -> usize {
         entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
         let mut more = Process32FirstW(snapshot, &mut entry) != 0;
         while more {
-            let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+            let len = entry
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
             let exe = String::from_utf16_lossy(&entry.szExeFile[..len]).to_lowercase();
             if exe == name && entry.th32ProcessID != me {
                 count += 1;
@@ -406,8 +452,12 @@ pub fn make(
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     fault_log::start();
     let mut places = HashMap::new();
-    walk_shaders(dir, |stage, hash, at, len| { let _ = places.insert(hash, (stage, at, len)); });
-    let Ok(file) = std::fs::File::open(dir.join(SHADERS)) else { return Vec::new() };
+    walk_shaders(dir, |stage, hash, at, len| {
+        let _ = places.insert(hash, (stage, at, len));
+    });
+    let Ok(file) = std::fs::File::open(dir.join(SHADERS)) else {
+        return Vec::new();
+    };
     let wanted: HashSet<usize> = which.iter().copied().collect();
     let mut entries = HashMap::new();
     walk_pipelines(dir, |n, bytes| {
@@ -431,11 +481,16 @@ pub fn make(
             }
         }
         let s = super::shader(stage, &bytes);
-        shaders.lock().unwrap_or_else(|e| e.into_inner()).insert(*hash, s.clone());
+        shaders
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(*hash, s.clone());
         Some(s)
     };
     let each = Mutex::new(each);
-    let tell = |n: usize, came: Option<(f64, bool)>| (each.lock().unwrap_or_else(|e| e.into_inner()))(n, came);
+    let tell = |n: usize, came: Option<(f64, bool)>| {
+        (each.lock().unwrap_or_else(|e| e.into_inner()))(n, came)
+    };
     let next = AtomicUsize::new(0);
     let stop = AtomicBool::new(false);
     let refused = Mutex::new(Vec::new());
@@ -444,12 +499,17 @@ pub fn make(
         while !stop.load(Ordering::Relaxed) {
             let at = next.fetch_add(1, Ordering::Relaxed);
             let Some(&n) = which.get(at) else { return };
-            let Some(entry) = entries.get(&n) else { continue };
+            let Some(entry) = entries.get(&n) else {
+                continue;
+            };
             tell(n, None);
             fault_log::making(n);
             let began = std::time::Instant::now();
             let parsed = parse(entry, &shader);
-            let made = parsed.as_ref().and_then(|(shaders, g)| HostPipeline::new(shaders, g.as_deref())).is_some();
+            let made = parsed
+                .as_ref()
+                .and_then(|(shaders, g)| HostPipeline::new(shaders, g.as_deref()))
+                .is_some();
             if !made {
                 fault_log::refused(n);
                 // Others still to come, here or on another thread.
@@ -561,7 +621,10 @@ impl GraphicsState {
     /// The state as bytes.
     fn put(&self, out: &mut Vec<u8>) {
         out.push(u8::from(self.depth_bounds));
-        for f in [self.rasterizer.DepthBiasClamp, self.rasterizer.SlopeScaledDepthBias] {
+        for f in [
+            self.rasterizer.DepthBiasClamp,
+            self.rasterizer.SlopeScaledDepthBias,
+        ] {
             out.extend(f.to_le_bytes());
         }
         let mut plain = GraphicsState {
@@ -664,11 +727,14 @@ mod fault_log {
     static BEGAN: OnceLock<Instant> = OnceLock::new();
     static COUNT: AtomicUsize = AtomicUsize::new(0);
     /// The threads making pipelines and the pipeline each is making.
-    static MAKERS: [(AtomicU32, AtomicUsize); 64] = [const { (AtomicU32::new(0), AtomicUsize::new(usize::MAX)) }; 64];
+    static MAKERS: [(AtomicU32, AtomicUsize); 64] =
+        [const { (AtomicU32::new(0), AtomicUsize::new(usize::MAX)) }; 64];
 
     pub(super) fn start() {
         use windows_sys::Win32::System::Diagnostics::Debug::AddVectoredExceptionHandler;
-        let Some(path) = std::env::var_os("VICTORY_WARM_FAULTS") else { return };
+        let Some(path) = std::env::var_os("VICTORY_WARM_FAULTS") else {
+            return;
+        };
         if FILE.set(path.into()).is_err() {
             return;
         }
@@ -689,7 +755,11 @@ mod fault_log {
     pub(super) fn refused(n: usize) {
         if let Some(path) = FILE.get() {
             use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+            {
                 let _ = writeln!(f, "pipeline {n}: no host pipeline");
             }
         }
@@ -700,11 +770,15 @@ mod fault_log {
         if FILE.get().is_some() {
             // SAFETY: a plain query.
             let thread = unsafe { GetCurrentThreadId() };
-            let slot = MAKERS.iter().find(|(t, _)| t.load(Ordering::Relaxed) == thread).or_else(|| {
-                MAKERS
-                    .iter()
-                    .find(|(t, _)| t.compare_exchange(0, thread, Ordering::Relaxed, Ordering::Relaxed).is_ok())
-            });
+            let slot = MAKERS
+                .iter()
+                .find(|(t, _)| t.load(Ordering::Relaxed) == thread)
+                .or_else(|| {
+                    MAKERS.iter().find(|(t, _)| {
+                        t.compare_exchange(0, thread, Ordering::Relaxed, Ordering::Relaxed)
+                            .is_ok()
+                    })
+                });
             if let Some((_, making)) = slot {
                 making.store(n, Ordering::Relaxed);
             }
@@ -712,10 +786,12 @@ mod fault_log {
         }
     }
 
-    unsafe extern "system" fn fault(info: *mut windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS) -> i32 {
+    unsafe extern "system" fn fault(
+        info: *mut windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
+    ) -> i32 {
         use windows_sys::Win32::System::LibraryLoader::{
-            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, GetModuleFileNameW,
-            GetModuleHandleExW,
+            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            GetModuleFileNameW, GetModuleHandleExW,
         };
         use windows_sys::Win32::System::Threading::GetCurrentThreadId;
         const ACCESS_VIOLATION: i32 = 0xc000_0005_u32 as i32;
@@ -729,7 +805,8 @@ mod fault_log {
         // SAFETY: looks up the module holding the address, no reference; room for the name.
         let place = unsafe {
             if GetModuleHandleExW(
-                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+                    | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                 rip as *const u16,
                 &mut module,
             ) != 0
@@ -751,14 +828,26 @@ mod fault_log {
             COUNT.load(Ordering::Relaxed),
             BEGAN.get().map_or(0.0, |b| b.elapsed().as_secs_f64() * 1e3),
             thread,
-            if making.is_some() { "one making pipelines" } else { "another" },
+            if making.is_some() {
+                "one making pipelines"
+            } else {
+                "another"
+            },
             super::super::library::call_of(thread).unwrap_or("none"),
-            if record.ExceptionInformation[0] == 0 { "reading" } else { "writing" },
+            if record.ExceptionInformation[0] == 0 {
+                "reading"
+            } else {
+                "writing"
+            },
             record.ExceptionInformation[1],
         );
         if let Some(path) = FILE.get() {
             use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+            {
                 let _ = f.write_all(line.as_bytes());
             }
         }
@@ -817,7 +906,11 @@ mod tests {
 
     #[test]
     fn a_state_comes_back_as_it_was() {
-        let mut g = GraphicsState { sample_mask: 7, depth_bounds: true, ..Default::default() };
+        let mut g = GraphicsState {
+            sample_mask: 7,
+            depth_bounds: true,
+            ..Default::default()
+        };
         g.rasterizer.DepthBias = -3;
         g.rasterizer.SlopeScaledDepthBias = 1.25;
         g.blend.RenderTarget[3].RenderTargetWriteMask = 5;
@@ -825,7 +918,10 @@ mod tests {
         g.targets.NumRenderTargets = 2;
         g.targets.RTFormats[1] = DXGI_FORMAT_R8_UNORM;
         g.depth_format = DXGI_FORMAT_D32_FLOAT;
-        g.names = vec![CString::new("POSITION").unwrap(), CString::new("T").unwrap()];
+        g.names = vec![
+            CString::new("POSITION").unwrap(),
+            CString::new("T").unwrap(),
+        ];
         g.inputs = g
             .names
             .iter()
@@ -869,7 +965,11 @@ mod tests {
         shader.extend_from_slice(&shader.clone()[..20]);
         std::fs::write(dir.join(SHADERS), &shader).unwrap();
         let mut seen = Vec::new();
-        assert_eq!(walk_shaders(&dir, |stage, hash, at, len| seen.push((stage, hash[0], at, len))), one);
+        assert_eq!(
+            walk_shaders(&dir, |stage, hash, at, len| seen
+                .push((stage, hash[0], at, len))),
+            one
+        );
         assert_eq!(seen, [(5, 9, 37, 4)]);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -929,12 +1029,7 @@ mod tests {
         );
         assert_eq!(
             parse_bad_keys(&text, "ffffffffffffffff"),
-            HashSet::from([
-                k_legacy,
-                k_bare,
-                "manual-skip-key".to_owned(),
-                k_bad_tag,
-            ])
+            HashSet::from([k_legacy, k_bare, "manual-skip-key".to_owned(), k_bad_tag,])
         );
     }
 }

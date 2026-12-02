@@ -14,7 +14,10 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use egui::epaint::{CornerRadius, Mesh, Shadow};
-use egui::{Align, Align2, Color32, FontId, Key, Layout, Margin, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, pos2, vec2};
+use egui::{
+    Align, Align2, Color32, FontId, Key, Layout, Margin, Pos2, Rect, RichText, Sense, Stroke,
+    StrokeKind, pos2, vec2,
+};
 
 use super::feed::TitleKnob;
 use crate::live::{Entry, Kind};
@@ -86,11 +89,16 @@ pub(crate) fn apply_style(ctx: &egui::Context) {
     use egui::TextStyle;
     ctx.set_visuals(egui::Visuals::dark());
     ctx.style_mut(|s| {
-        s.text_styles.insert(TextStyle::Heading, FontId::proportional(19.0));
-        s.text_styles.insert(TextStyle::Body, FontId::proportional(13.5));
-        s.text_styles.insert(TextStyle::Button, FontId::proportional(12.5));
-        s.text_styles.insert(TextStyle::Small, FontId::proportional(11.0));
-        s.text_styles.insert(TextStyle::Monospace, FontId::monospace(11.5));
+        s.text_styles
+            .insert(TextStyle::Heading, FontId::proportional(19.0));
+        s.text_styles
+            .insert(TextStyle::Body, FontId::proportional(13.5));
+        s.text_styles
+            .insert(TextStyle::Button, FontId::proportional(12.5));
+        s.text_styles
+            .insert(TextStyle::Small, FontId::proportional(11.0));
+        s.text_styles
+            .insert(TextStyle::Monospace, FontId::monospace(11.5));
         let sp = &mut s.spacing;
         sp.item_spacing = vec2(8.0, 6.0);
         sp.button_padding = vec2(10.0, 5.0);
@@ -109,8 +117,18 @@ pub(crate) fn apply_style(ctx: &egui::Context) {
         v.window_stroke = Stroke::NONE;
         v.window_corner_radius = CornerRadius::same(4);
         v.menu_corner_radius = CornerRadius::same(3);
-        v.window_shadow = Shadow { offset: [0, 14], blur: 36, spread: 0, color: Color32::from_black_alpha(150) };
-        v.popup_shadow = Shadow { offset: [0, 8], blur: 20, spread: 0, color: Color32::from_black_alpha(140) };
+        v.window_shadow = Shadow {
+            offset: [0, 14],
+            blur: 36,
+            spread: 0,
+            color: Color32::from_black_alpha(150),
+        };
+        v.popup_shadow = Shadow {
+            offset: [0, 8],
+            blur: 20,
+            spread: 0,
+            color: Color32::from_black_alpha(140),
+        };
         v.extreme_bg_color = Color32::from_rgba_unmultiplied(16, 10, 26, 200);
         v.faint_bg_color = white_alpha(12);
         v.code_bg_color = white_alpha(16);
@@ -252,7 +270,10 @@ pub(crate) fn shown_rate(s: &Stats) -> (f64, Option<String>) {
     match s.generation {
         Some(g) if g.share > 0.0 => {
             let estimated = if g.measured { "" } else { " · est." };
-            (g.presented_fps, Some(format!("real {:.0}{estimated}", g.real_fps)))
+            (
+                g.presented_fps,
+                Some(format!("real {:.0}{estimated}", g.real_fps)),
+            )
         }
         _ => (s.fps, None),
     }
@@ -295,7 +316,8 @@ const TABS: [(Tab, &str); 6] = [
 /// (`VICTORY_CHEATS`, Runtime → Overlay).
 fn shown_tabs() -> impl Iterator<Item = (Tab, &'static str)> {
     let cheats = crate::live::CHEATS.get();
-    TABS.into_iter().filter(move |(t, _)| *t != Tab::Cheats || cheats)
+    TABS.into_iter()
+        .filter(move |(t, _)| *t != Tab::Cheats || cheats)
 }
 
 /// Right-hand contextual inspector content for the currently focused setting.
@@ -343,9 +365,16 @@ const FSR_VERSIONS: [(&str, &str); 2] = [("3", "FSR 3.1"), ("4", "FSR 4 (auto)")
 pub(crate) fn fsr_next(profile: Option<&str>, version: Option<&str>) -> (String, String) {
     let pick = |v: Option<&str>, choices: &[(&str, &str)], default: &str| {
         let v = v.map(str::trim).unwrap_or(default);
-        choices.iter().find(|(k, _)| *k == v).map_or(default, |(k, _)| *k).to_owned()
+        choices
+            .iter()
+            .find(|(k, _)| *k == v)
+            .map_or(default, |(k, _)| *k)
+            .to_owned()
     };
-    (pick(profile, &FSR_PROFILES, "off"), pick(version, &FSR_VERSIONS, "3"))
+    (
+        pick(profile, &FSR_PROFILES, "off"),
+        pick(version, &FSR_VERSIONS, "3"),
+    )
 }
 
 pub(crate) fn gib(bytes: u64) -> f64 {
@@ -358,10 +387,22 @@ fn gib_or(bytes: Option<u64>) -> String {
 
 /// The video memory lines: the process's use against the system's budget,
 /// and the card's capacity and the shared memory used.
-pub(crate) fn video_memory_lines(local: Option<(u64, u64)>, dedicated: Option<u64>, shared: Option<u64>) -> [String; 2] {
+pub(crate) fn video_memory_lines(
+    local: Option<(u64, u64)>,
+    dedicated: Option<u64>,
+    shared: Option<u64>,
+) -> [String; 2] {
     [
-        format!("{} of {} GiB budget", gib_or(local.map(|s| s.0)), gib_or(local.map(|s| s.1))),
-        format!("capacity {} GiB · shared {} GiB", gib_or(dedicated), gib_or(shared)),
+        format!(
+            "{} of {} GiB budget",
+            gib_or(local.map(|s| s.0)),
+            gib_or(local.map(|s| s.1))
+        ),
+        format!(
+            "capacity {} GiB · shared {} GiB",
+            gib_or(dedicated),
+            gib_or(shared)
+        ),
     ]
 }
 
@@ -411,7 +452,14 @@ fn gradient(painter: &egui::Painter, rect: Rect, left: Color32, right: Color32) 
 }
 
 /// Four-corner gradient quad for the atmospheric dusk violet-to-plum backdrop.
-fn quad_gradient(painter: &egui::Painter, rect: Rect, tl: Color32, tr: Color32, br: Color32, bl: Color32) {
+fn quad_gradient(
+    painter: &egui::Painter,
+    rect: Rect,
+    tl: Color32,
+    tr: Color32,
+    br: Color32,
+    bl: Color32,
+) {
     let mut mesh = Mesh::default();
     mesh.colored_vertex(rect.left_top(), tl);
     mesh.colored_vertex(rect.right_top(), tr);
@@ -448,7 +496,12 @@ fn paint_selection_bar(painter: &egui::Painter, rect: Rect) {
         mesh.add_triangle(a + 2, a + 3, a + 1);
     }
     painter.add(egui::Shape::mesh(mesh));
-    painter.rect_stroke(rect, 0.0, Stroke::new(1.0f32, white_alpha(120)), StrokeKind::Inside);
+    painter.rect_stroke(
+        rect,
+        0.0,
+        Stroke::new(1.0f32, white_alpha(120)),
+        StrokeKind::Inside,
+    );
 }
 
 /// Signature fading rose-pink horizontal rule (used under Inspector titles &
@@ -486,12 +539,22 @@ fn keycap(ui: &mut egui::Ui, key: &str) {
 /// Clickable footer legend item (`LABEL [KEY]`). Must be called inside a
 /// `right_to_left` row so emitting the keycap before the label places the
 /// label on the left and the keycap badge on the right without expanding width.
-fn legend_action(ui: &mut egui::Ui, label: &str, key: Option<&str>, emphasized: bool, enabled: bool) -> egui::Response {
+fn legend_action(
+    ui: &mut egui::Ui,
+    label: &str,
+    key: Option<&str>,
+    emphasized: bool,
+    enabled: bool,
+) -> egui::Response {
     ui.add_enabled_ui(enabled, |ui| {
         let (fill, border, fg) = if !enabled {
             (Color32::TRANSPARENT, Stroke::NONE, FAINT)
         } else if emphasized {
-            (Color32::WHITE, Stroke::new(1.0f32, Color32::WHITE), INK_DARK)
+            (
+                Color32::WHITE,
+                Stroke::new(1.0f32, Color32::WHITE),
+                INK_DARK,
+            )
         } else {
             (white_alpha(20), Stroke::new(1.0f32, white_alpha(48)), TEXT)
         };
@@ -510,7 +573,9 @@ fn legend_action(ui: &mut egui::Ui, label: &str, key: Option<&str>, emphasized: 
                                 .corner_radius(2.0)
                                 .inner_margin(Margin::symmetric(4, 1))
                                 .show(ui, |ui| {
-                                    ui.label(RichText::new(k).size(9.5).strong().color(Color32::WHITE));
+                                    ui.label(
+                                        RichText::new(k).size(9.5).strong().color(Color32::WHITE),
+                                    );
                                 });
                         } else {
                             keycap(ui, k);
@@ -534,7 +599,11 @@ fn gta_chip(ui: &mut egui::Ui, text: &str, active: bool, enabled: bool) -> egui:
     let (fill, stroke, color) = if !enabled {
         (white_alpha(10), Stroke::new(1.0f32, white_alpha(20)), FAINT)
     } else if active {
-        (Color32::WHITE, Stroke::new(1.0f32, Color32::WHITE), INK_DARK)
+        (
+            Color32::WHITE,
+            Stroke::new(1.0f32, Color32::WHITE),
+            INK_DARK,
+        )
     } else {
         (white_alpha(22), Stroke::new(1.0f32, white_alpha(48)), TEXT)
     };
@@ -587,38 +656,67 @@ fn gta_toggle(ui: &mut egui::Ui, on: &mut bool, on_light: bool) -> egui::Respons
             white_alpha(120)
         };
         let p = ui.painter();
-        p.rect(rect, radius, fill, Stroke::new(1.0f32, border), StrokeKind::Inside);
+        p.rect(
+            rect,
+            radius,
+            fill,
+            Stroke::new(1.0f32, border),
+            StrokeKind::Inside,
+        );
         let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), t);
         let knob_r = radius - 2.5;
-        p.circle(pos2(x, rect.center().y), knob_r, Color32::WHITE, Stroke::new(0.8f32, rgba(40, 22, 46, 120)));
+        p.circle(
+            pos2(x, rect.center().y),
+            knob_r,
+            Color32::WHITE,
+            Stroke::new(0.8f32, rgba(40, 22, 46, 120)),
+        );
     }
     response
 }
 
 fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
     let l = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
-    Color32::from_rgba_premultiplied(l(a.r(), b.r()), l(a.g(), b.g()), l(a.b(), b.b()), l(a.a(), b.a()))
+    Color32::from_rgba_premultiplied(
+        l(a.r(), b.r()),
+        l(a.g(), b.g()),
+        l(a.b(), b.b()),
+        l(a.a(), b.a()),
+    )
 }
 
 /// Custom flat GTA VI slider rail with rose-pink active fill and crisp white knob.
-fn gta_slider(ui: &mut egui::Ui, value: &mut f32, min: f32, max: f32, on_light: bool) -> egui::Response {
+fn gta_slider(
+    ui: &mut egui::Ui,
+    value: &mut f32,
+    min: f32,
+    max: f32,
+    on_light: bool,
+) -> egui::Response {
     let (rect, mut response) = ui.allocate_exact_size(vec2(114.0, 20.0), Sense::click_and_drag());
     let span = (max - min).max(f32::EPSILON);
-    if response.dragged() || response.clicked() {
-        if let Some(pos) = response.interact_pointer_pos() {
-            let t = ((pos.x - (rect.left() + 6.0)) / (rect.width() - 12.0)).clamp(0.0, 1.0);
-            let next = min + t * span;
-            if (next - *value).abs() > f32::EPSILON {
-                *value = next;
-                response.mark_changed();
-            }
+    if (response.dragged() || response.clicked())
+        && let Some(pos) = response.interact_pointer_pos()
+    {
+        let t = ((pos.x - (rect.left() + 6.0)) / (rect.width() - 12.0)).clamp(0.0, 1.0);
+        let next = min + t * span;
+        if (next - *value).abs() > f32::EPSILON {
+            *value = next;
+            response.mark_changed();
         }
     }
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         let t = ((*value - min) / span).clamp(0.0, 1.0);
-        let rail = Rect::from_min_max(pos2(rect.left() + 6.0, rect.center().y - 2.0), pos2(rect.right() - 6.0, rect.center().y + 2.0));
-        let track_bg = if on_light { rgba(44, 24, 54, 90) } else { white_alpha(52) };
+        let rail = Rect::from_min_max(
+            pos2(rect.left() + 6.0, rect.center().y - 2.0),
+            pos2(rect.right() - 6.0, rect.center().y + 2.0),
+        );
+        let track_bg = if on_light {
+            rgba(44, 24, 54, 90)
+        } else {
+            white_alpha(52)
+        };
         p.rect_filled(rail, 2.0, track_bg);
         let fill_x = rail.left() + rail.width() * t;
         if fill_x > rail.left() + 1.0 {
@@ -648,18 +746,41 @@ fn gta_stepper(
     let fg = if !enabled {
         FAINT
     } else if accent_value {
-        if on_light { Color32::from_rgb(176, 26, 92) } else { ROSE_BRIGHT }
+        if on_light {
+            Color32::from_rgb(176, 26, 92)
+        } else {
+            ROSE_BRIGHT
+        }
     } else if on_light {
         INK_DARK
     } else {
         TEXT
     };
-    let muted_fg = if on_light { Color32::from_rgba_unmultiplied(32, 20, 44, 175) } else { DIM };
+    let muted_fg = if on_light {
+        Color32::from_rgba_unmultiplied(32, 20, 44, 175)
+    } else {
+        DIM
+    };
 
     let arrow = |ui: &mut egui::Ui, glyph: &str| -> bool {
-        let (r, resp) = ui.allocate_exact_size(vec2(18.0, 22.0), if enabled { Sense::click() } else { Sense::hover() });
+        let (r, resp) = ui.allocate_exact_size(
+            vec2(18.0, 22.0),
+            if enabled {
+                Sense::click()
+            } else {
+                Sense::hover()
+            },
+        );
         if resp.hovered() && enabled {
-            ui.painter().rect_filled(r, 2.0, if on_light { Color32::from_rgba_unmultiplied(24, 16, 32, 28) } else { white_alpha(34) });
+            ui.painter().rect_filled(
+                r,
+                2.0,
+                if on_light {
+                    Color32::from_rgba_unmultiplied(24, 16, 32, 28)
+                } else {
+                    white_alpha(34)
+                },
+            );
         }
         ui.painter().text(
             r.center(),
@@ -683,11 +804,15 @@ fn gta_stepper(
         ui.label(RichText::new(idx).size(11.5).color(muted_fg));
     }
     ui.add_space(4.0);
-    let val_resp = ui.add(egui::Label::new(RichText::new(value_text).size(12.5).strong().color(fg)).sense(if enabled {
-        Sense::click()
-    } else {
-        Sense::hover()
-    }));
+    let val_resp = ui.add(
+        egui::Label::new(RichText::new(value_text).size(12.5).strong().color(fg)).sense(
+            if enabled {
+                Sense::click()
+            } else {
+                Sense::hover()
+            },
+        ),
+    );
     if val_resp.clicked() && enabled {
         delta = 1;
     }
@@ -722,19 +847,37 @@ fn setting_row(
         if highlighted {
             paint_selection_bar(p, rect);
         } else {
-            p.line_segment([pos2(rect.left(), rect.bottom()), pos2(rect.right(), rect.bottom())], Stroke::new(1.0f32, HAIRLINE));
+            p.line_segment(
+                [
+                    pos2(rect.left(), rect.bottom()),
+                    pos2(rect.right(), rect.bottom()),
+                ],
+                Stroke::new(1.0f32, HAIRLINE),
+            );
         }
     }
 
     let inner = rect.shrink2(vec2(10.0, 0.0));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(inner)
+            .layout(Layout::left_to_right(Align::Center)),
+    );
     let fg = if highlighted { INK_DARK } else { TEXT };
     child.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         ui.label(RichText::new(label).size(13.0).color(fg));
         if modified {
             let (dot, _) = ui.allocate_exact_size(vec2(6.0, 6.0), Sense::hover());
-            ui.painter().circle_filled(dot.center(), 3.0, if highlighted { Color32::from_rgb(200, 32, 102) } else { ROSE_BRIGHT });
+            ui.painter().circle_filled(
+                dot.center(),
+                3.0,
+                if highlighted {
+                    Color32::from_rgb(200, 32, 102)
+                } else {
+                    ROSE_BRIGHT
+                },
+            );
         }
     });
     child.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -751,7 +894,12 @@ fn render_inspector(ui: &mut egui::Ui, info: &InspectorInfo) {
     if info.title.is_empty() {
         return;
     }
-    ui.label(RichText::new(info.title.to_ascii_uppercase()).size(14.5).strong().color(TEXT));
+    ui.label(
+        RichText::new(info.title.to_ascii_uppercase())
+            .size(14.5)
+            .strong()
+            .color(TEXT),
+    );
     ui.add_space(1.0);
     rose_rule(ui);
     ui.add_space(8.0);
@@ -772,7 +920,9 @@ fn render_inspector(ui: &mut egui::Ui, info: &InspectorInfo) {
         }
     }
     if let Some(entry_name) = info.reset_entry
-        && let Some(e) = crate::live::entries().iter().find(|e| e.name() == entry_name)
+        && let Some(e) = crate::live::entries()
+            .iter()
+            .find(|e| e.name() == entry_name)
         && e.changed()
     {
         ui.add_space(10.0);
@@ -783,7 +933,12 @@ fn render_inspector(ui: &mut egui::Ui, info: &InspectorInfo) {
 }
 
 /// Clean translucent dusk-plum container used on the Performance dashboard.
-fn dash_panel<R>(ui: &mut egui::Ui, title: &str, meta: Option<&str>, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+fn dash_panel<R>(
+    ui: &mut egui::Ui,
+    title: &str,
+    meta: Option<&str>,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
     egui::Frame::new()
         .fill(PANEL_DARK)
         .stroke(Stroke::new(1.0f32, HAIRLINE))
@@ -863,16 +1018,39 @@ fn graph(ui: &mut egui::Ui, stats: &Stats, height: f32, guides: bool) {
     let width = ui.available_width().max(120.0);
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let painter = ui.painter_at(rect);
-    painter.rect(rect, 2.0, PANEL_INNER, Stroke::new(1.0f32, HAIRLINE_SOFT), StrokeKind::Inside);
-    let peak = stats.history.iter().map(|h| h.1).fold(40.0f32, f32::max).min(250.0);
-    let top = [50.0f32, 100.0, 133.0, 200.0, 250.0].into_iter().find(|t| peak <= *t).unwrap_or(250.0);
+    painter.rect(
+        rect,
+        2.0,
+        PANEL_INNER,
+        Stroke::new(1.0f32, HAIRLINE_SOFT),
+        StrokeKind::Inside,
+    );
+    let peak = stats
+        .history
+        .iter()
+        .map(|h| h.1)
+        .fold(40.0f32, f32::max)
+        .min(250.0);
+    let top = [50.0f32, 100.0, 133.0, 200.0, 250.0]
+        .into_iter()
+        .find(|t| peak <= *t)
+        .unwrap_or(250.0);
     let y = |ms: f32| rect.bottom() - 4.0 - (ms / top).clamp(0.0, 1.0) * (rect.height() - 8.0);
     for (ms, text) in [(16.7f32, "60 FPS"), (33.3, "30 FPS"), (66.7, "15 FPS")] {
         if ms < top {
             let at = y(ms);
-            painter.line_segment([pos2(rect.left() + 4.0, at), pos2(rect.right() - 4.0, at)], Stroke::new(1.0f32, white_alpha(26)));
+            painter.line_segment(
+                [pos2(rect.left() + 4.0, at), pos2(rect.right() - 4.0, at)],
+                Stroke::new(1.0f32, white_alpha(26)),
+            );
             if guides && (ms / top > 0.16) {
-                painter.text(pos2(rect.right() - 6.0, at - 2.0), Align2::RIGHT_BOTTOM, text, FontId::proportional(9.5), DIM);
+                painter.text(
+                    pos2(rect.right() - 6.0, at - 2.0),
+                    Align2::RIGHT_BOTTOM,
+                    text,
+                    FontId::proportional(9.5),
+                    DIM,
+                );
             }
         }
     }
@@ -898,7 +1076,11 @@ fn graph(ui: &mut egui::Ui, stats: &Stats, height: f32, guides: bool) {
         painter.add(egui::Shape::mesh(fill));
         painter.add(egui::Shape::line(points, Stroke::new(1.6f32, ROSE)));
     }
-    for &(t, ms) in stats.history.iter().filter(|(t, ms)| stats.now - t <= GRAPH_SECONDS && *ms > 72.0) {
+    for &(t, ms) in stats
+        .history
+        .iter()
+        .filter(|(t, ms)| stats.now - t <= GRAPH_SECONDS && *ms > 72.0)
+    {
         painter.circle_filled(pos2(x(t), y(ms)), 2.4, frame_color(ms));
     }
 }
@@ -920,7 +1102,12 @@ pub(crate) fn hud(ctx: &egui::Context, stats: &Stats) {
                     ui.spacing_mut().item_spacing.y = 3.0;
                     ui.horizontal(|ui| {
                         let (fps, real) = shown_rate(stats);
-                        ui.label(RichText::new(format!("{fps:.0}")).size(29.0).strong().color(fps_color(fps)));
+                        ui.label(
+                            RichText::new(format!("{fps:.0}"))
+                                .size(29.0)
+                                .strong()
+                                .color(fps_color(fps)),
+                        );
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             ui.add_space(if real.is_some() { 3.0 } else { 6.0 });
@@ -932,11 +1119,18 @@ pub(crate) fn hud(ctx: &egui::Context, stats: &Stats) {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             ui.vertical(|ui| {
                                 ui.with_layout(Layout::top_down(Align::Max), |ui| {
-                                    ui.label(RichText::new(format!("{:.1} ms", stats.frame_ms)).size(13.0).color(TEXT));
                                     ui.label(
-                                        RichText::new(format!("p90 {:.0} · max {:.0}", stats.p90_ms, stats.max_ms))
-                                            .size(10.0)
-                                            .color(DIM),
+                                        RichText::new(format!("{:.1} ms", stats.frame_ms))
+                                            .size(13.0)
+                                            .color(TEXT),
+                                    );
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "p90 {:.0} · max {:.0}",
+                                            stats.p90_ms, stats.max_ms
+                                        ))
+                                        .size(10.0)
+                                        .color(DIM),
                                     );
                                 });
                             });
@@ -952,18 +1146,43 @@ pub(crate) fn hud(ctx: &egui::Context, stats: &Stats) {
                             });
                         });
                     };
-                    row(ui, "GPU busy", format!("{:.0}% · {:.1} ms", stats.card_busy, stats.card_ms), share_color(stats.card_busy, 90.0, 99.0));
-                    row(ui, "Submit", format!("{:.1} ms", stats.submit_ms), if stats.submit_ms > 30.0 { AMBER } else { TEXT });
+                    row(
+                        ui,
+                        "GPU busy",
+                        format!("{:.0}% · {:.1} ms", stats.card_busy, stats.card_ms),
+                        share_color(stats.card_busy, 90.0, 99.0),
+                    );
+                    row(
+                        ui,
+                        "Submit",
+                        format!("{:.1} ms", stats.submit_ms),
+                        if stats.submit_ms > 30.0 { AMBER } else { TEXT },
+                    );
                     if let Some((used, budget)) = stats.vram_local {
                         let pct = used as f64 * 100.0 / budget.max(1) as f64;
                         let warn = crate::vram::warn_percent() as f64;
-                        row(ui, "VRAM", format!("{:.1} / {:.1} GB · {pct:.0}%", gib(used), gib(budget)), share_color(pct, warn, 100.0));
+                        row(
+                            ui,
+                            "VRAM",
+                            format!("{:.1} / {:.1} GB · {pct:.0}%", gib(used), gib(budget)),
+                            share_color(pct, warn, 100.0),
+                        );
                     }
                     if let Some(t) = stats.translators {
-                        row(ui, "Late lists", format!("{:.1} · {:.0} ms", t.late_lists, t.latest_ms), if t.late_lists >= 1.0 { AMBER } else { TEXT });
+                        row(
+                            ui,
+                            "Late lists",
+                            format!("{:.1} · {:.0} ms", t.late_lists, t.latest_ms),
+                            if t.late_lists >= 1.0 { AMBER } else { TEXT },
+                        );
                     }
                     if stats.pipelines_making > 0 {
-                        row(ui, "Pipelines", format!("{} compiling", stats.pipelines_making), AMBER);
+                        row(
+                            ui,
+                            "Pipelines",
+                            format!("{} compiling", stats.pipelines_making),
+                            AMBER,
+                        );
                     }
                 });
         });
@@ -975,14 +1194,30 @@ pub(crate) fn rec_mark(ctx: &egui::Context, text: &str) {
         .anchor(Align2::RIGHT_TOP, vec2(-16.0, 16.0))
         .interactable(false)
         .show(ctx, |ui| {
-            egui::Frame::new().fill(HUD_BG).corner_radius(6.0).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| {
-                ui.label(RichText::new(text).size(18.0).strong().color(Color32::from_rgb(255, 70, 70)));
-            });
+            egui::Frame::new()
+                .fill(HUD_BG)
+                .corner_radius(6.0)
+                .inner_margin(Margin::symmetric(12, 8))
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(text)
+                            .size(18.0)
+                            .strong()
+                            .color(Color32::from_rgb(255, 70, 70)),
+                    );
+                });
         });
 }
 
 /// Top KPI stat tile on the Performance tab.
-fn kpi_tile(ui: &mut egui::Ui, width: f32, value: String, unit: &str, label: &str, accent: Color32) {
+fn kpi_tile(
+    ui: &mut egui::Ui,
+    width: f32,
+    value: String,
+    unit: &str,
+    label: &str,
+    accent: Color32,
+) {
     ui.allocate_ui_with_layout(vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {
         let resp = egui::Frame::new()
             .fill(PANEL_DARK)
@@ -1002,7 +1237,12 @@ fn kpi_tile(ui: &mut egui::Ui, width: f32, value: String, unit: &str, label: &st
             .response;
         // Subtle top accent hairline matching the metric health color.
         let top_bar = Rect::from_min_size(resp.rect.left_top(), vec2(resp.rect.width(), 2.0));
-        gradient(ui.painter(), top_bar, accent.gamma_multiply(0.95), Color32::TRANSPARENT);
+        gradient(
+            ui.painter(),
+            top_bar,
+            accent.gamma_multiply(0.95),
+            Color32::TRANSPARENT,
+        );
     });
 }
 
@@ -1013,12 +1253,47 @@ fn stats_tab(ui: &mut egui::Ui, s: &Stats) {
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = gap;
         match shown_rate(s) {
-            (fps, Some(_)) => kpi_tile(ui, tile_w, format!("{fps:.0}"), "FPS", "PRESENTED", fps_color(fps)),
-            _ => kpi_tile(ui, tile_w, format!("{:.0}", s.fps), "FPS", "FRAME RATE", fps_color(s.fps)),
+            (fps, Some(_)) => kpi_tile(
+                ui,
+                tile_w,
+                format!("{fps:.0}"),
+                "FPS",
+                "PRESENTED",
+                fps_color(fps),
+            ),
+            _ => kpi_tile(
+                ui,
+                tile_w,
+                format!("{:.0}", s.fps),
+                "FPS",
+                "FRAME RATE",
+                fps_color(s.fps),
+            ),
         }
-        kpi_tile(ui, tile_w, format!("{:.1}", s.frame_ms), "MS", "FRAME TIME", frame_color(s.frame_ms as f32));
-        kpi_tile(ui, tile_w, format!("{:.0}", s.p90_ms), "MS", "90TH PERCENTILE", frame_color(s.p90_ms as f32));
-        kpi_tile(ui, tile_w, format!("{:.0}", s.low1_fps), "FPS", "1% LOW", fps_color(s.low1_fps));
+        kpi_tile(
+            ui,
+            tile_w,
+            format!("{:.1}", s.frame_ms),
+            "MS",
+            "FRAME TIME",
+            frame_color(s.frame_ms as f32),
+        );
+        kpi_tile(
+            ui,
+            tile_w,
+            format!("{:.0}", s.p90_ms),
+            "MS",
+            "90TH PERCENTILE",
+            frame_color(s.p90_ms as f32),
+        );
+        kpi_tile(
+            ui,
+            tile_w,
+            format!("{:.0}", s.low1_fps),
+            "FPS",
+            "1% LOW",
+            fps_color(s.low1_fps),
+        );
     });
 
     let worst_meta = format!("LAST {GRAPH_SECONDS:.0}S  ·  WORST {:.0} MS", s.max_ms);
@@ -1034,28 +1309,86 @@ fn stats_tab(ui: &mut egui::Ui, s: &Stats) {
             ui.spacing_mut().item_spacing.y = 8.0;
             dash_panel(ui, "FRAME PIPELINE", None, |ui| {
                 let gpu_col = share_color(s.card_busy, 90.0, 99.0);
-                kv(ui, "GPU busy", format!("{:.0}% · {:.1} ms", s.card_busy, s.card_ms), gpu_col);
-                bar(ui, s.card_busy / 100.0, if s.card_busy >= 95.0 { AMBER } else { ROSE_BRIGHT });
+                kv(
+                    ui,
+                    "GPU busy",
+                    format!("{:.0}% · {:.1} ms", s.card_busy, s.card_ms),
+                    gpu_col,
+                );
+                bar(
+                    ui,
+                    s.card_busy / 100.0,
+                    if s.card_busy >= 95.0 {
+                        AMBER
+                    } else {
+                        ROSE_BRIGHT
+                    },
+                );
                 ui.add_space(2.0);
-                kv(ui, "Submit thread", format!("{:.1} ms", s.submit_ms), if s.submit_ms > 30.0 { AMBER } else { TEXT });
-                kv(ui, "Copies / textures", format!("{:.1} / {:.1} ms", s.copies_ms, s.textures_ms), TEXT);
+                kv(
+                    ui,
+                    "Submit thread",
+                    format!("{:.1} ms", s.submit_ms),
+                    if s.submit_ms > 30.0 { AMBER } else { TEXT },
+                );
+                kv(
+                    ui,
+                    "Copies / textures",
+                    format!("{:.1} / {:.1} ms", s.copies_ms, s.textures_ms),
+                    TEXT,
+                );
                 if let Some(ms) = s.record_ms {
-                    kv(ui, "List recording", format!("{ms:.1} ms (all threads)"), TEXT);
+                    kv(
+                        ui,
+                        "List recording",
+                        format!("{ms:.1} ms (all threads)"),
+                        TEXT,
+                    );
                 }
-                kv(ui, "Resolution & draws", format!("{}×{} · {}", s.size.0, s.size.1, s.draws), TEXT);
-                kv(ui, "Upscaler", super::upscaler().unwrap_or_else(|| "Native".to_owned()), TEXT);
+                kv(
+                    ui,
+                    "Resolution & draws",
+                    format!("{}×{} · {}", s.size.0, s.size.1, s.draws),
+                    TEXT,
+                );
+                kv(
+                    ui,
+                    "Upscaler",
+                    super::upscaler().unwrap_or_else(|| "Native".to_owned()),
+                    TEXT,
+                );
                 if let Some(g) = s.generation {
-                    let presented = if g.measured { format!("{:.0}", g.presented_fps) } else { format!("~{:.0}", g.presented_fps) };
-                    kv(ui, "Frame generation", format!("{presented} fps ({:.0} real · {:.0}%)", g.real_fps, g.share * 100.0), TEAL);
+                    let presented = if g.measured {
+                        format!("{:.0}", g.presented_fps)
+                    } else {
+                        format!("~{:.0}", g.presented_fps)
+                    };
+                    kv(
+                        ui,
+                        "Frame generation",
+                        format!(
+                            "{presented} fps ({:.0} real · {:.0}%)",
+                            g.real_fps,
+                            g.share * 100.0
+                        ),
+                        TEAL,
+                    );
                     if g.share > 0.0 {
-                        kv(ui, "HUD-less UI pass", format!("{:.0}%", g.hudless * 100.0), if g.hudless < 0.5 { AMBER } else { DIM });
+                        kv(
+                            ui,
+                            "HUD-less UI pass",
+                            format!("{:.0}%", g.hudless * 100.0),
+                            if g.hudless < 0.5 { AMBER } else { DIM },
+                        );
                     }
                 }
                 if s.dropped > 0 {
                     kv(ui, "Draws skipped", format!("{} / frame", s.dropped), AMBER);
                 }
                 let clock = match (s.interval_ms, s.title_interval_ms) {
-                    (Some(now), Some(title)) if (now - title).abs() > 0.01 => format!("{now:.1} ms (game {title:.1})"),
+                    (Some(now), Some(title)) if (now - title).abs() > 0.01 => {
+                        format!("{now:.1} ms (game {title:.1})")
+                    }
                     (Some(now), _) => format!("{now:.2} ms"),
                     _ => "Off".to_owned(),
                 };
@@ -1064,37 +1397,68 @@ fn stats_tab(ui: &mut egui::Ui, s: &Stats) {
 
             dash_panel(ui, "COMMAND TRANSLATORS", None, |ui| match s.translators {
                 Some(t) => {
-                    kv(ui, "Translated calls", format!("{:.0} ({:.1} ms)", t.calls, t.ms), TEXT);
-                    kv(ui, "Command lists", format!("{:.1} · {:.2} abandoned", t.lists, t.abandoned), TEXT);
+                    kv(
+                        ui,
+                        "Translated calls",
+                        format!("{:.0} ({:.1} ms)", t.calls, t.ms),
+                        TEXT,
+                    );
+                    kv(
+                        ui,
+                        "Command lists",
+                        format!("{:.1} · {:.2} abandoned", t.lists, t.abandoned),
+                        TEXT,
+                    );
                     kv(
                         ui,
                         "Submitted late",
                         format!("{:.1} ({:.1} ms)", t.late_lists, t.late_ms),
                         if t.late_lists >= 1.0 { AMBER } else { TEXT },
                     );
-                    kv(ui, "Worst late list", format!("{:.1} ms", t.latest_ms), if t.latest_ms >= 8.0 { AMBER } else { DIM });
+                    kv(
+                        ui,
+                        "Worst late list",
+                        format!("{:.1} ms", t.latest_ms),
+                        if t.latest_ms >= 8.0 { AMBER } else { DIM },
+                    );
                 }
                 None => {
-                    ui.label(RichText::new("Inactive or waiting for first sample.").size(11.5).color(FAINT));
+                    ui.label(
+                        RichText::new("Inactive or waiting for first sample.")
+                            .size(11.5)
+                            .color(FAINT),
+                    );
                 }
             });
 
             dash_panel(ui, "HARDWARE & CPU", None, |ui| {
-                kv(ui, "CPU load", format!("{:.0}%", s.cpu_pct), share_color(f64::from(s.cpu_pct), 80.0, 95.0));
+                kv(
+                    ui,
+                    "CPU load",
+                    format!("{:.0}%", s.cpu_pct),
+                    share_color(f64::from(s.cpu_pct), 80.0, 95.0),
+                );
                 if !s.cpu_name.is_empty() {
                     ui.label(RichText::new(&s.cpu_name).size(10.5).color(FAINT));
                 }
-                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
+                let (rect, _) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover());
                 let painter = ui.painter_at(rect);
                 let n = s.cores_pct.len().max(1);
                 let w = rect.width() / n as f32;
                 for (i, pct) in s.cores_pct.iter().enumerate() {
                     let x = rect.left() + i as f32 * w;
-                    let column = Rect::from_min_max(pos2(x + 1.0, rect.top()), pos2(x + w - 1.0, rect.bottom()));
+                    let column = Rect::from_min_max(
+                        pos2(x + 1.0, rect.top()),
+                        pos2(x + w - 1.0, rect.bottom()),
+                    );
                     painter.rect_filled(column, 1.0, white_alpha(18));
                     let h = column.height() * (*pct / 100.0).clamp(0.0, 1.0);
                     if h >= 1.0 {
-                        let fill = Rect::from_min_max(pos2(column.left(), column.bottom() - h), column.max);
+                        let fill = Rect::from_min_max(
+                            pos2(column.left(), column.bottom() - h),
+                            column.max,
+                        );
                         painter.rect_filled(fill, 1.0, if *pct >= 85.0 { ORANGE } else { ROSE });
                     }
                 }
@@ -1108,8 +1472,11 @@ fn stats_tab(ui: &mut egui::Ui, s: &Stats) {
         ui.allocate_ui_with_layout(vec2(col_w, 0.0), Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = 8.0;
             dash_panel(ui, "MEMORY & VRAM", None, |ui| {
-                let [local, capacity] = video_memory_lines(s.vram_local, s.vram_dedicated, s.vram_shared);
-                let vram_pct = s.vram_local.map_or(0.0, |(u, b)| u as f64 * 100.0 / b.max(1) as f64);
+                let [local, capacity] =
+                    video_memory_lines(s.vram_local, s.vram_dedicated, s.vram_shared);
+                let vram_pct = s
+                    .vram_local
+                    .map_or(0.0, |(u, b)| u as f64 * 100.0 / b.max(1) as f64);
                 let warn = crate::vram::warn_percent() as f64;
                 kv(ui, "VRAM", local, share_color(vram_pct, warn, 100.0));
                 if let Some((_, budget)) = s.vram_local {
@@ -1130,7 +1497,12 @@ fn stats_tab(ui: &mut egui::Ui, s: &Stats) {
                     legend(ui, TEAL, "Tex", format!("{:.1}G", gib(tex)));
                     legend(ui, BLUE_ACCENT, "Buf", format!("{:.1}G", gib(buf)));
                     legend(ui, VIOLET_ACCENT, "BVH", format!("{:.1}G", gib(bvh)));
-                    legend(ui, white_alpha(165), "Other", format!("{}G", gib_or(s.vram_other)));
+                    legend(
+                        ui,
+                        white_alpha(165),
+                        "Other",
+                        format!("{}G", gib_or(s.vram_other)),
+                    );
                 });
                 let cap_line = match s.vram_reserved {
                     Some(res) if res > 0 => format!("{capacity} · reserved {:.1} GiB", gib(res)),
@@ -1143,20 +1515,47 @@ fn stats_tab(ui: &mut egui::Ui, s: &Stats) {
                     let detail = if top.is_empty() {
                         format!("Other apps {:.1} GiB", gib(*others_bytes))
                     } else {
-                        let names = top.iter().map(|(n, b)| format!("{n} {:.1}G", gib(*b))).collect::<Vec<_>>().join(", ");
+                        let names = top
+                            .iter()
+                            .map(|(n, b)| format!("{n} {:.1}G", gib(*b)))
+                            .collect::<Vec<_>>()
+                            .join(", ");
                         format!("Other apps {:.1} GiB · {names}", gib(*others_bytes))
                     };
-                    let col = if *others_bytes >= (1536 << 20) { AMBER } else { DIM };
+                    let col = if *others_bytes >= (1536 << 20) {
+                        AMBER
+                    } else {
+                        DIM
+                    };
                     ui.label(RichText::new(detail).size(10.5).color(col));
                 }
                 ui.add_space(2.0);
                 hairline(ui);
                 ui.add_space(2.0);
                 let ram_share = s.ram_used as f64 / s.ram_total.max(1) as f64;
-                kv(ui, "System RAM", format!("{:.1} / {:.1} GiB", gib(s.ram_used), gib(s.ram_total)), TEXT);
-                bar(ui, ram_share, if ram_share >= 0.9 { AMBER } else { BLUE_ACCENT });
-                kv(ui, "Process commit", format!("{:.1} GiB", gib(s.commit)), DIM);
-                kv(ui, "System commit", format!("{:.1} / {:.1} GiB", gib(s.commit_used), gib(s.commit_total)), DIM);
+                kv(
+                    ui,
+                    "System RAM",
+                    format!("{:.1} / {:.1} GiB", gib(s.ram_used), gib(s.ram_total)),
+                    TEXT,
+                );
+                bar(
+                    ui,
+                    ram_share,
+                    if ram_share >= 0.9 { AMBER } else { BLUE_ACCENT },
+                );
+                kv(
+                    ui,
+                    "Process commit",
+                    format!("{:.1} GiB", gib(s.commit)),
+                    DIM,
+                );
+                kv(
+                    ui,
+                    "System commit",
+                    format!("{:.1} / {:.1} GiB", gib(s.commit_used), gib(s.commit_total)),
+                    DIM,
+                );
             });
 
             dash_panel(ui, "TEXTURES & PIPELINES", None, |ui| {
@@ -1167,8 +1566,22 @@ fn stats_tab(ui: &mut egui::Ui, s: &Stats) {
                     format!("{} due · {} waiting · {} partial", q[1], q[2], q[3]),
                     if q[2] > 0 || q[1] > 500 { AMBER } else { TEXT },
                 );
-                kv(ui, "Oldest due", format!("{} frames", q[4]), if q[4] > 60 { AMBER } else { DIM });
-                kv(ui, "Uploaded total", format!("{} ({:.1} GiB)", s.texture_uploads.0, gib(s.texture_uploads.1)), TEXT);
+                kv(
+                    ui,
+                    "Oldest due",
+                    format!("{} frames", q[4]),
+                    if q[4] > 60 { AMBER } else { DIM },
+                );
+                kv(
+                    ui,
+                    "Uploaded total",
+                    format!(
+                        "{} ({:.1} GiB)",
+                        s.texture_uploads.0,
+                        gib(s.texture_uploads.1)
+                    ),
+                    TEXT,
+                );
                 ui.add_space(2.0);
                 hairline(ui);
                 ui.add_space(2.0);
@@ -1179,15 +1592,34 @@ fn stats_tab(ui: &mut egui::Ui, s: &Stats) {
                     if s.pipelines_making > 0 { AMBER } else { TEAL },
                 );
                 let [made, loaded, early] = s.pipelines;
-                kv(ui, "Pipelines", format!("{loaded} cached · {made} new · {early} early"), TEXT);
-                kv(ui, "Shader cache", format!("{} hits · {} misses", s.shader_cache.0, s.shader_cache.1), TEXT);
-                let names = ["Library", "Library recompiled", "Driver cache", "Fresh compile"];
+                kv(
+                    ui,
+                    "Pipelines",
+                    format!("{loaded} cached · {made} new · {early} early"),
+                    TEXT,
+                );
+                kv(
+                    ui,
+                    "Shader cache",
+                    format!("{} hits · {} misses", s.shader_cache.0, s.shader_cache.1),
+                    TEXT,
+                );
+                let names = [
+                    "Library",
+                    "Library recompiled",
+                    "Driver cache",
+                    "Fresh compile",
+                ];
                 for (name, [n, us, most]) in names.iter().zip(s.pipeline_paths) {
                     if n > 0 {
                         kv(
                             ui,
                             name,
-                            format!("{n} · {:.1} ms avg · {:.0} ms max", us as f64 / n as f64 / 1e3, most as f64 / 1e3),
+                            format!(
+                                "{n} · {:.1} ms avg · {:.0} ms max",
+                                us as f64 / n as f64 / 1e3,
+                                most as f64 / 1e3
+                            ),
                             FAINT,
                         );
                     }
@@ -1211,9 +1643,19 @@ fn entry_row(ui: &mut egui::Ui, state: &mut MenuState, e: &Entry, inspector: &mu
                     b.set(on);
                     changed = true;
                 }
-                ui.label(RichText::new(if on { "On" } else { "Off" }).size(12.5).color(val_fg));
+                ui.label(
+                    RichText::new(if on { "On" } else { "Off" })
+                        .size(12.5)
+                        .color(val_fg),
+                );
             }
-            Kind::Number { value, min, max, decimals, unit } => {
+            Kind::Number {
+                value,
+                min,
+                max,
+                decimals,
+                unit,
+            } => {
                 let mut v = value.get();
                 let formatted = if e.name() == "VICTORY_FRAME_INTERVAL_MS" && v <= 0.05 {
                     "Uncapped".to_owned()
@@ -1222,9 +1664,13 @@ fn entry_row(ui: &mut egui::Ui, state: &mut MenuState, e: &Entry, inspector: &mu
                 } else {
                     format!("{v:.decimals$} {unit}")
                 };
-                ui.allocate_ui_with_layout(vec2(66.0, 20.0), Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new(formatted).size(12.0).strong().color(val_fg));
-                });
+                ui.allocate_ui_with_layout(
+                    vec2(66.0, 20.0),
+                    Layout::right_to_left(Align::Center),
+                    |ui| {
+                        ui.label(RichText::new(formatted).size(12.0).strong().color(val_fg));
+                    },
+                );
                 let resp = gta_slider(ui, &mut v, min, max, on_light);
                 if resp.changed() {
                     value.store(v);
@@ -1243,14 +1689,31 @@ fn entry_row(ui: &mut egui::Ui, state: &mut MenuState, e: &Entry, inspector: &mu
         let mut meta = vec![("Variable".to_owned(), e.name().to_owned(), DIM)];
         match e.kind {
             Kind::Bool(b) => {
-                meta.push(("Current".to_owned(), if b.get() { "On" } else { "Off" }.to_owned(), TEXT));
+                meta.push((
+                    "Current".to_owned(),
+                    if b.get() { "On" } else { "Off" }.to_owned(),
+                    TEXT,
+                ));
             }
-            Kind::Number { value, decimals, unit, .. } => {
+            Kind::Number {
+                value,
+                decimals,
+                unit,
+                ..
+            } => {
                 let v = value.get();
-                let s = if unit.is_empty() { format!("{v:.decimals$}") } else { format!("{v:.decimals$} {unit}") };
+                let s = if unit.is_empty() {
+                    format!("{v:.decimals$}")
+                } else {
+                    format!("{v:.decimals$} {unit}")
+                };
                 meta.push(("Current".to_owned(), s, TEXT));
                 if e.name() == "VICTORY_FRAME_INTERVAL_MS" {
-                    let fps = if v > 0.05 { format!("{:.1} fps", 1000.0 / v) } else { "Uncapped".to_owned() };
+                    let fps = if v > 0.05 {
+                        format!("{:.1} fps", 1000.0 / v)
+                    } else {
+                        "Uncapped".to_owned()
+                    };
                     meta.push(("Target rate".to_owned(), fps, ROSE));
                 }
             }
@@ -1267,7 +1730,12 @@ fn entry_row(ui: &mut egui::Ui, state: &mut MenuState, e: &Entry, inspector: &mu
     }
 }
 
-fn entry_row_by_name(ui: &mut egui::Ui, state: &mut MenuState, name: &str, inspector: &mut InspectorInfo) {
+fn entry_row_by_name(
+    ui: &mut egui::Ui,
+    state: &mut MenuState,
+    name: &str,
+    inspector: &mut InspectorInfo,
+) {
     if let Some(e) = crate::live::entries().iter().find(|e| e.name() == name) {
         entry_row(ui, state, e, inspector);
     }
@@ -1361,7 +1829,11 @@ fn lighting_tab(ui: &mut egui::Ui, state: &mut MenuState, ambient_on: bool, body
                 entry_row_by_name(ui, state, name, &mut inspector);
             }
             section_heading(ui, "CREASE SHADING");
-            for name in ["VICTORY_AMBIENT_SHADE on", "VICTORY_AMBIENT_SHADE strength", "VICTORY_AMBIENT_SHADE radius"] {
+            for name in [
+                "VICTORY_AMBIENT_SHADE on",
+                "VICTORY_AMBIENT_SHADE strength",
+                "VICTORY_AMBIENT_SHADE radius",
+            ] {
                 entry_row_by_name(ui, state, name, &mut inspector);
             }
             section_heading(ui, "INDOOR REFLECTIONS");
@@ -1386,7 +1858,12 @@ fn lighting_tab(ui: &mut egui::Ui, state: &mut MenuState, ambient_on: bool, body
         |ui, _state, inspector| {
             render_inspector(ui, &inspector);
             ui.add_space(18.0);
-            ui.label(RichText::new("LIVE HOTKEYS").size(12.0).strong().color(ROSE));
+            ui.label(
+                RichText::new("LIVE HOTKEYS")
+                    .size(12.0)
+                    .strong()
+                    .color(ROSE),
+            );
             ui.add_space(2.0);
             hairline(ui);
             ui.add_space(4.0);
@@ -1410,17 +1887,26 @@ fn switches_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
             entry_row_by_name(ui, state, "VICTORY_FRAME_INTERVAL_MS", &mut inspector);
 
             section_heading(ui, "TEXTURES & STREAMING");
-            for e in crate::live::entries().iter().filter(|e| e.group == "Textures") {
+            for e in crate::live::entries()
+                .iter()
+                .filter(|e| e.group == "Textures")
+            {
                 entry_row(ui, state, e, &mut inspector);
             }
 
             section_heading(ui, "PIPELINES");
-            for e in crate::live::entries().iter().filter(|e| e.group == "Pipelines") {
+            for e in crate::live::entries()
+                .iter()
+                .filter(|e| e.group == "Pipelines")
+            {
                 entry_row(ui, state, e, &mut inspector);
             }
 
             section_heading(ui, "OVERLAY & INTERFACE");
-            for e in crate::live::entries().iter().filter(|e| e.group == "Overlay") {
+            for e in crate::live::entries()
+                .iter()
+                .filter(|e| e.group == "Overlay")
+            {
                 entry_row(ui, state, e, &mut inspector);
             }
             inspector
@@ -1429,7 +1915,12 @@ fn switches_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
             render_inspector(ui, &inspector);
 
             ui.add_space(16.0);
-            ui.label(RichText::new("QUICK FPS CAP").size(12.0).strong().color(ROSE));
+            ui.label(
+                RichText::new("QUICK FPS CAP")
+                    .size(12.0)
+                    .strong()
+                    .color(ROSE),
+            );
             ui.add_space(2.0);
             hairline(ui);
             ui.add_space(6.0);
@@ -1437,7 +1928,12 @@ fn switches_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                 let current_ms = crate::live::FRAME_INTERVAL_MS.get();
                 let capped = crate::live::FRAME_INTERVAL_SET.get();
-                for (label, ms) in [("30 FPS", 33.333f32), ("40 FPS", 25.0), ("60 FPS", 16.667), ("UNCAPPED", 0.0)] {
+                for (label, ms) in [
+                    ("30 FPS", 33.333f32),
+                    ("40 FPS", 25.0),
+                    ("60 FPS", 16.667),
+                    ("UNCAPPED", 0.0),
+                ] {
                     let active = capped && (current_ms - ms).abs() < 0.25;
                     if gta_chip(ui, label, active, true).clicked() {
                         crate::live::FRAME_INTERVAL_SET.set(true);
@@ -1450,54 +1946,79 @@ fn switches_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
             let env = crate::live::environment();
             ui.add_space(16.0);
             ui.horizontal(|ui| {
-                ui.label(RichText::new("LAUNCH ENVIRONMENT").size(12.0).strong().color(ROSE));
+                ui.label(
+                    RichText::new("LAUNCH ENVIRONMENT")
+                        .size(12.0)
+                        .strong()
+                        .color(ROSE),
+                );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new(format!("{} active", env.len())).size(11.0).color(FAINT));
+                    ui.label(
+                        RichText::new(format!("{} active", env.len()))
+                            .size(11.0)
+                            .color(FAINT),
+                    );
                 });
             });
             ui.add_space(2.0);
             hairline(ui);
             ui.add_space(4.0);
             if env.is_empty() {
-                ui.label(RichText::new("No VICTORY_* launch variables set.").size(11.5).color(FAINT));
+                ui.label(
+                    RichText::new("No VICTORY_* launch variables set.")
+                        .size(11.5)
+                        .color(FAINT),
+                );
             } else {
-                egui::CollapsingHeader::new(RichText::new("Inspect VICTORY_* variables").size(12.0).color(SUBTEXT))
-                    .default_open(false)
-                    .show(ui, |ui| {
-                        ui.add_space(4.0);
-                        ui.horizontal(|ui| {
-                            ui.add(
-                                egui::TextEdit::singleline(&mut state.env_filter)
-                                    .hint_text("Filter (e.g. VRAM, WIDE...)")
-                                    .desired_width(190.0),
-                            );
-                            if !state.env_filter.is_empty() && gta_chip(ui, "CLEAR", false, true).clicked() {
-                                state.env_filter.clear();
-                            }
-                        });
-                        ui.add_space(4.0);
-                        let needle = state.env_filter.trim().to_ascii_lowercase();
-                        for (name, value) in env {
-                            if !needle.is_empty()
-                                && !name.to_ascii_lowercase().contains(&needle)
-                                && !value.to_ascii_lowercase().contains(&needle)
-                            {
-                                continue;
-                            }
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(name).size(10.5).monospace().color(DIM));
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    ui.label(RichText::new(value).size(10.5).monospace().color(TEXT));
-                                });
-                            });
+                egui::CollapsingHeader::new(
+                    RichText::new("Inspect VICTORY_* variables")
+                        .size(12.0)
+                        .color(SUBTEXT),
+                )
+                .default_open(false)
+                .show(ui, |ui| {
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut state.env_filter)
+                                .hint_text("Filter (e.g. VRAM, WIDE...)")
+                                .desired_width(190.0),
+                        );
+                        if !state.env_filter.is_empty()
+                            && gta_chip(ui, "CLEAR", false, true).clicked()
+                        {
+                            state.env_filter.clear();
                         }
                     });
+                    ui.add_space(4.0);
+                    let needle = state.env_filter.trim().to_ascii_lowercase();
+                    for (name, value) in env {
+                        if !needle.is_empty()
+                            && !name.to_ascii_lowercase().contains(&needle)
+                            && !value.to_ascii_lowercase().contains(&needle)
+                        {
+                            continue;
+                        }
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(name).size(10.5).monospace().color(DIM));
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.label(RichText::new(value).size(10.5).monospace().color(TEXT));
+                            });
+                        });
+                    }
+                });
             }
         },
     );
 }
 
-fn diagnostics_tab(ui: &mut egui::Ui, actions: &mut Vec<Action>, state: &mut MenuState, now: f32, body_h: f32) {
+fn diagnostics_tab(
+    ui: &mut egui::Ui,
+    actions: &mut Vec<Action>,
+    state: &mut MenuState,
+    now: f32,
+    body_h: f32,
+) {
     let record_enabled = std::env::var_os("VICTORY_RECORD").is_some_and(|v| !v.is_empty());
 
     let tool_row = |ui: &mut egui::Ui,
@@ -1527,7 +2048,14 @@ fn diagnostics_tab(ui: &mut egui::Ui, actions: &mut Vec<Action>, state: &mut Men
                 white_alpha(26)
             };
             let stroke = if enabled {
-                Stroke::new(1.0f32, if on_light { rgba(24, 16, 32, 95) } else { white_alpha(70) })
+                Stroke::new(
+                    1.0f32,
+                    if on_light {
+                        rgba(24, 16, 32, 95)
+                    } else {
+                        white_alpha(70)
+                    },
+                )
             } else {
                 Stroke::new(1.0f32, white_alpha(34))
             };
@@ -1552,11 +2080,20 @@ fn diagnostics_tab(ui: &mut egui::Ui, actions: &mut Vec<Action>, state: &mut Men
         if highlighted {
             let mut meta = vec![(
                 "Status".to_owned(),
-                if enabled { "Ready" } else { "Requires VICTORY_RECORD" }.to_owned(),
+                if enabled {
+                    "Ready"
+                } else {
+                    "Requires VICTORY_RECORD"
+                }
+                .to_owned(),
                 if enabled { TEAL } else { AMBER },
             )];
             if key == "tool.record" {
-                meta.push(("Variable".to_owned(), "VICTORY_RECORD=<folder>".to_owned(), DIM));
+                meta.push((
+                    "Variable".to_owned(),
+                    "VICTORY_RECORD=<folder>".to_owned(),
+                    DIM,
+                ));
             }
             *inspector = InspectorInfo {
                 title: title.to_owned(),
@@ -1676,17 +2213,31 @@ fn knob_label(name: &str) -> &'static str {
 
 fn knob_description(name: &str) -> &'static str {
     match name {
-        "directionalShadowQuality" => "Controls the cascade resolution of sunlight shadows across the city and terrain. Lowering this saves significant GPU shadow-pass time.",
-        "localShadowQuality" => "Controls the shadow map tile resolution for headlights, streetlamps, and indoor point/spot lights.",
-        "globalIlluminationQuality" => "Controls bounce-lighting fidelity across interiors and streets. High GPU cost in dense urban areas.",
-        "ambientLightingQuality" => "Controls ambient sky and bounce fill quality across world geometry.",
-        "reflectionQuality" => "Controls reflection resolution and update fidelity on glass, water, and vehicles.",
-        "textureQuality" => "Controls streaming mip bias and surface detail resolution. Directly affects VRAM usage and streaming pressure.",
+        "directionalShadowQuality" => {
+            "Controls the cascade resolution of sunlight shadows across the city and terrain. Lowering this saves significant GPU shadow-pass time."
+        }
+        "localShadowQuality" => {
+            "Controls the shadow map tile resolution for headlights, streetlamps, and indoor point/spot lights."
+        }
+        "globalIlluminationQuality" => {
+            "Controls bounce-lighting fidelity across interiors and streets. High GPU cost in dense urban areas."
+        }
+        "ambientLightingQuality" => {
+            "Controls ambient sky and bounce fill quality across world geometry."
+        }
+        "reflectionQuality" => {
+            "Controls reflection resolution and update fidelity on glass, water, and vehicles."
+        }
+        "textureQuality" => {
+            "Controls streaming mip bias and surface detail resolution. Directly affects VRAM usage and streaming pressure."
+        }
         "volumetricsQuality" => "Controls volumetric fog, clouds, and atmospheric light shafts.",
         "treeQuality" => "Controls near-field foliage density, branches, and leaf geometry detail.",
         "imposterQuality" => "Controls distant tree and foliage billboard quality.",
         "waterQuality" => "Controls ocean and water surface shading and detail.",
-        _ => "Adjusts this in-game graphics quality tier. Stage one or more changes, then press APPLY below to trigger a live settings rebuild.",
+        _ => {
+            "Adjusts this in-game graphics quality tier. Stage one or more changes, then press APPLY below to trigger a live settings rebuild."
+        }
     }
 }
 
@@ -1731,7 +2282,12 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
 
     let (profile, version) = state
         .fsr_next
-        .get_or_insert_with(|| fsr_next(super::saved("fsr_profile").as_deref(), super::saved("fsr_version").as_deref()))
+        .get_or_insert_with(|| {
+            fsr_next(
+                super::saved("fsr_profile").as_deref(),
+                super::saved("fsr_version").as_deref(),
+            )
+        })
         .clone();
     let mut picked = (profile.clone(), version.clone());
 
@@ -1743,20 +2299,41 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
         |ui, state| {
             let mut inspector = InspectorInfo::default();
             section_heading(ui, "UPSCALING & FRAME GENERATION");
-            if let Some(e) = crate::live::entries().iter().find(|e| e.group == "Frame generation") {
+            if let Some(e) = crate::live::entries()
+                .iter()
+                .find(|e| e.group == "Frame generation")
+            {
                 entry_row(ui, state, e, &mut inspector);
             }
 
             // PC FSR Profile inline stepper.
-            let prof_idx = FSR_PROFILES.iter().position(|(k, _)| *k == picked.0).unwrap_or(0);
-            let prof_highlighted = setting_row(ui, state, "fsr.profile", "PC FSR upscaler", picked.0 != "off", |ui, on_light| {
-                let idx_lbl = format!("{} / {}", prof_idx + 1, FSR_PROFILES.len());
-                let delta = gta_stepper(ui, FSR_PROFILES[prof_idx].1, Some(&idx_lbl), on_light, false, true);
-                if delta != 0 {
-                    let next = (prof_idx as i32 + delta).rem_euclid(FSR_PROFILES.len() as i32) as usize;
-                    picked.0 = FSR_PROFILES[next].0.to_owned();
-                }
-            });
+            let prof_idx = FSR_PROFILES
+                .iter()
+                .position(|(k, _)| *k == picked.0)
+                .unwrap_or(0);
+            let prof_highlighted = setting_row(
+                ui,
+                state,
+                "fsr.profile",
+                "PC FSR upscaler",
+                picked.0 != "off",
+                |ui, on_light| {
+                    let idx_lbl = format!("{} / {}", prof_idx + 1, FSR_PROFILES.len());
+                    let delta = gta_stepper(
+                        ui,
+                        FSR_PROFILES[prof_idx].1,
+                        Some(&idx_lbl),
+                        on_light,
+                        false,
+                        true,
+                    );
+                    if delta != 0 {
+                        let next = (prof_idx as i32 + delta).rem_euclid(FSR_PROFILES.len() as i32)
+                            as usize;
+                        picked.0 = FSR_PROFILES[next].0.to_owned();
+                    }
+                },
+            );
             if prof_highlighted {
                 inspector = InspectorInfo {
                     title: "PC FSR Upscaler".to_owned(),
@@ -1771,15 +2348,33 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
             }
 
             // PC FSR Version inline stepper.
-            let ver_idx = FSR_VERSIONS.iter().position(|(k, _)| *k == picked.1).unwrap_or(0);
-            let ver_highlighted = setting_row(ui, state, "fsr.version", "FSR version", false, |ui, on_light| {
-                let idx_lbl = format!("{} / {}", ver_idx + 1, FSR_VERSIONS.len());
-                let delta = gta_stepper(ui, FSR_VERSIONS[ver_idx].1, Some(&idx_lbl), on_light, false, true);
-                if delta != 0 {
-                    let next = (ver_idx as i32 + delta).rem_euclid(FSR_VERSIONS.len() as i32) as usize;
-                    picked.1 = FSR_VERSIONS[next].0.to_owned();
-                }
-            });
+            let ver_idx = FSR_VERSIONS
+                .iter()
+                .position(|(k, _)| *k == picked.1)
+                .unwrap_or(0);
+            let ver_highlighted = setting_row(
+                ui,
+                state,
+                "fsr.version",
+                "FSR version",
+                false,
+                |ui, on_light| {
+                    let idx_lbl = format!("{} / {}", ver_idx + 1, FSR_VERSIONS.len());
+                    let delta = gta_stepper(
+                        ui,
+                        FSR_VERSIONS[ver_idx].1,
+                        Some(&idx_lbl),
+                        on_light,
+                        false,
+                        true,
+                    );
+                    if delta != 0 {
+                        let next =
+                            (ver_idx as i32 + delta).rem_euclid(FSR_VERSIONS.len() as i32) as usize;
+                        picked.1 = FSR_VERSIONS[next].0.to_owned();
+                    }
+                },
+            );
             if ver_highlighted {
                 inspector = InspectorInfo {
                     title: "FSR Version".to_owned(),
@@ -1795,7 +2390,11 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
             section_heading(ui, "GRAPHICS QUALITY");
             let Some(settings) = settings.as_ref() else {
                 ui.add_space(6.0);
-                ui.label(RichText::new("Waiting for the game to publish its graphics settings...").size(12.0).color(FAINT));
+                ui.label(
+                    RichText::new("Waiting for the game to publish its graphics settings...")
+                        .size(12.0)
+                        .color(FAINT),
+                );
                 return inspector;
             };
             let editable = settings.edit.is_ok();
@@ -1804,7 +2403,11 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
                 ui.add_space(4.0);
             }
             for k in &settings.knobs {
-                let chosen = state.title_edits.iter().find(|(n, _)| *n == k.name).map_or(k.value, |e| e.1);
+                let chosen = state
+                    .title_edits
+                    .iter()
+                    .find(|(n, _)| *n == k.name)
+                    .map_or(k.value, |e| e.1);
                 let edited = chosen != k.value;
                 let nice = knob_label(k.name);
                 let display = if nice.is_empty() { k.name } else { nice };
@@ -1814,13 +2417,22 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
                 let short = knob_short_value(k.name, chosen);
                 let mut next_pick = chosen;
 
-                let highlighted = setting_row(ui, state, k.name, display, edited || k.value != k.start, |ui, on_light| {
-                    let delta = gta_stepper(ui, &short, Some(&idx_text), on_light, edited, editable);
-                    if delta != 0 && !choices.is_empty() {
-                        let next_idx = (pos as i32 + delta).rem_euclid(choices.len() as i32) as usize;
-                        next_pick = choices[next_idx];
-                    }
-                });
+                let highlighted = setting_row(
+                    ui,
+                    state,
+                    k.name,
+                    display,
+                    edited || k.value != k.start,
+                    |ui, on_light| {
+                        let delta =
+                            gta_stepper(ui, &short, Some(&idx_text), on_light, edited, editable);
+                        if delta != 0 && !choices.is_empty() {
+                            let next_idx =
+                                (pos as i32 + delta).rem_euclid(choices.len() as i32) as usize;
+                            next_pick = choices[next_idx];
+                        }
+                    },
+                );
                 if next_pick != chosen {
                     state.title_edits.retain(|(n, _)| *n != k.name);
                     if next_pick != k.value {
@@ -1834,7 +2446,14 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
                         ("Engine key".to_owned(), k.name.to_owned(), FAINT),
                     ];
                     if edited {
-                        meta.insert(0, ("Pending".to_owned(), knob_value(k.name, chosen), ROSE_BRIGHT));
+                        meta.insert(
+                            0,
+                            (
+                                "Pending".to_owned(),
+                                knob_value(k.name, chosen),
+                                ROSE_BRIGHT,
+                            ),
+                        );
                     }
                     inspector = InspectorInfo {
                         title: display.to_owned(),
@@ -1850,17 +2469,36 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
             render_inspector(ui, &inspector);
 
             ui.add_space(16.0);
-            ui.label(RichText::new("SESSION STATUS").size(12.0).strong().color(ROSE));
+            ui.label(
+                RichText::new("SESSION STATUS")
+                    .size(12.0)
+                    .strong()
+                    .color(ROSE),
+            );
             ui.add_space(2.0);
             hairline(ui);
             ui.add_space(4.0);
             kv(ui, "Active upscaler", active_upscaler.clone(), TEXT);
-            kv(ui, "Frame generation", if fg_live { "Available" } else { "Inactive" }, if fg_live { TEAL } else { DIM });
+            kv(
+                ui,
+                "Frame generation",
+                if fg_live { "Available" } else { "Inactive" },
+                if fg_live { TEAL } else { DIM },
+            );
             if !fg_live {
                 ui.label(RichText::new(&fg_line).size(11.0).color(FAINT));
             }
             if let Some(s) = settings.as_ref() {
-                kv(ui, "Quality knobs", format!("{} ({:.0} s ago)", s.knobs.len(), s.at.elapsed().as_secs_f32()), DIM);
+                kv(
+                    ui,
+                    "Quality knobs",
+                    format!(
+                        "{} ({:.0} s ago)",
+                        s.knobs.len(),
+                        s.at.elapsed().as_secs_f32()
+                    ),
+                    DIM,
+                );
                 if let Some((outcome, what, at)) = &s.done {
                     use super::feed::Outcome;
                     let age = at.elapsed().as_secs_f32();
@@ -1885,9 +2523,18 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
             for (name, age, rows) in super::feed::sections() {
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(name.to_ascii_uppercase()).size(11.5).strong().color(ROSE));
+                    ui.label(
+                        RichText::new(name.to_ascii_uppercase())
+                            .size(11.5)
+                            .strong()
+                            .color(ROSE),
+                    );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(RichText::new(format!("{age:.0} s ago")).size(10.5).color(FAINT));
+                        ui.label(
+                            RichText::new(format!("{age:.0} s ago"))
+                                .size(10.5)
+                                .color(FAINT),
+                        );
                     });
                 });
                 hairline(ui);
@@ -1904,7 +2551,11 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
         if picked.1 != version {
             super::choose_fsr_version(&picked.1);
         }
-        tracing::info!("menu: FSR for the next start = {} (version {})", picked.0, picked.1);
+        tracing::info!(
+            "menu: FSR for the next start = {} (version {})",
+            picked.0,
+            picked.1
+        );
         state.fsr_next = Some(picked);
     }
 }
@@ -1913,16 +2564,22 @@ fn title_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
 fn cheat_description(cheat: super::feed::Cheat) -> &'static str {
     use super::feed::Cheat;
     match cheat {
-        Cheat::Heal => "Refills the player's health to full using the game's native refill routine on the next simulation tick.",
+        Cheat::Heal => {
+            "Refills the player's health to full using the game's native refill routine on the next simulation tick."
+        }
         Cheat::ClearWanted => "Clears all active wanted stars immediately.",
         Cheat::WantedUp => "Raises the current wanted level by one star.",
         Cheat::WantedDown => "Lowers the current wanted level by one star.",
         Cheat::RepairVehicle => "Restores the current vehicle's body and engine health.",
         Cheat::NextWeather => "Advances the world to the next weather state.",
         Cheat::SetHour(_) => "Skips the in-game clock forward to the chosen time of day.",
-        Cheat::SpawnVehicle(_) => "Spawns a dormant cheat vehicle roughly 10 m ahead of the player.",
+        Cheat::SpawnVehicle(_) => {
+            "Spawns a dormant cheat vehicle roughly 10 m ahead of the player."
+        }
         Cheat::AddCash => "Grants ~$100,000 through the game's reward transaction.",
-        Cheat::GodMode(_) => "Continuously refills health every update tick. Instant-kill hits can still kill the player.",
+        Cheat::GodMode(_) => {
+            "Continuously refills health every update tick. Instant-kill hits can still kill the player."
+        }
     }
 }
 
@@ -1941,7 +2598,11 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
         return;
     };
 
-    let allowed_of = |c: Cheat| each.iter().find(|e| e.0 == c).map_or(Err("Not checked.".to_owned()), |e| e.1.clone());
+    let allowed_of = |c: Cheat| {
+        each.iter()
+            .find(|e| e.0 == c)
+            .map_or(Err("Not checked.".to_owned()), |e| e.1.clone())
+    };
 
     let cheat_row = |ui: &mut egui::Ui,
                      state: &mut MenuState,
@@ -1953,9 +2614,28 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
         let allowed = allowed_of(c);
         let highlighted = setting_row(ui, state, key, c.label(), false, |ui, on_light| {
             let enabled = allowed.is_ok();
-            let fg = if !enabled { FAINT } else if on_light { INK_DARK } else { TEXT };
-            let fill = if !enabled { Color32::TRANSPARENT } else if on_light { rgba(24, 16, 32, 28) } else { white_alpha(26) };
-            let stroke = Stroke::new(1.0f32, if on_light { rgba(24, 16, 32, 95) } else { white_alpha(64) });
+            let fg = if !enabled {
+                FAINT
+            } else if on_light {
+                INK_DARK
+            } else {
+                TEXT
+            };
+            let fill = if !enabled {
+                Color32::TRANSPARENT
+            } else if on_light {
+                rgba(24, 16, 32, 28)
+            } else {
+                white_alpha(26)
+            };
+            let stroke = Stroke::new(
+                1.0f32,
+                if on_light {
+                    rgba(24, 16, 32, 95)
+                } else {
+                    white_alpha(64)
+                },
+            );
             if ui
                 .add_enabled(
                     enabled,
@@ -1977,7 +2657,11 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
                 body: cheat_description(c).to_owned(),
                 meta: vec![(
                     "Status".to_owned(),
-                    if allowed.is_ok() { "Verified".to_owned() } else { "Unavailable".to_owned() },
+                    if allowed.is_ok() {
+                        "Verified".to_owned()
+                    } else {
+                        "Unavailable".to_owned()
+                    },
                     if allowed.is_ok() { TEAL } else { BAD },
                 )],
                 reset_entry: None,
@@ -1996,35 +2680,111 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
             section_heading(ui, "PLAYER");
             let god_allowed = allowed_of(Cheat::GodMode(false));
             let mut god = super::feed::god_mode();
-            let god_hl = setting_row(ui, state, "cheat.god", Cheat::GodMode(false).label(), god, |ui, on_light| {
-                let fg = if on_light { INK_DARK } else { TEXT };
-                ui.add_enabled_ui(god_allowed.is_ok(), |ui| {
-                    if gta_toggle(ui, &mut god, on_light).changed() {
-                        super::feed::request_cheat(Cheat::GodMode(god));
-                    }
-                    ui.label(RichText::new(if god { "On" } else { "Off" }).size(12.5).color(fg));
-                });
-            });
+            let god_hl = setting_row(
+                ui,
+                state,
+                "cheat.god",
+                Cheat::GodMode(false).label(),
+                god,
+                |ui, on_light| {
+                    let fg = if on_light { INK_DARK } else { TEXT };
+                    ui.add_enabled_ui(god_allowed.is_ok(), |ui| {
+                        if gta_toggle(ui, &mut god, on_light).changed() {
+                            super::feed::request_cheat(Cheat::GodMode(god));
+                        }
+                        ui.label(
+                            RichText::new(if god { "On" } else { "Off" })
+                                .size(12.5)
+                                .color(fg),
+                        );
+                    });
+                },
+            );
             if god_hl {
                 focused_cheat = Some(Cheat::GodMode(false));
                 inspector = InspectorInfo {
                     title: Cheat::GodMode(false).label().to_owned(),
                     body: cheat_description(Cheat::GodMode(false)).to_owned(),
-                    meta: vec![("Status".to_owned(), if god_allowed.is_ok() { "Verified" } else { "Unavailable" }.to_owned(), if god_allowed.is_ok() { TEAL } else { BAD })],
+                    meta: vec![(
+                        "Status".to_owned(),
+                        if god_allowed.is_ok() {
+                            "Verified"
+                        } else {
+                            "Unavailable"
+                        }
+                        .to_owned(),
+                        if god_allowed.is_ok() { TEAL } else { BAD },
+                    )],
                     reset_entry: None,
                 };
             }
-            cheat_row(ui, state, &mut inspector, &mut focused_cheat, "cheat.heal", Cheat::Heal, "HEAL");
-            cheat_row(ui, state, &mut inspector, &mut focused_cheat, "cheat.cash", Cheat::AddCash, "+$100K");
+            cheat_row(
+                ui,
+                state,
+                &mut inspector,
+                &mut focused_cheat,
+                "cheat.heal",
+                Cheat::Heal,
+                "HEAL",
+            );
+            cheat_row(
+                ui,
+                state,
+                &mut inspector,
+                &mut focused_cheat,
+                "cheat.cash",
+                Cheat::AddCash,
+                "+$100K",
+            );
 
             section_heading(ui, "WANTED LEVEL");
-            cheat_row(ui, state, &mut inspector, &mut focused_cheat, "cheat.clear_wanted", Cheat::ClearWanted, "CLEAR");
-            cheat_row(ui, state, &mut inspector, &mut focused_cheat, "cheat.wanted_up", Cheat::WantedUp, "+1 STAR");
-            cheat_row(ui, state, &mut inspector, &mut focused_cheat, "cheat.wanted_down", Cheat::WantedDown, "-1 STAR");
+            cheat_row(
+                ui,
+                state,
+                &mut inspector,
+                &mut focused_cheat,
+                "cheat.clear_wanted",
+                Cheat::ClearWanted,
+                "CLEAR",
+            );
+            cheat_row(
+                ui,
+                state,
+                &mut inspector,
+                &mut focused_cheat,
+                "cheat.wanted_up",
+                Cheat::WantedUp,
+                "+1 STAR",
+            );
+            cheat_row(
+                ui,
+                state,
+                &mut inspector,
+                &mut focused_cheat,
+                "cheat.wanted_down",
+                Cheat::WantedDown,
+                "-1 STAR",
+            );
 
             section_heading(ui, "WORLD & VEHICLE");
-            cheat_row(ui, state, &mut inspector, &mut focused_cheat, "cheat.repair", Cheat::RepairVehicle, "REPAIR");
-            cheat_row(ui, state, &mut inspector, &mut focused_cheat, "cheat.weather", Cheat::NextWeather, "NEXT");
+            cheat_row(
+                ui,
+                state,
+                &mut inspector,
+                &mut focused_cheat,
+                "cheat.repair",
+                Cheat::RepairVehicle,
+                "REPAIR",
+            );
+            cheat_row(
+                ui,
+                state,
+                &mut inspector,
+                &mut focused_cheat,
+                "cheat.weather",
+                Cheat::NextWeather,
+                "NEXT",
+            );
 
             let time_allowed = allowed_of(Cheat::SetHour(0));
             let time_hl = setting_row(ui, state, "cheat.time", "Time of day", false, |ui, _| {
@@ -2097,7 +2857,13 @@ fn cheats_tab(ui: &mut egui::Ui, state: &mut MenuState, body_h: f32) {
                 }
             }
             ui.add_space(16.0);
-            ui.label(RichText::new("Story mode only. Disable under Runtime → Overlay & Interface → Cheats tab.").size(11.0).color(FAINT));
+            ui.label(
+                RichText::new(
+                    "Story mode only. Disable under Runtime → Overlay & Interface → Cheats tab.",
+                )
+                .size(11.0)
+                .color(FAINT),
+            );
         },
     );
 }
@@ -2114,7 +2880,9 @@ fn top_header(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, width: f3
     if !wants_keyboard() {
         let prev = ui.input(|i| i.key_pressed(Key::Q));
         let next = ui.input(|i| i.key_pressed(Key::E));
-        if (prev || next) && let Some(pos) = shown.iter().position(|(t, _)| *t == state.tab) {
+        if (prev || next)
+            && let Some(pos) = shown.iter().position(|(t, _)| *t == state.tab)
+        {
             let delta = if next { 1i32 } else { -1 };
             let idx = (pos as i32 + delta).rem_euclid(shown.len() as i32) as usize;
             state.tab = shown[idx].0;
@@ -2123,7 +2891,12 @@ fn top_header(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, width: f3
 
     egui::Frame::new()
         .fill(Color32::TRANSPARENT)
-        .inner_margin(Margin { left: 22, right: 22, top: 16, bottom: 10 })
+        .inner_margin(Margin {
+            left: 22,
+            right: 22,
+            top: 16,
+            bottom: 10,
+        })
         .show(ui, |ui| {
             ui.set_width((width - 44.0).max(200.0));
             ui.spacing_mut().item_spacing.y = 10.0;
@@ -2131,9 +2904,19 @@ fn top_header(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, width: f3
             // Row 1: Title + live FPS/VRAM status readout.
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
-                ui.label(RichText::new("RE").size(20.0).strong().color(Color32::WHITE));
+                ui.label(
+                    RichText::new("RE")
+                        .size(20.0)
+                        .strong()
+                        .color(Color32::WHITE),
+                );
                 ui.label(RichText::new("VI").size(20.0).strong().color(ROSE_BRIGHT));
-                ui.label(RichText::new("CTORY").size(20.0).strong().color(Color32::WHITE));
+                ui.label(
+                    RichText::new("CTORY")
+                        .size(20.0)
+                        .strong()
+                        .color(Color32::WHITE),
+                );
                 ui.add_space(10.0);
                 ui.label(RichText::new("SETTINGS").size(13.0).strong().color(DIM));
 
@@ -2150,8 +2933,17 @@ fn top_header(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, width: f3
                         );
                     }
                     let (fps, _) = shown_rate(stats);
-                    ui.label(RichText::new(format!("{:.1} ms", stats.frame_ms)).size(11.5).color(SUBTEXT));
-                    ui.label(RichText::new(format!("{fps:.0} FPS")).size(12.5).strong().color(fps_color(fps)));
+                    ui.label(
+                        RichText::new(format!("{:.1} ms", stats.frame_ms))
+                            .size(11.5)
+                            .color(SUBTEXT),
+                    );
+                    ui.label(
+                        RichText::new(format!("{fps:.0} FPS"))
+                            .size(12.5)
+                            .strong()
+                            .color(fps_color(fps)),
+                    );
                 });
             });
 
@@ -2188,7 +2980,8 @@ fn top_header(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, width: f3
                             (*name).to_owned()
                         };
                         let text_w = label.len() as f32 * 7.2 + 24.0;
-                        let (rect, resp) = ui.allocate_exact_size(vec2(text_w.max(76.0), 25.0), Sense::click());
+                        let (rect, resp) =
+                            ui.allocate_exact_size(vec2(text_w.max(76.0), 25.0), Sense::click());
                         if resp.clicked() {
                             state.tab = *tab;
                         }
@@ -2196,10 +2989,20 @@ fn top_header(ui: &mut egui::Ui, stats: &Stats, state: &mut MenuState, width: f3
                         if selected {
                             p.rect_filled(rect, 2.0, Color32::WHITE);
                         } else {
-                            let fill = if resp.hovered() { white_alpha(44) } else { white_alpha(20) };
+                            let fill = if resp.hovered() {
+                                white_alpha(44)
+                            } else {
+                                white_alpha(20)
+                            };
                             p.rect_filled(rect, 0.0, fill);
                             if i > 0 && shown[i - 1].0 != state.tab {
-                                p.line_segment([pos2(rect.left(), rect.top() + 4.0), pos2(rect.left(), rect.bottom() - 4.0)], Stroke::new(1.0f32, white_alpha(55)));
+                                p.line_segment(
+                                    [
+                                        pos2(rect.left(), rect.top() + 4.0),
+                                        pos2(rect.left(), rect.bottom() - 4.0),
+                                    ],
+                                    Stroke::new(1.0f32, white_alpha(55)),
+                                );
                             }
                         }
                         p.text(
@@ -2237,7 +3040,12 @@ fn bottom_bar(ui: &mut egui::Ui, state: &mut MenuState, width: f32, open: &mut b
     hairline(ui);
     egui::Frame::new()
         .fill(FOOTER_BG)
-        .corner_radius(CornerRadius { nw: 0, ne: 0, sw: 4, se: 4 })
+        .corner_radius(CornerRadius {
+            nw: 0,
+            ne: 0,
+            sw: 4,
+            se: 4,
+        })
         .inner_margin(Margin::symmetric(22, 9))
         .show(ui, |ui| {
             ui.set_width((width - 44.0).max(200.0));
@@ -2248,22 +3056,33 @@ fn bottom_bar(ui: &mut egui::Ui, state: &mut MenuState, width: f32, open: &mut b
                         let pending = state.title_edits.len();
                         if pending > 0 {
                             ui.label(
-                                RichText::new(format!("{pending} PENDING CHANGE{}", if pending == 1 { "" } else { "S" }))
-                                    .size(11.0)
-                                    .strong()
-                                    .color(ROSE_BRIGHT),
+                                RichText::new(format!(
+                                    "{pending} PENDING CHANGE{}",
+                                    if pending == 1 { "" } else { "S" }
+                                ))
+                                .size(11.0)
+                                .strong()
+                                .color(ROSE_BRIGHT),
                             );
                         } else if let Some(s) = super::feed::title_settings() {
                             let status = match s.update {
-                                (0, _) | (_, None) => "SETTINGS IDLE · QUEUED UNTIL ACTIVE".to_owned(),
-                                (n, Some(ago)) if ago < 2.0 => format!("SETTINGS SYNC ACTIVE ({n})"),
+                                (0, _) | (_, None) => {
+                                    "SETTINGS IDLE · QUEUED UNTIL ACTIVE".to_owned()
+                                }
+                                (n, Some(ago)) if ago < 2.0 => {
+                                    format!("SETTINGS SYNC ACTIVE ({n})")
+                                }
                                 (n, Some(ago)) => format!("LAST SYNC {ago:.0}S AGO ({n})"),
                             };
                             ui.label(RichText::new(status).size(10.5).color(DIM));
                         }
                     }
                     Tab::Lighting => {
-                        ui.label(RichText::new("F6 / F7 AMBIENT  ·  F8 CREASES  ·  F9 RESET").size(10.5).color(DIM));
+                        ui.label(
+                            RichText::new("F6 / F7 AMBIENT  ·  F8 CREASES  ·  F9 RESET")
+                                .size(10.5)
+                                .color(DIM),
+                        );
                     }
                     _ => {
                         ui.label(RichText::new("Q / E SWITCH TABS").size(10.5).color(FAINT));
@@ -2279,7 +3098,15 @@ fn bottom_bar(ui: &mut egui::Ui, state: &mut MenuState, width: f32, open: &mut b
                     }
 
                     let hud_on = super::hud_shown();
-                    if legend_action(ui, if hud_on { "HUD ON" } else { "HUD OFF" }, Some("F3"), false, true).clicked() {
+                    if legend_action(
+                        ui,
+                        if hud_on { "HUD ON" } else { "HUD OFF" },
+                        Some("F3"),
+                        false,
+                        true,
+                    )
+                    .clicked()
+                    {
                         super::toggle_hud();
                     }
 
@@ -2293,16 +3120,38 @@ fn bottom_bar(ui: &mut egui::Ui, state: &mut MenuState, width: f32, open: &mut b
                     if state.tab == Tab::Title {
                         let settings = super::feed::title_settings();
                         let editable = settings.as_ref().is_some_and(|s| s.edit.is_ok());
-                        let waiting = settings.as_ref().is_some_and(|s| matches!(s.done, Some((super::feed::Outcome::Waiting, _, _))));
+                        let waiting = settings.as_ref().is_some_and(|s| {
+                            matches!(s.done, Some((super::feed::Outcome::Waiting, _, _)))
+                        });
                         let changed_from_launch: Vec<(&'static str, u32)> = settings
                             .as_ref()
-                            .map(|s| s.knobs.iter().filter(|k| k.value != k.start).map(|k| (k.name, k.start)).collect())
+                            .map(|s| {
+                                s.knobs
+                                    .iter()
+                                    .filter(|k| k.value != k.start)
+                                    .map(|k| (k.name, k.start))
+                                    .collect()
+                            })
                             .unwrap_or_default();
                         let pending = state.title_edits.len();
 
-                        let apply_lbl = if pending > 0 { format!("APPLY ({pending})") } else { "APPLY".to_owned() };
-                        if legend_action(ui, &apply_lbl, None, editable && pending > 0, editable && pending > 0).clicked() {
-                            super::feed::request_title_settings(std::mem::take(&mut state.title_edits));
+                        let apply_lbl = if pending > 0 {
+                            format!("APPLY ({pending})")
+                        } else {
+                            "APPLY".to_owned()
+                        };
+                        if legend_action(
+                            ui,
+                            &apply_lbl,
+                            None,
+                            editable && pending > 0,
+                            editable && pending > 0,
+                        )
+                        .clicked()
+                        {
+                            super::feed::request_title_settings(std::mem::take(
+                                &mut state.title_edits,
+                            ));
                         }
                         if pending > 0 && legend_action(ui, "REVERT", None, false, true).clicked() {
                             state.title_edits.clear();
@@ -2332,7 +3181,13 @@ const MENU_HEIGHT: f32 = 648.0;
 
 /// The menu; what it asks the presenter to do goes to `actions`. False once
 /// closed by its button.
-pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, ambient_on: bool, actions: &mut Vec<Action>) -> bool {
+pub(crate) fn menu(
+    ctx: &egui::Context,
+    stats: &Stats,
+    state: &mut MenuState,
+    ambient_on: bool,
+    actions: &mut Vec<Action>,
+) -> bool {
     let mut open = true;
     let screen = ctx.content_rect();
     let margin = 24.0;
@@ -2341,8 +3196,11 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
 
     // Subtle dusk-violet scrim BEHIND the menu window (Order::Background) so
     // the menu's pure white active tab and rose-pink controls stay full-bright.
-    ctx.layer_painter(egui::LayerId::new(egui::Order::Background, egui::Id::new("victory scrim")))
-        .rect_filled(screen, 0.0, SCRIM);
+    ctx.layer_painter(egui::LayerId::new(
+        egui::Order::Background,
+        egui::Id::new("victory scrim"),
+    ))
+    .rect_filled(screen, 0.0, SCRIM);
 
     egui::Window::new("ReVIctory")
         .id(egui::Id::new("victory menu"))
@@ -2356,7 +3214,12 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
             let shell = ui.max_rect();
             // Paint the signature Vice-City dusk violet-to-plum atmospheric wash.
             quad_gradient(ui.painter(), shell, SHELL_TL, SHELL_TR, SHELL_BR, SHELL_BL);
-            ui.painter().rect_stroke(shell, 4.0, Stroke::new(1.0f32, BORDER_CRISP), StrokeKind::Inside);
+            ui.painter().rect_stroke(
+                shell,
+                4.0,
+                Stroke::new(1.0f32, BORDER_CRISP),
+                StrokeKind::Inside,
+            );
 
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
 
@@ -2376,7 +3239,12 @@ pub(crate) fn menu(ctx: &egui::Context, stats: &Stats, state: &mut MenuState, am
 
             egui::Frame::new()
                 .fill(Color32::TRANSPARENT)
-                .inner_margin(Margin { left: 22, right: 22, top: 10, bottom: 8 })
+                .inner_margin(Margin {
+                    left: 22,
+                    right: 22,
+                    top: 10,
+                    bottom: 8,
+                })
                 .show(ui, |ui| {
                     let inner_h = (body_h - 18.0).max(120.0);
                     ui.set_width((width - 44.0).max(200.0));
@@ -2440,21 +3308,38 @@ pub(crate) fn startup_step(s: &Startup) -> (String, Option<f32>) {
     let mb = |b: f64| b / 1e6;
     let pipelines_total = s.pipelines_ready + s.making;
     if s.making > 16 || (s.making > 0 && s.compiled > 0) {
-        let progress = (pipelines_total > 0).then(|| s.pipelines_ready as f32 / pipelines_total as f32);
+        let progress =
+            (pipelines_total > 0).then(|| s.pipelines_ready as f32 / pipelines_total as f32);
         return (format!("Compiling pipelines: {} left", s.making), progress);
     }
     if s.shaders_per_s > 20.0 {
         let (hits, translated) = s.shaders;
-        let progress = (s.early.1 > 0).then(|| (s.pipelines_ready as f32 / s.early.1 as f32).min(1.0));
+        let progress =
+            (s.early.1 > 0).then(|| (s.pipelines_ready as f32 / s.early.1 as f32).min(1.0));
         let text = if s.early.1 > 0 {
-            format!("Preparing shaders: {} ready ({translated} translated) · pipelines {} of {}", hits + translated, s.pipelines_ready.min(s.early.1), s.early.1)
+            format!(
+                "Preparing shaders: {} ready ({translated} translated) · pipelines {} of {}",
+                hits + translated,
+                s.pipelines_ready.min(s.early.1),
+                s.early.1
+            )
         } else {
-            format!("Preparing shaders: {} ready ({translated} translated)", hits + translated)
+            format!(
+                "Preparing shaders: {} ready ({translated} translated)",
+                hits + translated
+            )
         };
         return (text, progress);
     }
     if s.data_per_s > 1e6 {
-        return (format!("The game is loading its data: {:.0} MB read, {:.0} MB/s", mb(s.data as f64), mb(s.data_per_s)), None);
+        return (
+            format!(
+                "The game is loading its data: {:.0} MB read, {:.0} MB/s",
+                mb(s.data as f64),
+                mb(s.data_per_s)
+            ),
+            None,
+        );
     }
     if s.elapsed < 1.5 && s.draws == 0 && s.shaders == (0, 0) {
         return ("Starting the GPU".to_owned(), None);
@@ -2468,9 +3353,15 @@ pub(crate) fn startup_step(s: &Startup) -> (String, Option<f32>) {
 /// A line on the caches: warm, or a first start that takes long.
 pub(crate) fn startup_caches(s: &Startup) -> (&'static str, Color32) {
     if s.shaders.1 > 64 || s.compiled > 32 {
-        ("First start or a new translator: shaders and pipelines are being made, this can take a few minutes.", AMBER)
+        (
+            "First start or a new translator: shaders and pipelines are being made, this can take a few minutes.",
+            AMBER,
+        )
     } else if s.shaders.0 > 0 || s.pipelines_ready > 0 {
-        ("Caches warm: shaders and pipelines from earlier runs.", TEAL)
+        (
+            "Caches warm: shaders and pipelines from earlier runs.",
+            TEAL,
+        )
     } else {
         ("Reading the caches.", DIM)
     }
@@ -2500,25 +3391,37 @@ pub(crate) fn startup_card(ctx: &egui::Context, s: &Startup) {
                         ui.label(RichText::new("CTORY").size(12.0).strong().color(TEXT));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let t = s.elapsed.max(0.0) as u32;
-                            ui.label(RichText::new(format!("{}:{:02}", t / 60, t % 60)).size(11.5).color(DIM));
+                            ui.label(
+                                RichText::new(format!("{}:{:02}", t / 60, t % 60))
+                                    .size(11.5)
+                                    .color(DIM),
+                            );
                         });
                     });
                     let (text, progress) = startup_step(s);
                     ui.label(RichText::new(text).size(11.5).color(TEXT));
-                    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 4.0), Sense::hover());
+                    let (rect, _) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), 4.0), Sense::hover());
                     let p = ui.painter();
                     p.rect_filled(rect, 2.0, white_alpha(26));
                     match progress {
                         Some(done) => {
-                            let fill = Rect::from_min_size(rect.min, vec2(rect.width() * done.clamp(0.0, 1.0), rect.height()));
+                            let fill = Rect::from_min_size(
+                                rect.min,
+                                vec2(rect.width() * done.clamp(0.0, 1.0), rect.height()),
+                            );
                             if fill.width() >= 1.0 {
                                 gradient(p, fill, ROSE_BRIGHT, ORANGE);
                             }
                         }
                         None => {
                             let width = rect.width() * 0.3;
-                            let x = rect.left() - width + (time * 0.45).fract() * (rect.width() + width);
-                            let band = Rect::from_min_max(pos2(x.max(rect.left()), rect.top()), pos2((x + width).min(rect.right()), rect.bottom()));
+                            let x = rect.left() - width
+                                + (time * 0.45).fract() * (rect.width() + width);
+                            let band = Rect::from_min_max(
+                                pos2(x.max(rect.left()), rect.top()),
+                                pos2((x + width).min(rect.right()), rect.bottom()),
+                            );
                             if band.width() >= 1.0 {
                                 gradient(p, band, ROSE_BRIGHT.gamma_multiply(0.3), ORANGE);
                             }
@@ -2563,7 +3466,9 @@ pub(crate) mod tests {
             gpu_name: "AMD Radeon RX 9070 XT".into(),
             cpu_name: "AMD Ryzen 7 9800X3D".into(),
             cpu_pct: 41.0,
-            cores_pct: (0..16).map(|i| [62.0, 35.0, 91.0, 20.0, 48.0, 12.0, 70.0, 30.0][i % 8]).collect(),
+            cores_pct: (0..16)
+                .map(|i| [62.0, 35.0, 91.0, 20.0, 48.0, 12.0, 70.0, 30.0][i % 8])
+                .collect(),
             vram_local: Some((11_800 << 20, 13_400 << 20)),
             vram_reserved: Some(7_700 << 20),
             vram_dedicated: Some(16 << 30),
@@ -2576,12 +3481,25 @@ pub(crate) mod tests {
             ram_total: 64 << 30,
             commit_used: 52 << 30,
             commit_total: 80 << 30,
-            translators: Some(Translators { calls: 61_000.0, ms: 14.2, lists: 23.0, abandoned: 0.1, late_lists: 0.4, late_ms: 1.3, latest_ms: 2.8 }),
+            translators: Some(Translators {
+                calls: 61_000.0,
+                ms: 14.2,
+                lists: 23.0,
+                abandoned: 0.1,
+                late_lists: 0.4,
+                late_ms: 1.3,
+                latest_ms: 2.8,
+            }),
             texture_queue: [4096, 12, 0, 3, 2],
             texture_uploads: (182_000, 31 << 30),
             pipelines_making: 2,
             pipelines: [412, 6_900, 1_200],
-            pipeline_paths: [[6_900, 6_900 * 2_000, 15_000], [0, 0, 0], [380, 380 * 9_000, 140_000], [32, 32 * 700_000, 1_900_000]],
+            pipeline_paths: [
+                [6_900, 6_900 * 2_000, 15_000],
+                [0, 0, 0],
+                [380, 380 * 9_000, 140_000],
+                [32, 32 * 700_000, 1_900_000],
+            ],
             shader_cache: (7_350, 12),
             interval_ms: Some(33.333),
             title_interval_ms: Some(33.333),
@@ -2591,7 +3509,13 @@ pub(crate) mod tests {
         s.history.extend((0..360).map(|i| {
             let t = 2.0 + i as f32 * (10.0 / 360.0);
             let wobble = ((i as f32) * 0.37).sin() * 3.0 + ((i as f32) * 0.11).cos() * 2.0;
-            let spike = if i % 97 == 40 { 45.0 } else if i % 53 == 7 { 18.0 } else { 0.0 };
+            let spike = if i % 97 == 40 {
+                45.0
+            } else if i % 53 == 7 {
+                18.0
+            } else {
+                0.0
+            };
             (t, 31.5 + wobble + spike)
         }));
         s
@@ -2600,13 +3524,25 @@ pub(crate) mod tests {
     #[test]
     fn video_memory_keeps_budget_capacity_and_usage_distinct() {
         let lines = video_memory_lines(Some((17 << 30, 16 << 30)), Some(24 << 30), Some(1 << 29));
-        assert_eq!(lines, ["17.0 of 16.0 GiB budget", "capacity 24.0 GiB · shared 0.5 GiB"]);
-        assert_eq!(video_memory_lines(None, None, Some(0))[0], "N/A of N/A GiB budget");
+        assert_eq!(
+            lines,
+            [
+                "17.0 of 16.0 GiB budget",
+                "capacity 24.0 GiB · shared 0.5 GiB"
+            ]
+        );
+        assert_eq!(
+            video_memory_lines(None, None, Some(0))[0],
+            "N/A of N/A GiB budget"
+        );
     }
 
     #[test]
     fn the_start_says_its_step() {
-        let mut s = Startup { elapsed: 0.5, ..Default::default() };
+        let mut s = Startup {
+            elapsed: 0.5,
+            ..Default::default()
+        };
         assert_eq!(startup_step(&s), ("Starting the GPU".to_owned(), None));
         s.elapsed = 3.0;
         assert_eq!(startup_step(&s).0, "Loading the pipeline cache");
@@ -2615,16 +3551,31 @@ pub(crate) mod tests {
         s.early = (3000, 4000);
         s.pipelines_ready = 1000;
         let (text, progress) = startup_step(&s);
-        assert_eq!(text, "Preparing shaders: 904 ready (4 translated) · pipelines 1000 of 4000");
+        assert_eq!(
+            text,
+            "Preparing shaders: 904 ready (4 translated) · pipelines 1000 of 4000"
+        );
         assert_eq!(progress, Some(0.25));
         s.making = 300;
         s.compiled = 5;
-        assert_eq!(startup_step(&s), ("Compiling pipelines: 300 left".to_owned(), Some(1000.0 / 1300.0)));
+        assert_eq!(
+            startup_step(&s),
+            (
+                "Compiling pipelines: 300 left".to_owned(),
+                Some(1000.0 / 1300.0)
+            )
+        );
         s.making = 0;
         s.shaders_per_s = 0.0;
         s.data = 2_000_000_000;
         s.data_per_s = 300e6;
-        assert_eq!(startup_step(&s), ("The game is loading its data: 2000 MB read, 300 MB/s".to_owned(), None));
+        assert_eq!(
+            startup_step(&s),
+            (
+                "The game is loading its data: 2000 MB read, 300 MB/s".to_owned(),
+                None
+            )
+        );
         assert_eq!(startup_caches(&s).1, TEAL);
         s.shaders.1 = 2000;
         assert_eq!(startup_caches(&s).1, AMBER);
@@ -2632,12 +3583,25 @@ pub(crate) mod tests {
 
     #[test]
     fn levels_are_named() {
-        assert_eq!(knob_value("directionalShadowQuality", 3), "4096 px cascades");
+        assert_eq!(
+            knob_value("directionalShadowQuality", 3),
+            "4096 px cascades"
+        );
         assert_eq!(knob_value("treeQuality", 2), "Level 2");
         assert_eq!(knob_label("imposterQuality"), "Far trees");
-        let k = TitleKnob { name: "treeQuality", value: 5, start: 0, max: 7 };
+        let k = TitleKnob {
+            name: "treeQuality",
+            value: 5,
+            start: 0,
+            max: 7,
+        };
         assert_eq!(knob_choices(&k), 0..=5);
-        let k = TitleKnob { name: "treeQuality", value: 0, start: 1, max: 7 };
+        let k = TitleKnob {
+            name: "treeQuality",
+            value: 0,
+            start: 1,
+            max: 7,
+        };
         assert_eq!(knob_choices(&k), 0..=3);
     }
 
@@ -2652,7 +3616,10 @@ pub(crate) mod tests {
             state.tab = tab;
             for _ in 0..2 {
                 let input = egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 720.0))),
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(1280.0, 720.0),
+                    )),
                     ..Default::default()
                 };
                 let out = ctx.run(input, |ctx| {
@@ -2671,7 +3638,13 @@ pub(crate) mod tests {
         assert!(!out.shapes.is_empty());
         // The HUD with frame generation's rates.
         let mut stats = stats;
-        stats.generation = Some(Generation { presented_fps: 118.0, real_fps: 60.0, measured: true, share: 1.0, hudless: 1.0 });
+        stats.generation = Some(Generation {
+            presented_fps: 118.0,
+            real_fps: 60.0,
+            measured: true,
+            share: 1.0,
+            hudless: 1.0,
+        });
         let out = ctx.run(egui::RawInput::default(), |ctx| hud(ctx, &stats));
         assert!(!out.shapes.is_empty());
     }
@@ -2682,20 +3655,47 @@ pub(crate) mod tests {
     fn the_fps_shown_follows_frame_generation() {
         let mut s = sample_stats();
         assert_eq!(shown_rate(&s), (s.fps, None));
-        s.generation = Some(Generation { presented_fps: 118.0, real_fps: 60.0, measured: true, share: 1.0, hudless: 1.0 });
+        s.generation = Some(Generation {
+            presented_fps: 118.0,
+            real_fps: 60.0,
+            measured: true,
+            share: 1.0,
+            hudless: 1.0,
+        });
         assert_eq!(shown_rate(&s), (118.0, Some("real 60".to_owned())));
-        s.generation = Some(Generation { presented_fps: 90.0, real_fps: 60.0, measured: false, share: 0.5, hudless: 0.0 });
+        s.generation = Some(Generation {
+            presented_fps: 90.0,
+            real_fps: 60.0,
+            measured: false,
+            share: 0.5,
+            hudless: 0.0,
+        });
         assert_eq!(shown_rate(&s), (90.0, Some("real 60 · est.".to_owned())));
         // Its swap chain, generation switched off.
-        s.generation = Some(Generation { presented_fps: 60.0, real_fps: 60.0, measured: true, share: 0.0, hudless: 0.0 });
+        s.generation = Some(Generation {
+            presented_fps: 60.0,
+            real_fps: 60.0,
+            measured: true,
+            share: 0.0,
+            hudless: 0.0,
+        });
         assert_eq!(shown_rate(&s), (s.fps, None));
     }
 
     #[test]
     fn the_next_starts_fsr_choice_reads_back_with_defaults() {
         assert_eq!(fsr_next(None, None), ("off".to_owned(), "3".to_owned()));
-        assert_eq!(fsr_next(Some("balanced"), Some("4")), ("balanced".to_owned(), "4".to_owned()));
-        assert_eq!(fsr_next(Some(" performance "), Some("5")), ("performance".to_owned(), "3".to_owned()));
-        assert_eq!(fsr_next(Some("ultra"), None), ("off".to_owned(), "3".to_owned()));
+        assert_eq!(
+            fsr_next(Some("balanced"), Some("4")),
+            ("balanced".to_owned(), "4".to_owned())
+        );
+        assert_eq!(
+            fsr_next(Some(" performance "), Some("5")),
+            ("performance".to_owned(), "3".to_owned())
+        );
+        assert_eq!(
+            fsr_next(Some("ultra"), None),
+            ("off".to_owned(), "3".to_owned())
+        );
     }
 }

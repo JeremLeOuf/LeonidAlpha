@@ -733,7 +733,11 @@ mod tests {
         assert_eq!((size(c), alignment(c)), (131072, 65536));
         let mip_offset: extern "system" fn(This, u32, u32) -> u64 = slot(c, 5);
         assert_eq!(
-            (mip_offset(c, 0, 0), mip_offset(c, 0, 1), mip_offset(c, 1, 0)),
+            (
+                mip_offset(c, 0, 0),
+                mip_offset(c, 0, 1),
+                mip_offset(c, 1, 0)
+            ),
             (65536, 32768, 0)
         );
         assert!(!slot::<extern "system" fn(This) -> bool>(c, 12)(c));

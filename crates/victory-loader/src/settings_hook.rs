@@ -75,7 +75,8 @@ pub const DEFERRED_FLAG: usize = 0x248b;
 /// Its bytes: `cmp byte [rcx+248bh], 0 ; jz +1 ; ret ; lea rdx, [rcx+0f40h]
 /// ; xor r8d, r8d ; jmp SetSystemSettingsAndApply`.
 pub const APPLY_REQUESTED_HEAD: [u8; 21] = [
-    0x80, 0xb9, 0x8b, 0x24, 0x00, 0x00, 0x00, 0x74, 0x01, 0xc3, 0x48, 0x8d, 0x91, 0x40, 0x0f, 0x00, 0x00, 0x45, 0x31, 0xc0, 0xe9,
+    0x80, 0xb9, 0x8b, 0x24, 0x00, 0x00, 0x00, 0x74, 0x01, 0xc3, 0x48, 0x8d, 0x91, 0x40, 0x0f, 0x00,
+    0x00, 0x45, 0x31, 0xc0, 0xe9,
 ];
 /// The current settings wrapper in the manager, its size, and the
 /// collection in it.
@@ -87,7 +88,9 @@ pub const COLLECTION: usize = 0x450;
 pub const TITLE: Layout = Layout {
     // PROLOGUE ; cmp dword [rcx+840h], 0 ; mov rsi, rcx
     update_at: 0xca_b420,
-    update_head: &[0x56, 0x48, 0x83, 0xec, 0x20, 0x83, 0xb9, 0x40, 0x08, 0x00, 0x00, 0x00, 0x48, 0x89, 0xce],
+    update_head: &[
+        0x56, 0x48, 0x83, 0xec, 0x20, 0x83, 0xb9, 0x40, 0x08, 0x00, 0x00, 0x00, 0x48, 0x89, 0xce,
+    ],
     // jmp +0x2244bf0
     thunk_at: 0x224_27f0,
     thunk: &[0xe9, 0xfb, 0x23, 0x00, 0x00],
@@ -95,8 +98,8 @@ pub const TITLE: Layout = Layout {
     // mov rdi, rdx ; call +0x5925ae0 ; test al, al ; jnz
     request_at: 0x224_4bf0,
     request_head: &[
-        0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x28, 0x48, 0x89, 0xce, 0x48, 0x81, 0xc1, 0x48, 0x08, 0x00, 0x00, 0x48, 0x89,
-        0xd7, 0xe8, 0xd6, 0x0e, 0x6e, 0x03, 0x84, 0xc0, 0x75, 0x61,
+        0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xec, 0x28, 0x48, 0x89, 0xce, 0x48, 0x81, 0xc1, 0x48,
+        0x08, 0x00, 0x00, 0x48, 0x89, 0xd7, 0xe8, 0xd6, 0x0e, 0x6e, 0x03, 0x84, 0xc0, 0x75, 0x61,
     ],
 };
 
@@ -129,10 +132,16 @@ fn stub(stub: usize, update: usize, callback: usize) -> Option<Vec<u8>> {
 #[cfg(windows)]
 pub unsafe fn apply(base: usize, size: usize, layout: &Layout, callback: usize) -> Patched {
     use crate::constant_ring::{matches, write_code};
-    if !layout.update_head.starts_with(&PROLOGUE) || layout.thunk.len() != 5 || layout.thunk[0] != 0xe9 {
+    if !layout.update_head.starts_with(&PROLOGUE)
+        || layout.thunk.len() != 5
+        || layout.thunk[0] != 0xe9
+    {
         return Patched::Failed("the layout's sites are not the prologue and a jump");
     }
-    let jumps_to = (layout.thunk_at + 5) as i64 + i64::from(i32::from_le_bytes(layout.thunk[1..5].try_into().unwrap_or_default()));
+    let jumps_to = (layout.thunk_at + 5) as i64
+        + i64::from(i32::from_le_bytes(
+            layout.thunk[1..5].try_into().unwrap_or_default(),
+        ));
     if jumps_to != layout.request_at as i64 {
         return Patched::Failed("the layout's thunk does not jump to the request");
     }
@@ -155,7 +164,8 @@ pub unsafe fn apply(base: usize, size: usize, layout: &Layout, callback: usize) 
     let Some(stub_at) = crate::console_insn::near(update) else {
         return Patched::Failed("no room for code near the title's");
     };
-    let (Some(code), Some(to_stub)) = (stub(stub_at, update, callback), rel(update + 5, stub_at)) else {
+    let (Some(code), Some(to_stub)) = (stub(stub_at, update, callback), rel(update + 5, stub_at))
+    else {
         return Patched::Failed("out of reach");
     };
     let mut jump = vec![0xe9];
@@ -212,7 +222,9 @@ pub unsafe fn apply_asked(base: usize, size: usize, callback: usize) {
     };
     if state.is_ok() {
         // SAFETY: as the caller says (a read of the image).
-        let same = unsafe { crate::constant_ring::matches(base, size, APPLY_REQUESTED_AT, &APPLY_REQUESTED_HEAD) };
+        let same = unsafe {
+            crate::constant_ring::matches(base, size, APPLY_REQUESTED_AT, &APPLY_REQUESTED_HEAD)
+        };
         let _ = APPLY_REQUESTED_SAME.set(same == Ok(true));
     }
     let _ = STATE.set(state);
@@ -238,18 +250,29 @@ mod tests {
         assert_eq!(VTABLE_AT + UPDATE_SLOT, 0x619_4cd8);
         assert_eq!(VTABLE_AT + REQUEST_SLOT, 0x619_4d00);
         assert_eq!(VTABLE_AT + SETTINGS_OF_SLOT, 0x619_4d08);
-        assert_eq!(&APPLY_REQUESTED_HEAD[2..4], &(DEFERRED_FLAG as u16).to_le_bytes());
+        assert_eq!(
+            &APPLY_REQUESTED_HEAD[2..4],
+            &(DEFERRED_FLAG as u16).to_le_bytes()
+        );
         assert_eq!(&APPLY_REQUESTED_HEAD[13..17], &0xf40u32.to_le_bytes());
     }
 
     #[test]
     fn the_title_layout_is_consistent() {
         assert!(TITLE.update_head.starts_with(&PROLOGUE));
-        let to = TITLE.thunk_at as i64 + 5 + i64::from(i32::from_le_bytes(TITLE.thunk[1..5].try_into().unwrap()));
+        let to = TITLE.thunk_at as i64
+            + 5
+            + i64::from(i32::from_le_bytes(TITLE.thunk[1..5].try_into().unwrap()));
         assert_eq!(to, TITLE.request_at as i64);
         // The request starts by comparing with the current wrapper.
-        assert_eq!(&TITLE.request_head[11..18], &[0x48, 0x81, 0xc1, 0x48, 0x08, 0x00, 0x00]);
-        assert_eq!(u32::from_le_bytes(TITLE.request_head[14..18].try_into().unwrap()) as usize, CURRENT);
+        assert_eq!(
+            &TITLE.request_head[11..18],
+            &[0x48, 0x81, 0xc1, 0x48, 0x08, 0x00, 0x00]
+        );
+        assert_eq!(
+            u32::from_le_bytes(TITLE.request_head[14..18].try_into().unwrap()) as usize,
+            CURRENT
+        );
         const { assert!(COLLECTION + 0x2a8 <= WRAPPER_LEN) };
     }
 
@@ -257,17 +280,25 @@ mod tests {
     fn the_stub_calls_then_goes_on() {
         let code = stub(0x1000, 0x5000, 0x1122_3344_5566_7788).unwrap();
         assert_eq!(&code[..7], &[0x51, 0x48, 0x83, 0xec, 0x20, 0x48, 0xb8]);
-        assert_eq!(u64::from_le_bytes(code[7..15].try_into().unwrap()), 0x1122_3344_5566_7788);
+        assert_eq!(
+            u64::from_le_bytes(code[7..15].try_into().unwrap()),
+            0x1122_3344_5566_7788
+        );
         assert_eq!(&code[22..27], &PROLOGUE);
         let end = 0x1000 + code.len();
-        assert_eq!(end as i64 + i64::from(i32::from_le_bytes(code[28..32].try_into().unwrap())), 0x5005);
+        assert_eq!(
+            end as i64 + i64::from(i32::from_le_bytes(code[28..32].try_into().unwrap())),
+            0x5005
+        );
     }
 
     #[cfg(windows)]
     #[test]
     fn the_patched_update_calls_ours_with_the_manager() {
         use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-        use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree};
+        use windows_sys::Win32::System::Memory::{
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
+        };
         static SEEN: AtomicUsize = AtomicUsize::new(0);
         extern "system" fn ours(manager: *mut u8) {
             // (Writes over what the update reads: it must see it after.)
@@ -292,19 +323,34 @@ mod tests {
         };
         // SAFETY: fresh memory of our own, written and run inside it.
         unsafe {
-            let image = VirtualAlloc(std::ptr::null(), 0x10000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) as *mut u8;
+            let image = VirtualAlloc(
+                std::ptr::null(),
+                0x10000,
+                MEM_COMMIT | MEM_RESERVE,
+                PAGE_EXECUTE_READWRITE,
+            ) as *mut u8;
             assert!(!image.is_null());
             std::ptr::copy_nonoverlapping(update.as_ptr(), image.add(0x100), update.len());
             std::ptr::copy_nonoverlapping(thunk.as_ptr(), image.add(0x200), thunk.len());
-            std::ptr::copy_nonoverlapping(TITLE.request_head.as_ptr(), image.add(0x2c0), TITLE.request_head.len());
+            std::ptr::copy_nonoverlapping(
+                TITLE.request_head.as_ptr(),
+                image.add(0x2c0),
+                TITLE.request_head.len(),
+            );
             let manager = image.add(0x4000);
             let run: extern "system" fn(*mut u8) -> u32 = std::mem::transmute(image.add(0x100));
             assert_eq!(run(manager), 0);
             let callback: extern "system" fn(*mut u8) = ours;
-            assert_eq!(apply(image as usize, 0x10000, &layout, callback as usize), Patched::Done);
+            assert_eq!(
+                apply(image as usize, 0x10000, &layout, callback as usize),
+                Patched::Done
+            );
             assert_eq!(run(manager), 7, "ours ran first, the update after");
             assert_eq!(SEEN.load(SeqCst), manager as usize);
-            assert_eq!(apply(image as usize, 0x10000, &layout, callback as usize), Patched::Differs);
+            assert_eq!(
+                apply(image as usize, 0x10000, &layout, callback as usize),
+                Patched::Differs
+            );
             VirtualFree(image.cast(), 0, MEM_RELEASE);
         }
     }

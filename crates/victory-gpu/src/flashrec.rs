@@ -44,7 +44,11 @@ const AGREE: f32 = 0.34;
 const LASTS: usize = 3;
 
 fn number(name: &str, otherwise: usize) -> usize {
-    std::env::var(name).ok().and_then(|v| v.trim().parse().ok()).filter(|&n| n > 0).unwrap_or(otherwise)
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or(otherwise)
 }
 
 /// Nothing (0), recording, or saving.
@@ -96,11 +100,21 @@ enum Told {
 pub(crate) fn mark() -> Option<String> {
     match STATE.load(Relaxed) {
         RECORDING => Some(format!("REC  (F11 stops)  {} s", SPAN.load(Relaxed) / 1000)),
-        SAVING => Some(format!("SAVING  {} %", SAVED.load(Relaxed) * 100 / KEPT.load(Relaxed).max(1))),
+        SAVING => Some(format!(
+            "SAVING  {} %",
+            SAVED.load(Relaxed) * 100 / KEPT.load(Relaxed).max(1)
+        )),
         _ => {
             let done = DONE.load(Relaxed);
             let shown = done != 0 && crate::host::now_ms() < done + 4000;
-            shown.then(|| if WHOLE.load(Relaxed) { "SAVED" } else { "NOT SAVED (see the log)" }.to_owned())
+            shown.then(|| {
+                if WHOLE.load(Relaxed) {
+                    "SAVED"
+                } else {
+                    "NOT SAVED (see the log)"
+                }
+                .to_owned()
+            })
         }
     }
 }
@@ -115,7 +129,9 @@ fn pressed(now: i16, was: bool) -> bool {
 /// Looks at the key, once a frame on the presenting thread.
 fn look() {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F11};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId,
+    };
     static WAS: AtomicBool = AtomicBool::new(false);
     // SAFETY: a plain query.
     let now = unsafe { GetAsyncKeyState(i32::from(VK_F11)) };
@@ -138,10 +154,16 @@ fn look() {
             WENT.lock().unwrap_or_else(|e| e.into_inner()).clear();
             LISTS.lock().unwrap_or_else(|e| e.into_inner()).clear();
             STATE.store(RECORDING, Relaxed);
-            tracing::info!(frame = crate::frame::current(), "frame recording: begun (F11)");
+            tracing::info!(
+                frame = crate::frame::current(),
+                "frame recording: begun (F11)"
+            );
         }
         RECORDING => {
-            tracing::info!(frame = crate::frame::current(), "frame recording: ended (F11), saving");
+            tracing::info!(
+                frame = crate::frame::current(),
+                "frame recording: ended (F11), saving"
+            );
             SAVED.store(0, Relaxed);
             STATE.store(SAVING, Relaxed);
             if !tell(Told::End) {
@@ -157,7 +179,11 @@ fn tell(what: Told) -> bool {
     THREAD
         .get_or_init(|| {
             let (to, from) = mpsc::channel();
-            std::thread::Builder::new().name("frame rec".into()).spawn(move || keep(&from)).ok().map(|_| to)
+            std::thread::Builder::new()
+                .name("frame rec".into())
+                .spawn(move || keep(&from))
+                .ok()
+                .map(|_| to)
         })
         .as_ref()
         .is_some_and(|to| to.send(what).is_ok())
@@ -201,7 +227,12 @@ pub(crate) fn take(
     if pixel(desc.Format.0).is_none() || WAITING.load(Relaxed) >= WAITING_AT_MOST {
         static ONCE: std::sync::Once = std::sync::Once::new();
         if pixel(desc.Format.0).is_none() {
-            ONCE.call_once(|| tracing::warn!(format = desc.Format.0, "frame recording: not of this format"));
+            ONCE.call_once(|| {
+                tracing::warn!(
+                    format = desc.Format.0,
+                    "frame recording: not of this format"
+                )
+            });
         }
         MISSED.fetch_add(1, Relaxed);
         return None;
@@ -211,26 +242,35 @@ pub(crate) fn take(
         // (Another size or format than the buffers were made for.)
         free.retain(|t| {
             let f = &t.footprint.Footprint;
-            (u64::from(f.Width), f.Height) == (desc.Width, desc.Height) && pixel(f.Format.0) == pixel(desc.Format.0)
+            (u64::from(f.Width), f.Height) == (desc.Width, desc.Height)
+                && pixel(f.Format.0) == pixel(desc.Format.0)
         });
         free.pop()
     };
     let Some(mut taken) = free else {
         let (buffer, footprint) = crate::capture::read_back(device, list, texture)?;
-        return Some(Taken { buffer, footprint, texture: of });
+        return Some(Taken {
+            buffer,
+            footprint,
+            texture: of,
+        });
     };
     taken.texture = of;
     let to = D3D12_TEXTURE_COPY_LOCATION {
         // SAFETY: a borrowed pointer the location never releases.
         pResource: unsafe { std::mem::transmute_copy(&taken.buffer) },
         Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
-        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: taken.footprint },
+        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+            PlacedFootprint: taken.footprint,
+        },
     };
     let from = D3D12_TEXTURE_COPY_LOCATION {
         // SAFETY: as above.
         pResource: unsafe { std::mem::transmute_copy(texture) },
         Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
-        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 },
+        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
+            SubresourceIndex: 0,
+        },
     };
     // SAFETY: an open list, live resources.
     unsafe { list.CopyTextureRegion(&to, 0, 0, 0, &from, None) };
@@ -241,7 +281,9 @@ pub(crate) fn take(
 /// run). `frame`: the frame it shows.
 pub(crate) fn sent(taken: Taken, flown: u64, frame: u64) {
     WAITING.fetch_add(1, Relaxed);
-    let utc = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let utc = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
     let job = Box::new(Job {
         taken,
         flown,
@@ -280,7 +322,14 @@ fn step(width: usize, at_most: usize) -> usize {
 }
 
 /// `width * height` pixels, each `step * step` of them their mean, as RGB.
-fn shrink(rows: &[u8], width: usize, height: usize, pitch: usize, step: usize, pixel: Pixel) -> (usize, usize, Vec<u8>) {
+fn shrink(
+    rows: &[u8],
+    width: usize,
+    height: usize,
+    pitch: usize,
+    step: usize,
+    pixel: Pixel,
+) -> (usize, usize, Vec<u8>) {
     let (w, h) = (width / step, height / step);
     let mut out = Vec::with_capacity(w * h * 3);
     let mut sums = vec![[0u32; 3]; w];
@@ -326,7 +375,9 @@ fn parts(rgb: &[u8], width: usize, height: usize) -> Vec<[f32; 3]> {
             *n += 1;
         }
     }
-    sums.iter().map(|(s, n)| s.map(|s| s as f32 / (*n).max(1) as f32)).collect()
+    sums.iter()
+        .map(|(s, n)| s.map(|s| s as f32 / (*n).max(1) as f32))
+        .collect()
 }
 
 fn unlike(a: &[f32; 3], b: &[f32; 3]) -> f32 {
@@ -382,7 +433,11 @@ fn read(job: Job, at_most: usize) -> Option<Picture> {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let mut pages = Pages::default();
-    let lists = said(&job.went, job.frame, |at, out| pages.read(at, out, |at, page| crate::host::read_into(at as *const u8, page)));
+    let lists = said(&job.went, job.frame, |at, out| {
+        pages.read(at, out, |at, page| {
+            crate::host::read_into(at as *const u8, page)
+        })
+    });
     let (pyramid, said_of_it) = images(&job.went);
     let lists = lists + &said_of_it;
     let f = job.taken.footprint.Footprint;
@@ -393,13 +448,16 @@ fn read(job: Job, at_most: usize) -> Option<Picture> {
     let (w, h, rgb) = unsafe {
         job.taken.buffer.Map(0, None, Some(&mut data)).ok()?;
         let rows = std::slice::from_raw_parts(data.cast::<u8>(), pitch * (height - 1) + width * 4);
-        let out = pixel(f.Format.0).map(|p| shrink(rows, width, height, pitch, step(width, at_most), p));
+        let out =
+            pixel(f.Format.0).map(|p| shrink(rows, width, height, pitch, step(width, at_most), p));
         job.taken.buffer.Unmap(0, None);
         out?
     };
     let parts = parts(&rgb, w, h);
     let texture = job.taken.texture;
-    FREE.lock().unwrap_or_else(|e| e.into_inner()).push(job.taken);
+    FREE.lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(job.taken);
     Some(Picture {
         frame: job.frame,
         ms: job.ms,
@@ -432,7 +490,12 @@ fn keep(from: &mpsc::Receiver<Told>) {
                 kept.push_back(picture);
                 make_room(&mut kept, room, short());
                 KEPT.store(kept.len(), Relaxed);
-                SPAN.store(kept.back().zip(kept.front()).map_or(0, |(b, a)| b.ms - a.ms), Relaxed);
+                SPAN.store(
+                    kept.back()
+                        .zip(kept.front())
+                        .map_or(0, |(b, a)| b.ms - a.ms),
+                    Relaxed,
+                );
             }
             Told::End => {
                 FREE.lock().unwrap_or_else(|e| e.into_inner()).clear();
@@ -447,7 +510,13 @@ fn keep(from: &mpsc::Receiver<Told>) {
 /// A time of day (UTC), as the log's lines have it.
 fn clock(utc_ms: u64) -> String {
     let s = utc_ms / 1000;
-    format!("{:02}:{:02}:{:02}.{:03}", s / 3600 % 24, s / 60 % 60, s % 60, utc_ms % 1000)
+    format!(
+        "{:02}:{:02}:{:02}.{:03}",
+        s / 3600 % 24,
+        s / 60 % 60,
+        s % 60,
+        utc_ms % 1000
+    )
 }
 
 fn file_name(n: usize, p: &Picture) -> String {
@@ -482,7 +551,10 @@ pub(crate) fn note(what: impl FnOnce() -> String) {
 /// The notes of frames `from` to `to` and some around them, a line each.
 fn noted(notes: &VecDeque<(u64, u64, String)>, (from, to): (u64, u64)) -> String {
     let mut out = String::new();
-    for (frame, ms, what) in notes.iter().filter(|n| n.0 + AROUND >= from && n.0 <= to + AROUND) {
+    for (frame, ms, what) in notes
+        .iter()
+        .filter(|n| n.0 + AROUND >= from && n.0 <= to + AROUND)
+    {
         let _ = writeln!(out, "f{frame} {ms} {what}");
     }
     out
@@ -541,7 +613,14 @@ fn held(at: u64, len: usize, mut read: impl FnMut(u64, &mut [u8]) -> bool) -> St
 pub(crate) fn watch(list: usize, what: String, at: u64, len: u64) {
     const MOST: u64 = 4096;
     let len = len.min(MOST) as usize;
-    of_list(list, |l| l.watched.push(Watch { what, at, len, went: String::new() }));
+    of_list(list, |l| {
+        l.watched.push(Watch {
+            what,
+            at,
+            len,
+            went: String::new(),
+        })
+    });
 }
 
 /// The pyramid's picture in `hzb.bin`.
@@ -581,7 +660,13 @@ fn depth(format: i32, texel: &[u8]) -> Option<(usize, f32)> {
 
 /// The nearest and farthest (least and greatest) of each part of a picture of
 /// `width * height` texels of `format`.
-fn least_and_most(rows: &[u8], width: usize, height: usize, pitch: usize, format: i32) -> Option<Vec<f32>> {
+fn least_and_most(
+    rows: &[u8],
+    width: usize,
+    height: usize,
+    pitch: usize,
+    format: i32,
+) -> Option<Vec<f32>> {
     let (w, h) = HZB;
     let mut out = vec![f32::INFINITY; w * h];
     out.resize(2 * w * h, f32::NEG_INFINITY);
@@ -604,7 +689,8 @@ fn least_and_most(rows: &[u8], width: usize, height: usize, pitch: usize, format
     // (Parts a small level has no texel of.)
     for n in 0..w * h {
         if out[n] == f32::INFINITY {
-            let at = (n / w * height / h) * h / height.max(1) * w + (n % w * width / w) * w / width.max(1);
+            let at = (n / w * height / h) * h / height.max(1) * w
+                + (n % w * width / w) * w / width.max(1);
             (out[n], out[w * h + n]) = (out[at], out[w * h + at]);
         }
     }
@@ -630,13 +716,24 @@ fn images(went: &[Went]) -> (Vec<f32>, String) {
                 if image.back.Map(0, None, Some(&mut data)).is_err() {
                     continue;
                 }
-                let rows = std::slice::from_raw_parts(data.cast::<u8>().add(level.Offset as usize), len);
-                let found = least_and_most(rows, f.Width as usize, f.Height as usize, f.RowPitch as usize, f.Format.0);
+                let rows =
+                    std::slice::from_raw_parts(data.cast::<u8>().add(level.Offset as usize), len);
+                let found = least_and_most(
+                    rows,
+                    f.Width as usize,
+                    f.Height as usize,
+                    f.RowPitch as usize,
+                    f.Format.0,
+                );
                 image.back.Unmap(0, None);
                 found
             };
             let Some(found) = found else {
-                let _ = writeln!(text, "{what} {}x{} format {}: not read", f.Width, f.Height, f.Format.0);
+                let _ = writeln!(
+                    text,
+                    "{what} {}x{} format {}: not read",
+                    f.Width, f.Height, f.Format.0
+                );
                 continue;
             };
             let half = found.len() / 2;
@@ -650,7 +747,10 @@ fn images(went: &[Went]) -> (Vec<f32>, String) {
                 f.Format.0,
                 found[..half].iter().copied().fold(f32::INFINITY, f32::min),
                 mean(&found[..half]),
-                found[half..].iter().copied().fold(f32::NEG_INFINITY, f32::max),
+                found[half..]
+                    .iter()
+                    .copied()
+                    .fold(f32::NEG_INFINITY, f32::max),
                 mean(&found[half..]),
             );
             if floats.is_empty() {
@@ -667,13 +767,19 @@ enum Went {
     List(String, OfList),
 }
 
-static LISTS: Mutex<std::collections::BTreeMap<usize, OfList>> = Mutex::new(std::collections::BTreeMap::new());
+static LISTS: Mutex<std::collections::BTreeMap<usize, OfList>> =
+    Mutex::new(std::collections::BTreeMap::new());
 static WENT: Mutex<Vec<Went>> = Mutex::new(Vec::new());
 /// The names of host pipelines seen.
-static NAMES: Mutex<std::collections::BTreeMap<usize, String>> = Mutex::new(std::collections::BTreeMap::new());
+static NAMES: Mutex<std::collections::BTreeMap<usize, String>> =
+    Mutex::new(std::collections::BTreeMap::new());
 
 fn of_list(list: usize, f: impl FnOnce(&mut OfList)) {
-    f(LISTS.lock().unwrap_or_else(|e| e.into_inner()).entry(list).or_default());
+    f(LISTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(list)
+        .or_default());
 }
 
 /// The list gets an indirect execution.
@@ -709,18 +815,29 @@ pub(crate) fn in_list(list: usize, what: impl FnOnce() -> String) {
 /// The list is begun anew.
 pub(crate) fn reset(list: usize) {
     if recording() {
-        LISTS.lock().unwrap_or_else(|e| e.into_inner()).remove(&list);
+        LISTS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&list);
     }
 }
 
 /// The list goes to the card; `what` it is.
 pub(crate) fn list_goes(list: usize, what: impl FnOnce() -> String) {
     if recording() {
-        let mut of = LISTS.lock().unwrap_or_else(|e| e.into_inner()).remove(&list).unwrap_or_default();
+        let mut of = LISTS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&list)
+            .unwrap_or_default();
         for w in &mut of.watched {
-            w.went = held(w.at, w.len, |at, out| crate::host::read_into(at as *const u8, out));
+            w.went = held(w.at, w.len, |at, out| {
+                crate::host::read_into(at as *const u8, out)
+            });
         }
-        WENT.lock().unwrap_or_else(|e| e.into_inner()).push(Went::List(what(), of));
+        WENT.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(Went::List(what(), of));
     }
 }
 
@@ -728,13 +845,19 @@ pub(crate) fn list_goes(list: usize, what: impl FnOnce() -> String) {
 pub(crate) fn goes(what: impl FnOnce() -> String) {
     if recording() {
         let what = what();
-        WENT.lock().unwrap_or_else(|e| e.into_inner()).push(Went::Text(what));
+        WENT.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(Went::Text(what));
     }
 }
 
 /// The work a record of arguments asks for: groups, or vertex instances.
 fn work(kind: u32, record: &[u8]) -> u64 {
-    let word = |i: usize| record.get(i * 4..i * 4 + 4).map_or(0, |b| u64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]])));
+    let word = |i: usize| {
+        record.get(i * 4..i * 4 + 4).map_or(0, |b| {
+            u64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        })
+    };
     match kind {
         0 | 1 => word(0).saturating_mul(word(1)),
         _ => word(0).saturating_mul(word(1)).saturating_mul(word(2)),
@@ -781,18 +904,32 @@ fn said(went: &[Went], frame: u64, mut read: impl FnMut(u64, &mut [u8]) -> bool)
             let _ = writeln!(out, "  {text}");
         }
         for w in &of.watched {
-            let _ = writeln!(out, "  watch {} {:#x}+{:#x} {} then {}", w.what, w.at, w.len, w.went, held(w.at, w.len, &mut read));
+            let _ = writeln!(
+                out,
+                "  watch {} {:#x}+{:#x} {} then {}",
+                w.what,
+                w.at,
+                w.len,
+                w.went,
+                held(w.at, w.len, &mut read)
+            );
         }
         for (why, n) in &of.dropped {
             let _ = writeln!(out, "  left out {n}: {why}");
         }
         // By pipeline: executions, not read, empty, work, from, to.
-        let mut by: std::collections::BTreeMap<(usize, u32), (u32, u32, u32, u64, u64, u64)> = Default::default();
+        let mut by: std::collections::BTreeMap<(usize, u32), (u32, u32, u32, u64, u64, u64)> =
+            Default::default();
         for e in &of.execs {
             let mut bytes = vec![0u8; (e.stride * e.max.clamp(1, 64)) as usize];
             let there = read(e.arguments, &mut bytes);
-            let work = bytes.chunks(e.stride.max(4) as usize).map(|r| work(e.kind, r)).fold(0u64, u64::saturating_add);
-            let of = by.entry((e.pipeline, e.kind)).or_insert((0, 0, 0, 0, u64::MAX, 0));
+            let work = bytes
+                .chunks(e.stride.max(4) as usize)
+                .map(|r| work(e.kind, r))
+                .fold(0u64, u64::saturating_add);
+            let of = by
+                .entry((e.pipeline, e.kind))
+                .or_insert((0, 0, 0, 0, u64::MAX, 0));
             of.0 += 1;
             of.1 += u32::from(!there);
             of.2 += u32::from(there && work == 0);
@@ -802,7 +939,10 @@ fn said(went: &[Went], frame: u64, mut read: impl FnMut(u64, &mut [u8]) -> bool)
         }
         for ((pipeline, kind), (n, unread, empty, work, from, to)) in by {
             let name = names.get(&pipeline).map_or("?", String::as_str);
-            let _ = writeln!(out, "  indirect {kind} {n} unread {unread} empty {empty} work {work} at {from:#x}..{to:#x} {name}");
+            let _ = writeln!(
+                out,
+                "  indirect {kind} {n} unread {unread} empty {empty} work {work} at {from:#x}..{to:#x} {name}"
+            );
         }
     }
     out
@@ -828,7 +968,9 @@ pub(crate) fn culls(hash: &str) -> Option<&'static str> {
 
 /// A hash of bytes, for telling them apart.
 fn folded(bytes: &[u8]) -> u32 {
-    bytes.iter().fold(0x811c_9dc5, |h, &b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193))
+    bytes.iter().fold(0x811c_9dc5, |h, &b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    })
 }
 
 /// A table's first descriptors at `table`, and the constants they show, as
@@ -841,7 +983,9 @@ pub(crate) fn table(table: u64) -> String {
     }
     let mut out = format!("{:08x}", folded(&slots));
     for k in 0..SLOTS {
-        if let Some(crate::descriptor::View::Constant(at, size)) = crate::descriptor::view(table + k as u64 * 32) {
+        if let Some(crate::descriptor::View::Constant(at, size)) =
+            crate::descriptor::view(table + k as u64 * 32)
+        {
             let _ = write!(out, " c{k}={}", constants(at, size as usize));
         }
     }
@@ -859,7 +1003,11 @@ pub(crate) fn constants(at: u64, size: usize) -> String {
         .take(4)
         .map(|c| format!("{:08x}", u32::from_le_bytes([c[0], c[1], c[2], c[3]])))
         .collect();
-    format!("{at:#x}+{size:#x}:{:08x}({})", folded(&bytes), first.join("."))
+    format!(
+        "{at:#x}+{size:#x}:{:08x}({})",
+        folded(&bytes),
+        first.join(".")
+    )
 }
 
 /// The list of the frames: a line each.
@@ -870,7 +1018,9 @@ fn listed(kept: &VecDeque<Picture>, found: &[usize]) -> String {
     );
     let mut before: Option<&Picture> = None;
     for (n, (p, &flash)) in kept.iter().zip(found).enumerate() {
-        let causes = before.map_or([0; 4], |b| std::array::from_fn(|i| p.causes[i].saturating_sub(b.causes[i])));
+        let causes = before.map_or([0; 4], |b| {
+            std::array::from_fn(|i| p.causes[i].saturating_sub(b.causes[i]))
+        });
         let _ = writeln!(
             csv,
             "{},{},{},{},{},{},{flash},{:#x},{},{},{},{},{}",
@@ -893,11 +1043,21 @@ fn listed(kept: &VecDeque<Picture>, found: &[usize]) -> String {
 }
 
 fn folder(utc_ms: u64) -> Option<PathBuf> {
-    let base = std::env::var_os("VICTORY_REC_FOLDER").map(PathBuf::from).or_else(|| {
-        Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("revictory").join("captures"))
-    })?;
+    let base = std::env::var_os("VICTORY_REC_FOLDER")
+        .map(PathBuf::from)
+        .or_else(|| {
+            Some(
+                PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+                    .join("revictory")
+                    .join("captures"),
+            )
+        })?;
     // (Seconds since 1970: the folders' names sort by age.)
-    let folder = base.join(format!("rec-{}-{}", utc_ms / 1000, clock(utc_ms)[..8].replace(':', "")));
+    let folder = base.join(format!(
+        "rec-{}-{}",
+        utc_ms / 1000,
+        clock(utc_ms)[..8].replace(':', "")
+    ));
     std::fs::create_dir_all(&folder).ok()?;
     Some(folder)
 }
@@ -906,7 +1066,10 @@ fn folder(utc_ms: u64) -> Option<PathBuf> {
 /// all of it was saved.
 fn save(kept: VecDeque<Picture>) -> bool {
     let Some(first) = kept.front() else {
-        tracing::warn!(missed = MISSED.load(Relaxed), "frame recording: nothing was kept");
+        tracing::warn!(
+            missed = MISSED.load(Relaxed),
+            "frame recording: nothing was kept"
+        );
         return false;
     };
     let Some(folder) = folder(first.utc_ms) else {
@@ -935,7 +1098,13 @@ fn save(kept: VecDeque<Picture>) -> bool {
     }
     if kept.iter().any(|p| !p.pyramid.is_empty()) {
         let none = vec![0.0f32; 2 * HZB.0 * HZB.1];
-        let floats = kept.iter().flat_map(|p| if p.pyramid.is_empty() { &none } else { &p.pyramid });
+        let floats = kept.iter().flat_map(|p| {
+            if p.pyramid.is_empty() {
+                &none
+            } else {
+                &p.pyramid
+            }
+        });
         let bytes: Vec<u8> = floats.flat_map(|v| v.to_le_bytes()).collect();
         if let Err(e) = std::fs::write(folder.join("hzb.bin"), bytes) {
             tracing::warn!(error = %e, "frame recording: the depth pyramids were not saved");
@@ -946,7 +1115,9 @@ fn save(kept: VecDeque<Picture>) -> bool {
     std::thread::scope(|scope| {
         for _ in 0..3 {
             scope.spawn(|| {
-                use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_LOWEST};
+                use windows_sys::Win32::System::Threading::{
+                    GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_LOWEST,
+                };
                 // SAFETY: this thread's own priority.
                 unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST) };
                 loop {
@@ -1008,17 +1179,42 @@ mod tests {
 
     #[test]
     fn pictures_are_made_smaller_by_whole_steps() {
-        assert_eq!([step(3840, 1920), step(1920, 1920), step(5120, 1920), step(1280, 1920)], [2, 1, 3, 1]);
+        assert_eq!(
+            [
+                step(3840, 1920),
+                step(1920, 1920),
+                step(5120, 1920),
+                step(1280, 1920)
+            ],
+            [2, 1, 3, 1]
+        );
         // Four by two pixels, rows of 24 bytes; the last without its padding.
         let mut rows = vec![0u8; 24 + 16];
         for (n, at) in [0, 4, 24, 28].into_iter().enumerate() {
             rows[at..at + 4].copy_from_slice(&[n as u8 * 40, 8, 100, 255]);
         }
-        assert_eq!(shrink(&rows, 4, 2, 24, 2, Pixel::Rgba), (2, 1, vec![60, 8, 100, 0, 0, 0]));
-        assert_eq!(shrink(&rows, 4, 2, 24, 2, Pixel::Bgra), (2, 1, vec![100, 8, 60, 0, 0, 0]));
+        assert_eq!(
+            shrink(&rows, 4, 2, 24, 2, Pixel::Rgba),
+            (2, 1, vec![60, 8, 100, 0, 0, 0])
+        );
+        assert_eq!(
+            shrink(&rows, 4, 2, 24, 2, Pixel::Bgra),
+            (2, 1, vec![100, 8, 60, 0, 0, 0])
+        );
         let ten = (1023u32 | 512 << 10 | 4 << 20).to_le_bytes();
-        assert_eq!(shrink(&ten, 1, 1, 4, 1, Pixel::Rgb10), (1, 1, vec![255, 128, 1]));
-        assert_eq!([28, 87, 24, 10].map(pixel), [Some(Pixel::Rgba), Some(Pixel::Bgra), Some(Pixel::Rgb10), None]);
+        assert_eq!(
+            shrink(&ten, 1, 1, 4, 1, Pixel::Rgb10),
+            (1, 1, vec![255, 128, 1])
+        );
+        assert_eq!(
+            [28, 87, 24, 10].map(pixel),
+            [
+                Some(Pixel::Rgba),
+                Some(Pixel::Bgra),
+                Some(Pixel::Rgb10),
+                None
+            ]
+        );
     }
 
     #[test]
@@ -1027,7 +1223,12 @@ mod tests {
         let mut lit = plain.clone();
         lit[7] = [200.0, 100.0, 100.0];
         let find = |which: &[bool]| {
-            flashes(&which.iter().map(|&l| if l { lit.as_slice() } else { plain.as_slice() }).collect::<Vec<_>>())
+            flashes(
+                &which
+                    .iter()
+                    .map(|&l| if l { lit.as_slice() } else { plain.as_slice() })
+                    .collect::<Vec<_>>(),
+            )
         };
         assert_eq!(find(&[false, false, true, false, false]), [0, 0, 1, 0, 0]);
         assert_eq!(find(&[false, true, true, true, false]), [0, 1, 1, 1, 0]);
@@ -1037,8 +1238,13 @@ mod tests {
         assert_eq!(find(&[true]), [0]);
         assert!(find(&[]).is_empty());
         // The whole picture moving on steadily is none.
-        let moving: Vec<Vec<[f32; 3]>> = (0..6).map(|n| vec![[n as f32 * 20.0; 3]; ACROSS * DOWN]).collect();
-        assert_eq!(flashes(&moving.iter().map(Vec::as_slice).collect::<Vec<_>>()), [0; 6]);
+        let moving: Vec<Vec<[f32; 3]>> = (0..6)
+            .map(|n| vec![[n as f32 * 20.0; 3]; ACROSS * DOWN])
+            .collect();
+        assert_eq!(
+            flashes(&moving.iter().map(Vec::as_slice).collect::<Vec<_>>()),
+            [0; 6]
+        );
     }
 
     #[test]
@@ -1073,18 +1279,31 @@ mod tests {
         let csv = listed(&kept, &[0, 3, 0]);
         let lines: Vec<&str> = csv.lines().collect();
         assert_eq!(lines.len(), 4);
-        assert!(lines[2].starts_with("0001-f6.png,6,00:00:00.198,198,33,0,3,0x10,1,1,1,1,"), "{}", lines[2]);
+        assert!(
+            lines[2].starts_with("0001-f6.png,6,00:00:00.198,198,33,0,3,0x10,1,1,1,1,"),
+            "{}",
+            lines[2]
+        );
         // Two frames are missing between 6 and 9.
-        assert!(lines[3].starts_with("0002-f9.png,9,00:00:00.297,297,99,2,0,"), "{}", lines[3]);
+        assert!(
+            lines[3].starts_with("0002-f9.png,9,00:00:00.297,297,99,2,0,"),
+            "{}",
+            lines[3]
+        );
         let columns = |l: &str| l.split(',').count();
         assert!(lines.iter().all(|l| columns(l) == columns(lines[0])));
     }
 
     #[test]
     fn the_notes_of_the_frames_kept_are_saved() {
-        let notes: VecDeque<(u64, u64, String)> =
-            [1, 20, 25, 30, 60].into_iter().map(|f| (f, f * 33, format!("n{f}"))).collect();
-        assert_eq!(noted(&notes, (25, 28)), "f20 660 n20\nf25 825 n25\nf30 990 n30\n");
+        let notes: VecDeque<(u64, u64, String)> = [1, 20, 25, 30, 60]
+            .into_iter()
+            .map(|f| (f, f * 33, format!("n{f}")))
+            .collect();
+        assert_eq!(
+            noted(&notes, (25, 28)),
+            "f20 660 n20\nf25 825 n25\nf30 990 n30\n"
+        );
         assert_eq!(culls("55679a0547649d0b"), Some("tree"));
         assert_eq!(culls("0"), None);
         assert_ne!(folded(&[1, 2]), folded(&[2, 1]));
@@ -1092,28 +1311,49 @@ mod tests {
         assert_eq!(constants(0, 16), "0x0:not there");
         assert_eq!(table(0), "not there");
         let words = [1u32, 2, 3, 4, 5];
-        assert!(constants(words.as_ptr() as u64, 20).ends_with("(00000001.00000002.00000003.00000004)"));
+        assert!(
+            constants(words.as_ptr() as u64, 20).ends_with("(00000001.00000002.00000003.00000004)")
+        );
     }
 
     #[test]
     fn what_went_to_the_card_is_said_in_order() {
-        let memory: Vec<u8> = [3u32, 2, 1, 0, 5, 5].iter().flat_map(|w| w.to_le_bytes()).collect();
-        let read = |at: u64, out: &mut [u8]| match memory.get(at as usize..at as usize + out.len()) {
+        let memory: Vec<u8> = [3u32, 2, 1, 0, 5, 5]
+            .iter()
+            .flat_map(|w| w.to_le_bytes())
+            .collect();
+        let read = |at: u64, out: &mut [u8]| match memory.get(at as usize..at as usize + out.len())
+        {
             Some(bytes) => {
                 out.copy_from_slice(bytes);
                 true
             }
             None => false,
         };
-        let exec = |arguments, kind, stride| Exec { pipeline: 77, kind, stride, max: 1, arguments };
+        let exec = |arguments, kind, stride| Exec {
+            pipeline: 77,
+            kind,
+            stride,
+            max: 1,
+            arguments,
+        };
         let of = OfList {
             execs: vec![exec(0, 10, 12), exec(12, 10, 12), exec(4096, 10, 12)],
             texts: vec!["cull".into()],
             images: Vec::new(),
-            watched: vec![Watch { what: "in".into(), at: 0, len: 8, went: "w".into() }],
+            watched: vec![Watch {
+                what: "in".into(),
+                at: 0,
+                len: 8,
+                went: "w".into(),
+            }],
             dropped: [("no pipeline".to_owned(), 2)].into(),
         };
-        let went = [Went::Text("run 1".into()), Went::List("0x10".into(), of), Went::Text("up".into())];
+        let went = [
+            Went::Text("run 1".into()),
+            Went::List("0x10".into(), of),
+            Went::Text("up".into()),
+        ];
         assert_eq!(
             said(&went, 9, read),
             "== f9\nrun 1\nlist 0x10\n  cull\n  watch in 0x0+0x8 w then 58ea5264/0\n  left out 2: no pipeline\n  \
@@ -1146,7 +1386,10 @@ mod tests {
         let rows: Vec<u8> = floats.iter().flat_map(|v| v.to_le_bytes()).collect();
         let all = least_and_most(&rows, w, h, w * 4, 41).expect("a format known");
         assert_eq!(all.len(), 2 * 128 * 64);
-        assert_eq!((all[0], all[1], all[128 * 64], all[128 * 64 + 1]), (1.0, 0.25, 1.0, 7.0));
+        assert_eq!(
+            (all[0], all[1], all[128 * 64], all[128 * 64 + 1]),
+            (1.0, 0.25, 1.0, 7.0)
+        );
         assert_eq!(depth(54, &[0, 0x3c, 0, 0, 0, 0, 0, 0]), Some((2, 1.0)));
         assert_eq!(depth(54, &[0, 0xc0, 0, 0, 0, 0, 0, 0]), Some((2, -2.0)));
         assert!(least_and_most(&rows, w, h, w * 4, 28).is_none());
@@ -1158,13 +1401,20 @@ mod tests {
     #[test]
     #[ignore = "a measurement"]
     fn how_long_a_frame_takes() {
-        let rows: Vec<u8> = (0..3840usize * 2160).flat_map(|n| ((n * n / 977) as u32).to_le_bytes()).collect();
+        let rows: Vec<u8> = (0..3840usize * 2160)
+            .flat_map(|n| ((n * n / 977) as u32).to_le_bytes())
+            .collect();
         let began = std::time::Instant::now();
         let (w, h, rgb) = shrink(&rows, 3840, 2160, 3840 * 4, 2, Pixel::Rgba);
         let shrunk = began.elapsed();
         let _ = parts(&rgb, w, h);
         let compared = began.elapsed();
         let png = crate::capture::png(w as u32, h as u32, &rgb);
-        println!("shrunk {shrunk:?}, compared {:?}, png {:?} of {} bytes", compared - shrunk, began.elapsed() - compared, png.len());
+        println!(
+            "shrunk {shrunk:?}, compared {:?}, png {:?} of {} bytes",
+            compared - shrunk,
+            began.elapsed() - compared,
+            png.len()
+        );
     }
 }

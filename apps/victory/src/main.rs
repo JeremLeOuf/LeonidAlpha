@@ -274,7 +274,10 @@ fn main() -> Result<()> {
             warm,
         } => {
             // `VICTORY_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
-            if let Some(n) = std::env::var("VICTORY_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
+            if let Some(n) = std::env::var("VICTORY_VIEW_LIMIT")
+                .ok()
+                .and_then(|v| v.parse().ok())
+            {
                 victory_shader::emit::set_view_heap_limit(n);
             }
             let wave = translate::host_wave::select(
@@ -287,9 +290,23 @@ fn main() -> Result<()> {
             }
             translate::run(paths, validate, pipelines, list, jobs, wave)
         }
-        Command::Shaders { paths, jobs, list, progress } => translate::precompile(paths, jobs, list, progress),
+        Command::Shaders {
+            paths,
+            jobs,
+            list,
+            progress,
+        } => translate::precompile(paths, jobs, list, progress),
         #[cfg(windows)]
-        Command::Warm { jobs, limit, again, used, these, threads, check, progress } => {
+        Command::Warm {
+            jobs,
+            limit,
+            again,
+            used,
+            these,
+            threads,
+            check,
+            progress,
+        } => {
             if check {
                 warm::check_status()
             } else {
@@ -309,7 +326,13 @@ fn main() -> Result<()> {
         }
         #[cfg(all(windows, feature = "diagnostics"))]
         Command::Replay(options) => replay::run(options),
-        Command::RpfScan { archive, out, find, all, labels } => rpf_scan::run(&archive, &out, &find, all, labels),
+        Command::RpfScan {
+            archive,
+            out,
+            find,
+            all,
+            labels,
+        } => rpf_scan::run(&archive, &out, &find, all, labels),
         Command::Config => show_config(),
     }
 }

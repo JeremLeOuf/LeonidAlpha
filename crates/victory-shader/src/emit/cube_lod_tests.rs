@@ -148,7 +148,8 @@ fn compute_implicit_samples_take_the_level_from_the_quad() {
     const MIPS: u16 = 7;
     // Neighbouring lanes 4 texels apart in u and in v: level 2.
     let step = 4.0f32 / SIZE as f32;
-    let vop2 = |op: u32, vdst: u32, vsrc1: u32, src0: u32| op << 25 | vdst << 17 | vsrc1 << 9 | src0;
+    let vop2 =
+        |op: u32, vdst: u32, vsrc1: u32, src0: u32| op << 25 | vdst << 17 | vsrc1 << 9 | src0;
     let vop1 = |op: u32, vdst: u32, src0: u32| 0x7E00_0000 | vdst << 17 | op << 9 | src0;
     let mut words = vec![
         0xBE81_0380,
@@ -227,7 +228,9 @@ fn compute_implicit_samples_take_the_level_from_the_quad() {
         super::lower::TEST_CS_DERIVATIVES.set(None);
         let (shader, _) = built.unwrap();
         for (name, warp) in [("WARP", true), ("hardware", false)] {
-            let _one = super::valu_tests::ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+            let _one = super::valu_tests::ONE_AT_A_TIME
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             let Ok(host) = Host::new(warp) else {
                 eprintln!("no SM 6.6 {name} device; skipped");
                 continue;
@@ -247,7 +250,10 @@ fn compute_implicit_samples_take_the_level_from_the_quad() {
                     &root,
                     &pso,
                     &Dispatch {
-                        roots: vec![(0, Root::Constants(vec![0; shader.user_data_dwords() as usize]))],
+                        roots: vec![(
+                            0,
+                            Root::Constants(vec![0; shader.user_data_dwords() as usize]),
+                        )],
                         views: &[View::Mipped(SIZE as u32, MIPS, &texels), View::RawUav(8)],
                         samplers: &[sampler],
                         groups: [1, 1, 1],
@@ -258,7 +264,10 @@ fn compute_implicit_samples_take_the_level_from_the_quad() {
             for lane in 0..4 {
                 let got = [levels[lane], levels[4 + lane]];
                 let near = got.iter().zip(expected).all(|(g, e)| (g - e).abs() < 0.05);
-                assert!(near, "{name}, derivatives {on}, lane {lane}: {got:?}, not {expected:?}");
+                assert!(
+                    near,
+                    "{name}, derivatives {on}, lane {lane}: {got:?}, not {expected:?}"
+                );
             }
         }
     }

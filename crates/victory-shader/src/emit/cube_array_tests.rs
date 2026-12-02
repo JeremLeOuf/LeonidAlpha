@@ -53,7 +53,10 @@ fn vop3(name: &str, dst: u32, src: [u32; 3], abs: u32) -> Vec<u32> {
         (Encoding::Vop2, o) => 0x100 + o,
         (_, o) => o,
     };
-    vec![0xD400_0000 | o << 16 | abs << 8 | dst, src[2] << 18 | src[1] << 9 | src[0]]
+    vec![
+        0xD400_0000 | o << 16 | abs << 8 | dst,
+        src[2] << 18 | src[1] << 9 | src[0],
+    ]
 }
 
 /// A compute program of one lane that samples the cube array at each
@@ -179,7 +182,12 @@ fn run(native: &NativeProgram, cases: &[([f32; 3], f32)], kinds: Vec<(u32, u8)>)
     let built = super::lower::with_view_kinds(kinds, || build_compute_shader(native));
     let (shader, _) = built.unwrap();
     let texels: Vec<_> = (0..CUBES * 6)
-        .flat_map(|slice| std::iter::repeat_n([(slice % 6 + 10 * (slice / 6)) as f32; 4], (SIZE * SIZE) as usize))
+        .flat_map(|slice| {
+            std::iter::repeat_n(
+                [(slice % 6 + 10 * (slice / 6)) as f32; 4],
+                (SIZE * SIZE) as usize,
+            )
+        })
         .collect();
     let sampler = D3D12_SAMPLER_DESC {
         Filter: D3D12_FILTER_MIN_MAG_MIP_POINT,
@@ -195,7 +203,9 @@ fn run(native: &NativeProgram, cases: &[([f32; 3], f32)], kinds: Vec<(u32, u8)>)
         .map(|&(d, s)| (cube_face(d) + 10 * (s.round_ties_even() as u32).min(CUBES - 1)) as f32)
         .collect();
     for (name, warp) in [("WARP", true), ("hardware", false)] {
-        let _one = super::valu_tests::ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        let _one = super::valu_tests::ONE_AT_A_TIME
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let Ok(host) = Host::new(warp) else {
             eprintln!("no SM 6.6 {name} device; skipped");
             continue;
@@ -206,14 +216,24 @@ fn run(native: &NativeProgram, cases: &[([f32; 3], f32)], kinds: Vec<(u32, u8)>)
                 &root,
                 &pso,
                 &Dispatch {
-                    roots: vec![(0, Root::Constants(vec![0; shader.user_data_dwords() as usize]))],
-                    views: &[View::CubeArray(SIZE, CUBES, &texels), View::RawUav(cases.len() as u32 + 1)],
+                    roots: vec![(
+                        0,
+                        Root::Constants(vec![0; shader.user_data_dwords() as usize]),
+                    )],
+                    views: &[
+                        View::CubeArray(SIZE, CUBES, &texels),
+                        View::RawUav(cases.len() as u32 + 1),
+                    ],
                     samplers: &[sampler],
                     groups: [1, 1, 1],
                 },
             )
             .unwrap();
-        let got: Vec<_> = out[0][..cases.len()].iter().copied().map(f32::from_bits).collect();
+        let got: Vec<_> = out[0][..cases.len()]
+            .iter()
+            .copied()
+            .map(f32::from_bits)
+            .collect();
         assert_eq!(got, expected, "{name}");
         assert_eq!(out[0][cases.len()], CUBES, "{name}: the count of cubes");
     }
@@ -231,7 +251,11 @@ fn cube_array_samples_read_the_face_and_cube_the_code_names() {
 fn a_noted_cube_array_is_one_without_the_cube_instructions() {
     let cases = cases();
     // The SRV's `s_load_dwordx8` is the third instruction, at byte 8.
-    run(&program(&cases, false), &cases, vec![(8, crate::native::KIND_TEXTURE_CUBE_ARRAY)]);
+    run(
+        &program(&cases, false),
+        &cases,
+        vec![(8, crate::native::KIND_TEXTURE_CUBE_ARRAY)],
+    );
 }
 
 /// A note of another kind (a 2D array) keeps a 2D-array access one, whatever
@@ -241,6 +265,8 @@ fn a_noted_2d_array_stays_one() {
     let native = program(&cases(), true);
     let built = super::lower::with_view_kinds(vec![(8, 7)], || build_compute_shader(&native));
     let (shader, _) = built.unwrap();
-    let cube_kind = super::lower::with_view_kinds(Vec::new(), || build_compute_shader(&native)).unwrap().0;
+    let cube_kind = super::lower::with_view_kinds(Vec::new(), || build_compute_shader(&native))
+        .unwrap()
+        .0;
     assert_ne!(shader.dxil, cube_kind.dxil, "the note changes nothing");
 }

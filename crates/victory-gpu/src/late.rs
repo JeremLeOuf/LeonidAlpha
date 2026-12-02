@@ -59,7 +59,10 @@ pub(crate) enum Missing {
     Fewer,
     /// None is there: let go to be made again, let go by the sweep that long
     /// ago (ms) if it was, or neither.
-    None { again: bool, gone: Option<u64> },
+    None {
+        again: bool,
+        gone: Option<u64>,
+    },
     Other,
 }
 
@@ -107,7 +110,8 @@ pub(crate) fn texture_gone(texture: usize) {
 /// of those let go, the writes whose copy had the level.
 static MISSING: [[AtomicU64; 3]; 9] = [const { [const { AtomicU64::new(0) }; 3] }; 9];
 /// The textures of each class since the last line.
-static MISSING_TEXTURES: LazyLock<Mutex<[HashSet<(u64, u32)>; 9]>> = LazyLock::new(Default::default);
+static MISSING_TEXTURES: LazyLock<Mutex<[HashSet<(u64, u32)>; 9]>> =
+    LazyLock::new(Default::default);
 
 /// A slot was written with a view of the texture at `address` from level
 /// `first` (`bytes` of title memory), and the card had no copy of that.
@@ -139,7 +143,10 @@ impl Stamps {
 
     fn put(&self, page: u64, (frame, ms): (u64, u64)) {
         let tag = (page >> 21) & TAG.1;
-        self.0[page as usize % SLOTS].store(VALID | tag << TAG.0 | (frame & FRAME.1) << FRAME.0 | (ms & MS), Relaxed);
+        self.0[page as usize % SLOTS].store(
+            VALID | tag << TAG.0 | (frame & FRAME.1) << FRAME.0 | (ms & MS),
+            Relaxed,
+        );
     }
 
     /// The stamp of `page` (the frame, the ms).
@@ -160,7 +167,10 @@ const K4: u64 = 4 << 10;
 const K64: u64 = 64 << 10;
 
 fn now() -> (u64, u64) {
-    (crate::frame::current() & FRAME.1, crate::host::now_ms() & MS)
+    (
+        crate::frame::current() & FRAME.1,
+        crate::host::now_ms() & MS,
+    )
 }
 
 /// Reads that landed, until a second has gone by: when, where, how much.
@@ -177,7 +187,12 @@ pub fn landed(at: usize, len: usize) {
     let (start, end) = (at as u64, (at + len) as u64);
     for (page, others) in crate::inplace::shown_elsewhere_up_to(at, at + len, usize::MAX) {
         let (from, to) = ((page as u64).max(start), (page as u64 + K64).min(end));
-        pieces.extend(others.into_iter().filter(|_| from < to).map(|other| (other as u64 + (from - page as u64), to - from)));
+        pieces.extend(
+            others
+                .into_iter()
+                .filter(|_| from < to)
+                .map(|other| (other as u64 + (from - page as u64), to - from)),
+        );
     }
     let when = now();
     // Runs: a read's pages lie side by side at the other address too, as a
@@ -217,7 +232,11 @@ fn stamp(stamps: &Stamps, at: u64, len: u64, page: u64, when: (u64, u64)) {
 /// The latest of two stamps of one run (22 bits of ms go around in 70
 /// minutes: the later one is at most half of that ahead).
 fn later(a: (u64, u64), b: (u64, u64)) -> (u64, u64) {
-    if b.1.wrapping_sub(a.1) & MS < MS / 2 { b } else { a }
+    if b.1.wrapping_sub(a.1) & MS < MS / 2 {
+        b
+    } else {
+        a
+    }
 }
 
 /// When the bytes `[from, to)` were all there: the stamp, whether a page's
@@ -293,26 +312,43 @@ fn bucket(frames: u64) -> usize {
 /// A slot is written with a view of the texture at `address` from level
 /// `first` on; `bytes(level)` what it is read from from that level on, `mips`
 /// how many levels it has.
-pub(crate) fn viewed(address: u64, desc: &[u32; 14], first: u32, bytes: impl Fn(u32) -> Option<u64>) {
+pub(crate) fn viewed(
+    address: u64,
+    desc: &[u32; 14],
+    first: u32,
+    bytes: impl Fn(u32) -> Option<u64>,
+) {
     if address == 0 || !on() {
         return;
     }
-    let Some((what, from, end)) = shows_new(address, desc, first, bytes) else { return };
+    let Some((what, from, end)) = shows_new(address, desc, first, bytes) else {
+        return;
+    };
     let there = crate::texture::mapped_bytes(from as *const u8, (end - from) as usize);
     measure(&LEADS[what as usize], from, end, there >= end - from, now());
 }
 
 /// What such a view shows that none before it did, and where that lies.
-fn shows_new(address: u64, desc: &[u32; 14], first: u32, bytes: impl Fn(u32) -> Option<u64>) -> Option<(What, u64, u64)> {
+fn shows_new(
+    address: u64,
+    desc: &[u32; 14],
+    first: u32,
+    bytes: impl Fn(u32) -> Option<u64>,
+) -> Option<(What, u64, u64)> {
     let held = bytes(first).filter(|&b| b > 0)?;
     let end = address + held;
     // (The last page: the largest level's, the one that lands last as a rule.)
     let last = (end - 1) / K4;
     let packed = |s: Option<(u64, u64)>| s.map_or(0, |(f, m)| f << 22 | m | 1 << 63);
     let of = hash(
-        [address, u64::from(first), packed(LANDED.get(last)), packed(MAPPED.get(last * K4 / K64))]
-            .into_iter()
-            .chain(desc[4..10].iter().map(|&w| u64::from(w))),
+        [
+            address,
+            u64::from(first),
+            packed(LANDED.get(last)),
+            packed(MAPPED.get(last * K4 / K64)),
+        ]
+        .into_iter()
+        .chain(desc[4..10].iter().map(|&w| u64::from(w))),
     );
     let asked = &ASKED[(of >> 40) as usize % ASKED.len()];
     if asked.swap(of, Relaxed) == of {
@@ -372,7 +408,12 @@ fn measure(c: &Leads, from: u64, end: u64, there: bool, now: (u64, u64)) {
 static AFTER: [[AtomicU64; 2]; 5] = [const { [const { AtomicU64::new(0) }; 2] }; 5];
 
 /// Which of [`AFTER`]'s classes a read that landed at `ms` is of.
-fn after(ms: u64, viewed: Option<(u64, u64)>, (covered, known): (bool, bool), streamed: bool) -> usize {
+fn after(
+    ms: u64,
+    viewed: Option<(u64, u64)>,
+    (covered, known): (bool, bool),
+    streamed: bool,
+) -> usize {
     match viewed {
         Some((_, at)) if at.wrapping_sub(ms) & MS < MS / 2 => 0,
         _ if covered => 1,
@@ -391,7 +432,11 @@ pub(crate) fn tick() {
     let (_, ms) = now();
     let due: Vec<(u64, u64, u32)> = {
         let mut waiting = lock(&WAITING);
-        let old = waiting.iter().take(2048).take_while(|w| ms.wrapping_sub(w.0) & MS >= 1_000).count();
+        let old = waiting
+            .iter()
+            .take(2048)
+            .take_while(|w| ms.wrapping_sub(w.0) & MS >= 1_000)
+            .count();
         waiting.drain(..old).collect()
     };
     for (landed, at, len) in due {
@@ -413,7 +458,11 @@ pub(crate) fn lines() -> Vec<String> {
     static LAST: AtomicU64 = AtomicU64::new(0);
     let t = crate::host::now_ms();
     let last = LAST.swap(t, Relaxed);
-    let seconds = if last == 0 { 0.0 } else { t.saturating_sub(last) as f64 / 1000.0 };
+    let seconds = if last == 0 {
+        0.0
+    } else {
+        t.saturating_sub(last) as f64 / 1000.0
+    };
     let textures = std::mem::take(&mut *lock(&MISSING_TEXTURES));
     let take = |n: &AtomicU64| n.swap(0, Relaxed);
     let missing: Vec<String> = CLASSES
@@ -422,8 +471,16 @@ pub(crate) fn lines() -> Vec<String> {
         .zip(&textures)
         .map(|((name, c), textures)| {
             let [n, bytes, had] = c.each_ref().map(take);
-            let had = if had > 0 { format!(", {had} of them with the level") } else { String::new() };
-            format!("{name}: {n} ({} MB, {} textures{had})", bytes >> 20, textures.len())
+            let had = if had > 0 {
+                format!(", {had} of them with the level")
+            } else {
+                String::new()
+            };
+            format!(
+                "{name}: {n} ({} MB, {} textures{had})",
+                bytes >> 20,
+                textures.len()
+            )
         })
         .collect();
     let leads: Vec<String> = ["textures new to the count", "larger levels", "levels that landed again"]
@@ -482,11 +539,43 @@ mod tests {
 
     #[test]
     fn a_missing_copy_is_told_by_what_became_of_it() {
-        let gone = |ms| Missing::None { again: false, gone: Some(ms) }.class();
-        assert_eq!([gone(0), gone(999), gone(1_000), gone(9_999), gone(10_000), gone(59_999), gone(60_000)], [0, 0, 1, 1, 2, 2, 3]);
+        let gone = |ms| {
+            Missing::None {
+                again: false,
+                gone: Some(ms),
+            }
+            .class()
+        };
+        assert_eq!(
+            [
+                gone(0),
+                gone(999),
+                gone(1_000),
+                gone(9_999),
+                gone(10_000),
+                gone(59_999),
+                gone(60_000)
+            ],
+            [0, 0, 1, 1, 2, 2, 3]
+        );
         assert_eq!(Missing::Fewer.class(), 4);
-        assert_eq!(Missing::None { again: true, gone: Some(3) }.class(), 5, "on its way wins");
-        assert_eq!(Missing::None { again: false, gone: None }.class(), 6);
+        assert_eq!(
+            Missing::None {
+                again: true,
+                gone: Some(3)
+            }
+            .class(),
+            5,
+            "on its way wins"
+        );
+        assert_eq!(
+            Missing::None {
+                again: false,
+                gone: None
+            }
+            .class(),
+            6
+        );
         assert_eq!((Missing::Unnamed.class(), Missing::Other.class()), (7, 8));
         // (An address no texture has; nothing is kept with the counts off.)
         if !on() {
@@ -511,7 +600,10 @@ mod tests {
         assert_eq!(later((1, 10), (2, 11)), (2, 11));
         assert_eq!(later((2, 11), (1, 10)), (2, 11));
         assert_eq!(later((2, MS), (3, 1)), (3, 1), "around the end");
-        assert_eq!([0, 1, 2, 3, 4, 7, 8, 900].map(bucket), [0, 1, 2, 2, 3, 3, 4, 4]);
+        assert_eq!(
+            [0, 1, 2, 3, 4, 7, 8, 900].map(bucket),
+            [0, 1, 2, 2, 3, 3, 4, 4]
+        );
     }
 
     #[test]
@@ -520,14 +612,30 @@ mod tests {
         let at = 0x6100_0000_0000u64;
         assert_eq!(ready(at, at + K64), None);
         stamp(&MAPPED, at, K64, K64, (10, 1_000));
-        assert_eq!(ready(at, at + K64), Some(((10, 1_000), true)), "by the mapping alone");
+        assert_eq!(
+            ready(at, at + K64),
+            Some(((10, 1_000), true)),
+            "by the mapping alone"
+        );
         stamp(&LANDED, at, K64, K4, (12, 1_050));
         assert_eq!(ready(at, at + K64), Some(((12, 1_050), false)));
         stamp(&LANDED, at + 3 * K4, 1, K4, (13, 1_060));
-        assert_eq!(ready(at, at + K64), Some(((13, 1_060), false)), "one page later than the others");
-        assert_eq!(ready(at, at + 3 * K4), Some(((12, 1_050), false)), "which another range has not");
+        assert_eq!(
+            ready(at, at + K64),
+            Some(((13, 1_060), false)),
+            "one page later than the others"
+        );
+        assert_eq!(
+            ready(at, at + 3 * K4),
+            Some(((12, 1_050), false)),
+            "which another range has not"
+        );
         stamp(&MAPPED, at, K64, K64, (15, 1_090));
-        assert_eq!(ready(at, at + K64), Some(((15, 1_090), true)), "mapped after it landed");
+        assert_eq!(
+            ready(at, at + K64),
+            Some(((15, 1_090), true)),
+            "mapped after it landed"
+        );
         // A long range: its last page counts, and a page nothing told of.
         stamp(&LANDED, at + K64, 100 * K64, K4, (20, 2_000));
         stamp(&LANDED, at + 101 * K64 - K4, K4, K4, (21, 2_010));
@@ -548,7 +656,11 @@ mod tests {
         measure(&c, at, at + K64, true, (50, 5_000));
         assert_eq!((since(2), since(8), since(9), since(10)), (1, K64, K64, 50));
         measure(&c, at, at + K64, true, (48, 4_960));
-        assert_eq!((since(1), since(8), since(9)), (1, 2 * K64, K64), "one frame is not two");
+        assert_eq!(
+            (since(1), since(8), since(9)),
+            (1, 2 * K64, K64),
+            "one frame is not two"
+        );
         assert_eq!(VIEWED.get(at / K4), Some((48, 4_960)));
         // What a read a second old was: viewed after it landed, or before.
         assert_eq!(after(4_950, VIEWED.get(at / K4), (true, true), true), 0);
@@ -569,22 +681,44 @@ mod tests {
         assert_eq!(step(2), None, "the same");
         assert_eq!(step(1), Some((What::Larger, at + K4, at + 4 * K4)));
         assert_eq!(step(2), None, "smaller");
-        assert_eq!(step(0), Some((What::Larger, at + 4 * K4, at + K64)), "one level more");
-        assert_eq!((step(1), step(0)), (None, None), "seen before, and nothing landed since");
+        assert_eq!(
+            step(0),
+            Some((What::Larger, at + 4 * K4, at + K64)),
+            "one level more"
+        );
+        assert_eq!(
+            (step(1), step(0)),
+            (None, None),
+            "seen before, and nothing landed since"
+        );
         stamp(&LANDED, at + 4 * K4, 12 * K4, K4, (2, 70));
-        assert_eq!(step(0), None, "nothing was told of it before: not known to be another");
+        assert_eq!(
+            step(0),
+            None,
+            "nothing was told of it before: not known to be another"
+        );
         stamp(&LANDED, at + 4 * K4, 12 * K4, K4, (3, 77));
-        assert_eq!(step(0), Some((What::Again, at + 4 * K4, at + K64)), "landed again");
+        assert_eq!(
+            step(0),
+            Some((What::Again, at + 4 * K4, at + K64)),
+            "landed again"
+        );
         assert_eq!(step(0), None);
         // Another description at the address is another texture; the filler
         // is no part of one.
         let mut other = desc;
         other[4] = 128;
-        assert_eq!(shows_new(at, &other, 2, bytes), Some((What::New, at, at + K4)));
+        assert_eq!(
+            shows_new(at, &other, 2, bytes),
+            Some((What::New, at, at + K4))
+        );
         other = desc;
         (other[1], other[13]) = (7, 9);
         stamp(&LANDED, at + 4 * K4, 12 * K4, K4, (4, 90));
-        assert_eq!(shows_new(at, &other, 0, bytes), Some((What::Again, at + 4 * K4, at + K64)));
+        assert_eq!(
+            shows_new(at, &other, 0, bytes),
+            Some((What::Again, at + 4 * K4, at + K64))
+        );
     }
 
     /// What a landing at the CPU's address does to what is viewed elsewhere is
@@ -596,8 +730,17 @@ mod tests {
         }
         let at = 0x6400_3000_0000usize;
         landed(at + 0x1800, 0x1000);
-        assert!(LANDED.get((at as u64 + 0x1000) / K4).is_some() && LANDED.get((at as u64 + 0x2000) / K4).is_some());
-        assert!(LANDED.get(at as u64 / K4).is_none() && LANDED.get((at as u64 + 0x3000) / K4).is_none());
-        assert!(lock(&WAITING).iter().any(|w| (w.1, w.2) == (at as u64 + 0x1800, 0x1000)));
+        assert!(
+            LANDED.get((at as u64 + 0x1000) / K4).is_some()
+                && LANDED.get((at as u64 + 0x2000) / K4).is_some()
+        );
+        assert!(
+            LANDED.get(at as u64 / K4).is_none() && LANDED.get((at as u64 + 0x3000) / K4).is_none()
+        );
+        assert!(
+            lock(&WAITING)
+                .iter()
+                .any(|w| (w.1, w.2) == (at as u64 + 0x1800, 0x1000))
+        );
     }
 }

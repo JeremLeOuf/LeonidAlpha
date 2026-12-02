@@ -2974,7 +2974,9 @@ fn cases() -> Vec<Case> {
             label: format!("v_writelane_b32 lane {lane} (select {})", lane_code - K0),
             body: e64("v_writelane_b32", 0, &[data, lane_code], Mods::default()),
             inputs: (0..LANES).map(|i| [0, 0, 0, old(i)]).collect(),
-            want: Box::new(move |all, i, _| vec![Want::Bits(if i % 32 == lane { value } else { all[i][3] })]),
+            want: Box::new(move |all, i, _| {
+                vec![Want::Bits(if i % 32 == lane { value } else { all[i][3] })]
+            }),
             lanes: false,
             exec_free: true,
             group: LANES,
@@ -2990,7 +2992,9 @@ fn cases() -> Vec<Case> {
         c.push(Case {
             label: format!("v_readlane_b32 lane {lane} (select {})", lane_code - K0),
             body,
-            inputs: (0..LANES).map(|i| [0x1000_0000 | i as u32, 0, 0, old(i)]).collect(),
+            inputs: (0..LANES)
+                .map(|i| [0x1000_0000 | i as u32, 0, 0, old(i)])
+                .collect(),
             want: Box::new(move |all, i, _| vec![Want::Bits(all[i - i % 32 + lane][0])]),
             lanes: false,
             exec_free: false,
@@ -3634,22 +3638,46 @@ fn legacy_products_test_the_factors_each_form_asks() {
         lower::TEST_LEGACY_MUL.set(None);
         let lowered = lowered.unwrap_or_else(|e| panic!("{form:?}: {e}"));
         assert_eq!(lowered.zero_tests, tests, "{form:?}, rdna {rdna}");
-        assert_eq!(super::bitcode::opt::LEGACY_DROPPED.get(), dropped, "{form:?}, rdna {rdna}");
+        assert_eq!(
+            super::bitcode::opt::LEGACY_DROPPED.get(),
+            dropped,
+            "{form:?}, rdna {rdna}"
+        );
     }
     // On the device: lanes whose v1 is 0 get 0 + 0 (the reciprocal's
     // infinity times v2 = 0 is 0, as on the console).
     let zeros = |x: [u32; 4], _| {
         let (a, b) = (f32::from_bits(x[0]), f32::from_bits(x[1]));
-        let r = if a == 0.0 && b == 0.0 { 0.0 } else { legacy_mul(1.0 / a, b) + legacy_mul(a, b) };
-        vec![Want::F32 { bits: r.to_bits(), ulp: 2, zs: true }]
+        let r = if a == 0.0 && b == 0.0 {
+            0.0
+        } else {
+            legacy_mul(1.0 / a, b) + legacy_mul(a, b)
+        };
+        vec![Want::F32 {
+            bits: r.to_bits(),
+            ulp: 2,
+            zs: true,
+        }]
     };
-    let inputs: Vec<[u32; 4]> = [(0.0f32, 0.0f32), (0.0, 2.0), (2.0, 0.0), (4.0, 3.0), (-0.0, 0.0), (0.5, -1.0)]
-        .iter()
-        .map(|&(a, b)| [a.to_bits(), b.to_bits(), 0, 0])
-        .collect();
+    let inputs: Vec<[u32; 4]> = [
+        (0.0f32, 0.0f32),
+        (0.0, 2.0),
+        (2.0, 0.0),
+        (4.0, 3.0),
+        (-0.0, 0.0),
+        (0.5, -1.0),
+    ]
+    .iter()
+    .map(|&(a, b)| [a.to_bits(), b.to_bits(), 0, 0])
+    .collect();
     let mut failures = Vec::new();
     for form in [LegacyMul::Exact, LegacyMul::Or, LegacyMul::Data] {
-        let c = case(format!("legacy pair {form:?}"), body.clone(), inputs.clone(), zeros);
+        let c = case(
+            format!("legacy pair {form:?}"),
+            body.clone(),
+            inputs.clone(),
+            zeros,
+        );
         lower::TEST_LEGACY_MUL.set(Some(form));
         failures.extend(run(vec![c]));
         lower::TEST_LEGACY_MUL.set(None);

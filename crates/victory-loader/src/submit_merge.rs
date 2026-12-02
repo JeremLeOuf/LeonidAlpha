@@ -66,15 +66,18 @@ pub struct Layout {
 pub const TITLE: Layout = Layout {
     window_at: 0x248_2101,
     window: &[
-        0x40, 0x80, 0xff, 0x01, 0x77, 0x2d, 0x41, 0x8a, 0x44, 0x24, 0x28, 0x45, 0x85, 0xed, 0xb2, 0x01, 0x4c, 0x89, 0xe1, 0x41,
-        0x0f, 0x95, 0xc0, 0x44, 0x84, 0xc0, 0x75, 0x20, 0x40, 0x84, 0xff, 0x74, 0x3c, 0x45, 0x85, 0xed, 0x0f, 0x95, 0xc3, 0x48,
-        0x39, 0xf5, 0x41, 0x0f, 0x94, 0xc6, 0x44, 0x20, 0xf3, 0xeb, 0x75, 0x45, 0x85, 0xed, 0x48, 0x89, 0xe9, 0x0f, 0x95, 0xc2,
-        0x31, 0xc0, 0x45, 0x85, 0xed, 0x0f, 0xb6, 0xd2, 0x48, 0x89, 0xcd, 0x0f, 0x95, 0xc0, 0x48, 0x39, 0xf1, 0x41, 0x0f, 0x94,
-        0xc6, 0x0f, 0x45, 0xc2, 0x84, 0xc0, 0x75, 0x64, 0xe9, 0xb0, 0x00, 0x00, 0x00, 0x49, 0x8b, 0x4c, 0x24, 0x08, 0x44, 0x89,
-        0xea, 0x41, 0xff, 0xc5, 0x31, 0xdb, 0x41, 0x81, 0xfd, 0x00, 0x01, 0x00, 0x00, 0x0f, 0x93, 0xc3, 0x48, 0x89, 0x8c, 0xd4,
-        0x90, 0x01, 0x00, 0x00, 0x49, 0x8b, 0x4c, 0x24, 0x18, 0x48, 0x89, 0x8c, 0xd4, 0x90, 0x09, 0x00, 0x00, 0x49, 0x8b, 0x4c,
-        0x24, 0x10, 0x48, 0x89, 0x8c, 0xd4, 0x90, 0x11, 0x00, 0x00, 0x31, 0xc9, 0x45, 0x85, 0xed, 0x0f, 0x95, 0xc1, 0x48, 0x39,
-        0xf5, 0x41, 0x0f, 0x94, 0xc6, 0x0f, 0x44, 0xd9, 0x84, 0xc0, 0x74, 0x0c, 0x8a, 0x54, 0x24, 0x37, 0x4c, 0x89, 0xf9, 0xe8,
+        0x40, 0x80, 0xff, 0x01, 0x77, 0x2d, 0x41, 0x8a, 0x44, 0x24, 0x28, 0x45, 0x85, 0xed, 0xb2,
+        0x01, 0x4c, 0x89, 0xe1, 0x41, 0x0f, 0x95, 0xc0, 0x44, 0x84, 0xc0, 0x75, 0x20, 0x40, 0x84,
+        0xff, 0x74, 0x3c, 0x45, 0x85, 0xed, 0x0f, 0x95, 0xc3, 0x48, 0x39, 0xf5, 0x41, 0x0f, 0x94,
+        0xc6, 0x44, 0x20, 0xf3, 0xeb, 0x75, 0x45, 0x85, 0xed, 0x48, 0x89, 0xe9, 0x0f, 0x95, 0xc2,
+        0x31, 0xc0, 0x45, 0x85, 0xed, 0x0f, 0xb6, 0xd2, 0x48, 0x89, 0xcd, 0x0f, 0x95, 0xc0, 0x48,
+        0x39, 0xf1, 0x41, 0x0f, 0x94, 0xc6, 0x0f, 0x45, 0xc2, 0x84, 0xc0, 0x75, 0x64, 0xe9, 0xb0,
+        0x00, 0x00, 0x00, 0x49, 0x8b, 0x4c, 0x24, 0x08, 0x44, 0x89, 0xea, 0x41, 0xff, 0xc5, 0x31,
+        0xdb, 0x41, 0x81, 0xfd, 0x00, 0x01, 0x00, 0x00, 0x0f, 0x93, 0xc3, 0x48, 0x89, 0x8c, 0xd4,
+        0x90, 0x01, 0x00, 0x00, 0x49, 0x8b, 0x4c, 0x24, 0x18, 0x48, 0x89, 0x8c, 0xd4, 0x90, 0x09,
+        0x00, 0x00, 0x49, 0x8b, 0x4c, 0x24, 0x10, 0x48, 0x89, 0x8c, 0xd4, 0x90, 0x11, 0x00, 0x00,
+        0x31, 0xc9, 0x45, 0x85, 0xed, 0x0f, 0x95, 0xc1, 0x48, 0x39, 0xf5, 0x41, 0x0f, 0x94, 0xc6,
+        0x0f, 0x44, 0xd9, 0x84, 0xc0, 0x74, 0x0c, 0x8a, 0x54, 0x24, 0x37, 0x4c, 0x89, 0xf9, 0xe8,
         0xa7, 0x04, 0x00, 0x00,
     ],
     site: 0x1a,
@@ -85,8 +88,8 @@ pub const TITLE: Layout = Layout {
     // lea r8, [rdx + rax*8].
     solo_at: 0x248_2660,
     solo_head: &[
-        0x48, 0x83, 0xec, 0x28, 0x0f, 0xb6, 0xc2, 0x48, 0x8d, 0x15, 0x92, 0x4c, 0x16, 0x05, 0x4c, 0x8b, 0x0d, 0x13, 0xe8, 0x15,
-        0x05, 0x4c, 0x8d, 0x04, 0xc2,
+        0x48, 0x83, 0xec, 0x28, 0x0f, 0xb6, 0xc2, 0x48, 0x8d, 0x15, 0x92, 0x4c, 0x16, 0x05, 0x4c,
+        0x8b, 0x0d, 0x13, 0xe8, 0x15, 0x05, 0x4c, 0x8d, 0x04, 0xc2,
     ],
     lists: 0x75e_7300,
     queues: 5,
@@ -139,7 +142,14 @@ fn rel(end: usize, to: usize) -> Option<[u8; 4]> {
 /// Our code at `stub` (absolute addresses: `flush`, `add`, `rest` in the
 /// title, the flush lists at `lists`). It ends with 24 bytes of data: the
 /// told-after object that does nothing (its vtable's first slot a `ret`).
-fn stub_code(stub: usize, flush: usize, add: usize, rest: usize, lists: usize, queues: u8) -> Option<Vec<u8>> {
+fn stub_code(
+    stub: usize,
+    flush: usize,
+    add: usize,
+    rest: usize,
+    lists: usize,
+    queues: u8,
+) -> Option<Vec<u8>> {
     let mut c: Vec<u8> = Vec::new();
     // Local forward branches (rel8), patched once their target is known.
     let mut to_orig: Vec<usize> = Vec::new();
@@ -233,7 +243,12 @@ pub unsafe fn apply(base: usize, size: usize, layout: &Layout) -> Patched {
         return Patched::Failed("the layout's site is not the flag test");
     }
     // SAFETY: as the caller says.
-    match unsafe { (matches(base, size, layout.window_at, layout.window), matches(base, size, layout.solo_at, layout.solo_head)) } {
+    match unsafe {
+        (
+            matches(base, size, layout.window_at, layout.window),
+            matches(base, size, layout.solo_at, layout.solo_head),
+        )
+    } {
         (Err(why), _) | (_, Err(why)) => return Patched::Failed(why),
         (Ok(true), Ok(true)) => {}
         _ => return Patched::Differs,
@@ -242,9 +257,14 @@ pub unsafe fn apply(base: usize, size: usize, layout: &Layout) -> Patched {
     let Some(stub) = crate::console_insn::near(at) else {
         return Patched::Failed("no room for code near the title's");
     };
-    let Some(code) =
-        stub_code(stub, base + layout.flush, base + layout.add, base + layout.rest, base + layout.lists, layout.queues)
-    else {
+    let Some(code) = stub_code(
+        stub,
+        base + layout.flush,
+        base + layout.add,
+        base + layout.rest,
+        base + layout.lists,
+        layout.queues,
+    ) else {
         return Patched::Failed("out of reach");
     };
     let Some(jump) = crate::console_insn::jump(at, stub) else {
@@ -276,18 +296,28 @@ pub unsafe fn apply_asked(base: usize, size: usize) {
         return;
     }
     // SAFETY: as the caller says.
-    let done = if consistent(&TITLE) { unsafe { apply(base, size, &TITLE) } } else { Patched::Failed("the layout is not consistent") };
+    let done = if consistent(&TITLE) {
+        unsafe { apply(base, size, &TITLE) }
+    } else {
+        Patched::Failed("the layout is not consistent")
+    };
     let site = format_args!("{:#x}", TITLE.window_at + TITLE.site);
     match done {
         Patched::Done => {
-            println!("submissions: the title's cache-flush lists go in the same call as the lists around them");
+            println!(
+                "submissions: the title's cache-flush lists go in the same call as the lists around them"
+            );
             tracing::info!(%site, "submissions: the title's submission thread at title+site patched to put its cache-flush list in the call of the lists around it (VICTORY_TITLE_SUBMIT_MERGE)");
         }
         Patched::Differs => {
-            println!("submissions: the title's submission thread not patched (another build of the title?)");
+            println!(
+                "submissions: the title's submission thread not patched (another build of the title?)"
+            );
             tracing::warn!(%site, "submissions: the title's submission thread not patched, its bytes there are not the ones expected (another build?)");
         }
-        Patched::Failed(why) => tracing::warn!(%site, why, "submissions: the title's submission thread not patched"),
+        Patched::Failed(why) => {
+            tracing::warn!(%site, why, "submissions: the title's submission thread not patched")
+        }
     }
 }
 
@@ -309,17 +339,31 @@ mod tests {
         assert_eq!(&w[add + 38..add + 42], &[0x8c, 0xd4, 0x90, 0x09]);
         assert_eq!(&w[add + 51..add + 55], &[0x8c, 0xd4, 0x90, 0x11]);
         // A layout whose branches go elsewhere is refused.
-        assert!(!consistent(&Layout { add: TITLE.add + 1, ..TITLE }));
-        assert!(!consistent(&Layout { lists: TITLE.lists + 8, ..TITLE }));
+        assert!(!consistent(&Layout {
+            add: TITLE.add + 1,
+            ..TITLE
+        }));
+        assert!(!consistent(&Layout {
+            lists: TITLE.lists + 8,
+            ..TITLE
+        }));
     }
 
     #[test]
     fn the_stub_reaches_the_title() {
-        let (stub, flush, add, rest) = (0x10_0000usize, 0x20_0000usize, 0x20_0100usize, 0x20_0200usize);
+        let (stub, flush, add, rest) = (
+            0x10_0000usize,
+            0x20_0000usize,
+            0x20_0100usize,
+            0x20_0200usize,
+        );
         let code = stub_code(stub, flush, add, rest, 0x30_0000, 5).unwrap();
         // The tail: test al, r8b ; jnz flush ; test dil, dil ; jz add ; jmp rest, then data.
         let tail = code.iter().rposition(|&b| b == 0xe9).unwrap();
-        let target = |end: usize| (stub + end) as i64 + i64::from(i32::from_le_bytes(code[end - 4..end].try_into().unwrap()));
+        let target = |end: usize| {
+            (stub + end) as i64
+                + i64::from(i32::from_le_bytes(code[end - 4..end].try_into().unwrap()))
+        };
         assert_eq!(target(tail + 5), rest as i64);
         assert_eq!(&code[tail - 18..tail - 15], &[0x44, 0x84, 0xc0]);
         assert_eq!(target(tail - 9), flush as i64);
@@ -346,7 +390,9 @@ mod tests {
     /// title's loop has them, jumps to `site`, and the targets at `targets`
     /// (0x100 apart) write them back.
     fn harness(at: usize, site: usize, targets: usize) -> (Vec<u8>, Vec<u8>) {
-        let mut h = vec![0x53, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57]; // push rbx .. r15
+        let mut h = vec![
+            0x53, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
+        ]; // push rbx .. r15
         h.extend([0x48, 0x81, 0xec, 0x08, 0x1a, 0x00, 0x00]); // sub rsp, 1a08h
         h.extend([0x48, 0x89, 0xcb]); // mov rbx, rcx
         h.extend([0x48, 0x8d, 0x73, 0x08]); // lea rsi, [rbx+8]
@@ -383,7 +429,9 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn flagged_lists_gather_the_flush_list() {
-        use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree};
+        use windows_sys::Win32::System::Memory::{
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
+        };
         // A fake image: the site's 7 bytes at 0x1000, the targets at 0x2000
         // (flush), 0x2100 (add), 0x2200 (rest), the flush lists at 0x3000.
         let layout = Layout {
@@ -400,7 +448,12 @@ mod tests {
         };
         // SAFETY: fresh memory of our own, written and run inside it.
         unsafe {
-            let image = VirtualAlloc(std::ptr::null(), 0x10000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) as *mut u8;
+            let image = VirtualAlloc(
+                std::ptr::null(),
+                0x10000,
+                MEM_COMMIT | MEM_RESERVE,
+                PAGE_EXECUTE_READWRITE,
+            ) as *mut u8;
             assert!(!image.is_null());
             let base = image as usize;
             std::ptr::copy_nonoverlapping(SITE_BYTES.as_ptr(), image.add(0x1000), 7);
@@ -415,7 +468,16 @@ mod tests {
             flush_lists.add(2).write(0); // queue 2 has none
             let run: extern "system" fn(*mut State) -> u32 = std::mem::transmute(image.add(0x400));
             let fresh = |al: u8, dil: u8, queue: u8, r13: u32| {
-                let mut s = Box::new(State { al, r8b: u8::from(r13 != 0), dil, queue, r13, lists: [0; 256], told: [0; 256], with: [0; 256] });
+                let mut s = Box::new(State {
+                    al,
+                    r8b: u8::from(r13 != 0),
+                    dil,
+                    queue,
+                    r13,
+                    lists: [0; 256],
+                    told: [0; 256],
+                    with: [0; 256],
+                });
                 for k in 0..r13 as usize {
                     s.lists[k] = 0x1000 + k as u64;
                     s.told[k] = 0x2000 + k as u64;
@@ -451,9 +513,20 @@ mod tests {
             assert_eq!(s.r13, 3);
             // A flagged call, a queue without a flush list, a queue past the
             // lists, no room: as before.
-            for (al, dil, queue, r13, to) in [(1, 1, 1, 2, 1), (1, 1, 1, 0, 3), (1, 0, 2, 3, 1), (1, 0, 7, 3, 1), (1, 0, 7, 0, 2), (1, 0, 1, 255, 1)] {
+            for (al, dil, queue, r13, to) in [
+                (1, 1, 1, 2, 1),
+                (1, 1, 1, 0, 3),
+                (1, 0, 2, 3, 1),
+                (1, 0, 7, 3, 1),
+                (1, 0, 7, 0, 2),
+                (1, 0, 1, 255, 1),
+            ] {
                 let mut s = fresh(al, dil, queue, r13);
-                assert_eq!(run(&mut *s), to, "al {al} dil {dil} queue {queue} r13 {r13}");
+                assert_eq!(
+                    run(&mut *s),
+                    to,
+                    "al {al} dil {dil} queue {queue} r13 {r13}"
+                );
                 assert_eq!((s.r13, s.al), (r13, al));
             }
             // 254 gathered: room for both.

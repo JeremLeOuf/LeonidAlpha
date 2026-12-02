@@ -44,11 +44,17 @@ fn texts() -> &'static [Vec<u8>] {
 }
 
 fn parse(spec: &str) -> Vec<Vec<u8>> {
-    spec.split(',').map(str::trim).filter(|t| !t.is_empty()).map(|t| t.as_bytes().to_vec()).collect()
+    spec.split(',')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(|t| t.as_bytes().to_vec())
+        .collect()
 }
 
 fn holds(container: &[u8], texts: &[Vec<u8>]) -> bool {
-    texts.iter().any(|t| container.windows(t.len()).any(|w| w == t.as_slice()))
+    texts
+        .iter()
+        .any(|t| container.windows(t.len()).any(|w| w == t.as_slice()))
 }
 
 /// Whether a shader of this container is watched (logged the first time
@@ -58,7 +64,11 @@ pub(crate) fn watched(container: &[u8], stage: &str, hash: &str) -> bool {
     if on {
         static TOLD: AtomicU64 = AtomicU64::new(0);
         if TOLD.fetch_add(1, Relaxed) < 8 {
-            tracing::info!(stage, hash, "watched draw (VICTORY_WATCH_DRAW): a shader of a watched program was made");
+            tracing::info!(
+                stage,
+                hash,
+                "watched draw (VICTORY_WATCH_DRAW): a shader of a watched program was made"
+            );
         }
     }
     on
@@ -213,11 +223,13 @@ fn add(all: &mut Vec<Read>, reads: Vec<Read>) {
 /// place, textures): reads looked at, of them unlike title memory, bytes
 /// unlike; reads whose title bytes changed since last seen, and of those
 /// the ones back to what they were the time before (A, B, A: kept twice).
-static COUNTS: [[[AtomicU64; 5]; 3]; 2] = [const { [const { [const { AtomicU64::new(0) }; 5] }; 3] }; 2];
+static COUNTS: [[[AtomicU64; 5]; 3]; 2] =
+    [const { [const { [const { AtomicU64::new(0) }; 5] }; 3] }; 2];
 static TOLD: AtomicU64 = AtomicU64::new(0);
 
 /// Since the last summary, the places read in even and in odd frames.
-static BY_PARITY: Mutex<[BTreeSet<(usize, usize)>; 2]> = Mutex::new([BTreeSet::new(), BTreeSet::new()]);
+static BY_PARITY: Mutex<[BTreeSet<(usize, usize)>; 2]> =
+    Mutex::new([BTreeSet::new(), BTreeSet::new()]);
 
 /// The title bytes' hash of each place in the last two frames it was seen:
 /// (frame, hash), newest first.
@@ -289,7 +301,10 @@ fn look(taken: Vec<(u64, Read)>) {
                 let Some((_, start, size)) = shadow.watch_view() else {
                     continue;
                 };
-                let (from, to) = ((*address).max(start as usize), (address + len).min((start + size) as usize));
+                let (from, to) = (
+                    (*address).max(start as usize),
+                    (address + len).min((start + size) as usize),
+                );
                 if from >= to {
                     continue;
                 }
@@ -322,8 +337,12 @@ fn look(taken: Vec<(u64, Read)>) {
         *entry = now;
         counts[3].fetch_add(u64::from(changed), Relaxed);
         counts[4].fetch_add(u64::from(back), Relaxed);
-        let Read::Copy(shadow, ..) = &read else { continue };
-        let Some((data, start, _)) = shadow.watch_view() else { continue };
+        let Read::Copy(shadow, ..) = &read else {
+            continue;
+        };
+        let Some((data, start, _)) = shadow.watch_view() else {
+            continue;
+        };
         // SAFETY: inside the copy's CPU side (cut to it above).
         let copy = unsafe { std::slice::from_raw_parts(data.add(from - start as usize), n) };
         if let Some((at, bytes)) = unlike(&title, copy) {
@@ -333,7 +352,8 @@ fn look(taken: Vec<(u64, Read)>) {
             if told < 60 || told.is_power_of_two() {
                 let word = |b: &[u8]| {
                     let w = at & !3;
-                    b.get(w..w + 4).map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+                    b.get(w..w + 4)
+                        .map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
                 };
                 tracing::warn!(
                     frame,
@@ -375,7 +395,9 @@ fn look_written(frame: u64, shadow: &Arc<Shadow>, from: usize, title: &[u8], wha
     let Some(found) = shadow.unlike_beside_shader_writes(from, title) else {
         return;
     };
-    let Some((data, start, _)) = shadow.watch_view() else { return };
+    let Some((data, start, _)) = shadow.watch_view() else {
+        return;
+    };
     // SAFETY: inside the copy's CPU side (`unlike_beside_shader_writes`
     // checked the range).
     let copy = unsafe { std::slice::from_raw_parts(data.add(from - start as usize), title.len()) };
@@ -393,9 +415,12 @@ fn look_written(frame: u64, shadow: &Arc<Shadow>, from: usize, title: &[u8], wha
     }
     let word = |b: &[u8]| {
         let w = at & !3;
-        b.get(w..w + 4).map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+        b.get(w..w + 4)
+            .map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
     };
-    let entry = what.entry.map_or_else(String::new, |(stage, root, dword)| format!("{stage}:{root}:{dword}"));
+    let entry = what.entry.map_or_else(String::new, |(stage, root, dword)| {
+        format!("{stage}:{root}:{dword}")
+    });
     tracing::warn!(
         frame,
         parity,
@@ -420,7 +445,17 @@ fn hex(bytes: &[u8]) -> String {
     bytes
         .chunks(4)
         .take(8)
-        .map(|w| format!("{:08x}", u32::from_le_bytes([w[0], *w.get(1).unwrap_or(&0), *w.get(2).unwrap_or(&0), *w.get(3).unwrap_or(&0)])))
+        .map(|w| {
+            format!(
+                "{:08x}",
+                u32::from_le_bytes([
+                    w[0],
+                    *w.get(1).unwrap_or(&0),
+                    *w.get(2).unwrap_or(&0),
+                    *w.get(3).unwrap_or(&0)
+                ])
+            )
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -495,26 +530,49 @@ fn summary() {
     static LAST: AtomicU64 = AtomicU64::new(0);
     let frame = crate::frame::current();
     let last = LAST.load(Relaxed);
-    if frame < last + 60 || LAST.compare_exchange(last, frame, Relaxed, Relaxed).is_err() {
+    if frame < last + 60
+        || LAST
+            .compare_exchange(last, frame, Relaxed, Relaxed)
+            .is_err()
+    {
         return;
     }
-    let side = |p: usize| COUNTS[p].each_ref().map(|k| k.each_ref().map(|c| c.swap(0, Relaxed)));
+    let side = |p: usize| {
+        COUNTS[p]
+            .each_ref()
+            .map(|k| k.each_ref().map(|c| c.swap(0, Relaxed)))
+    };
     let (even, odd) = (side(0), side(1));
     let draws = DRAWS.each_ref().map(|d| d.swap(0, Relaxed));
     let only = {
         let mut by = BY_PARITY.lock().unwrap_or_else(|e| e.into_inner());
         let [e, o] = std::mem::take(&mut *by);
         let list = |a: &BTreeSet<(usize, usize)>, b: &BTreeSet<(usize, usize)>| {
-            a.difference(b).take(12).map(|(at, n)| format!("{at:#x}+{n:#x}")).collect::<Vec<_>>().join(" ")
+            a.difference(b)
+                .take(12)
+                .map(|(at, n)| format!("{at:#x}+{n:#x}"))
+                .collect::<Vec<_>>()
+                .join(" ")
         };
-        format!("even frames only ({}): {}; odd frames only ({}): {}", e.difference(&o).count(), list(&e, &o), o.difference(&e).count(), list(&o, &e))
+        format!(
+            "even frames only ({}): {}; odd frames only ({}): {}",
+            e.difference(&o).count(),
+            list(&e, &o),
+            o.difference(&e).count(),
+            list(&o, &e)
+        )
     };
     tracing::info!(
         "watched draws (VICTORY_WATCH_DRAW), frames {last}-{frame}: draws recorded even {} odd {}; per kind [copies, in place, textures] of [looked at, unlike title memory, bytes unlike, title bytes changed since last seen, of those back to the time before (A, B, A)]: even frames {even:?}, odd frames {odd:?}",
-        draws[0], draws[1]
+        draws[0],
+        draws[1]
     );
-    tracing::info!("watched draws (VICTORY_WATCH_DRAW), places read in one parity of frames alone: {only}");
-    let written = WRITTEN.each_ref().map(|p| p.each_ref().map(|c| c.swap(0, Relaxed)));
+    tracing::info!(
+        "watched draws (VICTORY_WATCH_DRAW), places read in one parity of frames alone: {only}"
+    );
+    let written = WRITTEN
+        .each_ref()
+        .map(|p| p.each_ref().map(|c| c.swap(0, Relaxed)));
     tracing::info!(
         "watched draws (VICTORY_WATCH_DRAW), copies read in ranges shaders may write (unordered views) [looked at, lacking title bytes, bytes lacking, bytes left out as the card's]: even frames {:?}, odd frames {:?}",
         written[0],
@@ -523,7 +581,9 @@ fn summary() {
     if motion_on() {
         motion_summary(last, frame);
     }
-    let slots = SLOTS.each_ref().map(|p| p.each_ref().map(|c| c.swap(0, Relaxed)));
+    let slots = SLOTS
+        .each_ref()
+        .map(|p| p.each_ref().map(|c| c.swap(0, Relaxed)));
     tracing::info!(
         "watched draws (VICTORY_WATCH_DRAW), texture slots by the descriptor the card reads against one made from the title's record [looked at; at the draw: nothing, another, not known; at the submission: the same three]: even frames {:?}, odd frames {:?}",
         slots[0],
@@ -533,7 +593,12 @@ fn summary() {
     let line: Vec<String> = entries
         .iter()
         .map(|((stage, root, dword), [e, o])| {
-            let res = |s: &BTreeSet<u64>| s.iter().map(|r| format!("{r:#x}")).collect::<Vec<_>>().join("/");
+            let res = |s: &BTreeSet<u64>| {
+                s.iter()
+                    .map(|r| format!("{r:#x}"))
+                    .collect::<Vec<_>>()
+                    .join("/")
+            };
             let turns = !e.0.is_empty() && !o.0.is_empty() && e.0.is_disjoint(&o.0);
             format!(
                 "{stage}:{root}:{dword}{} even {} {:?} odd {} {:?}",
@@ -621,9 +686,15 @@ fn sixteen_bit(format: u32) -> bool {
 /// `bytes` as halves or as 32-bit floats.
 fn values(half: bool, bytes: &[u8]) -> Vec<f32> {
     if half {
-        bytes.chunks_exact(2).map(|b| half_to_f32(u16::from_le_bytes([b[0], b[1]]))).collect()
+        bytes
+            .chunks_exact(2)
+            .map(|b| half_to_f32(u16::from_le_bytes([b[0], b[1]])))
+            .collect()
     } else {
-        bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()
+        bytes
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect()
     }
 }
 
@@ -675,7 +746,11 @@ struct Track {
 
 impl Motion {
     fn new(what: What, bytes: usize) -> Motion {
-        Motion { what, bytes, tracks: Vec::new() }
+        Motion {
+            what,
+            bytes,
+            tracks: Vec::new(),
+        }
     }
 
     /// One look, in `frame`, at the view's title bytes.
@@ -687,8 +762,14 @@ impl Motion {
                 .iter()
                 .zip(&now)
                 .filter(|&(&a, &b)| usable(a) && usable(b))
-                .fold((0.0f64, 0u32), |(s, n), (&a, &b)| (s + f64::from((a - b).abs()), n + 1));
-            if n == 0 { f64::INFINITY } else { sum / f64::from(n) }
+                .fold((0.0f64, 0u32), |(s, n), (&a, &b)| {
+                    (s + f64::from((a - b).abs()), n + 1)
+                });
+            if n == 0 {
+                f64::INFINITY
+            } else {
+                sum / f64::from(n)
+            }
         };
         let nearest = self
             .tracks
@@ -702,7 +783,13 @@ impl Motion {
             Some(i) => i,
             None if self.tracks.len() < MOTION_TRACKS => {
                 let n = now.len();
-                self.tracks.push(Track { looks: 0, frame, last: Vec::new(), least: vec![f32::INFINITY; n], most: vec![f32::NEG_INFINITY; n] });
+                self.tracks.push(Track {
+                    looks: 0,
+                    frame,
+                    last: Vec::new(),
+                    least: vec![f32::INFINITY; n],
+                    most: vec![f32::NEG_INFINITY; n],
+                });
                 self.tracks.len() - 1
             }
             // More runs in a frame than tracks: the rest are not followed.
@@ -761,7 +848,9 @@ fn note_motion(frame: u64, what: &What, title: &[u8], copy: bool) {
     if all.len() >= 512 && !all.contains_key(&key) {
         return;
     }
-    let m = all.entry(key).or_insert_with(|| Motion::new(*what, title.len()));
+    let m = all
+        .entry(key)
+        .or_insert_with(|| Motion::new(*what, title.len()));
     // Another view there (another size or format): followed from here on.
     if m.bytes != title.len() || m.what.format != what.format {
         *m = Motion::new(*what, title.len());
@@ -782,7 +871,11 @@ fn motion_summary(last: u64, frame: u64) {
             tracing::info!(
                 program = name,
                 entry = format_args!("{stage}:{root}:{dword}"),
-                of = if *copy { "the copy the card reads" } else { "title memory" },
+                of = if *copy {
+                    "the copy the card reads"
+                } else {
+                    "title memory"
+                },
                 track = number,
                 view = m.what.kind,
                 format = m.what.format,
@@ -875,7 +968,10 @@ pub(crate) struct What {
 
 impl What {
     pub(crate) fn of(kind: &'static str) -> What {
-        What { kind, ..What::default() }
+        What {
+            kind,
+            ..What::default()
+        }
     }
 
     /// A view of a descriptor table's.
@@ -906,7 +1002,11 @@ impl What {
     /// The same, taken by a watched program at `entry` (stage, root
     /// parameter, dword in the table).
     pub(crate) fn at(self, entry: (u8, u8, u32), program: u32) -> What {
-        What { entry: Some(entry), program, ..self }
+        What {
+            entry: Some(entry),
+            program,
+            ..self
+        }
     }
 }
 
@@ -945,12 +1045,25 @@ pub(crate) fn stale_bound(list: &HostList, reads: &[Read], pipeline: usize) {
         notes.frame = frame;
     }
     for read in reads {
-        let Read::Copy(shadow, address, len, what) = read else { continue };
+        let Read::Copy(shadow, address, len, what) = read else {
+            continue;
+        };
         if notes.reads.len() >= STALE_MOST_NOTES {
             break;
         }
-        if *len > 0 && notes.seen.insert((Arc::as_ptr(shadow) as usize, *address, *len)) {
-            notes.reads.push(Stale { shadow: shadow.clone(), address: *address, len: *len, what: *what, pipeline, frame });
+        if *len > 0
+            && notes
+                .seen
+                .insert((Arc::as_ptr(shadow) as usize, *address, *len))
+        {
+            notes.reads.push(Stale {
+                shadow: shadow.clone(),
+                address: *address,
+                len: *len,
+                what: *what,
+                pipeline,
+                frame,
+            });
         }
     }
 }
@@ -997,9 +1110,18 @@ impl StaleSeen {
     fn row(&self, unlike: bool, hash: u64, window: usize, submission: u64) -> u32 {
         if !unlike {
             0
-        } else if self.unlike && self.submission != 0 && self.submission != submission && self.window == window && self.hash == hash {
+        } else if self.unlike
+            && self.submission != 0
+            && self.submission != submission
+            && self.window == window
+            && self.hash == hash
+        {
             self.row + 1
-        } else if self.unlike && self.submission == submission && self.window == window && self.hash == hash {
+        } else if self.unlike
+            && self.submission == submission
+            && self.window == window
+            && self.hash == hash
+        {
             // Read twice in one submission: as it was.
             self.row
         } else {
@@ -1026,9 +1148,14 @@ fn look_stale(taken: Vec<Stale>) {
     let seen = held.get_or_insert_with(HashMap::new);
     let mut title = Vec::new();
     for s in taken {
-        let Some((data, start, size)) = s.shadow.watch_view() else { continue };
+        let Some((data, start, size)) = s.shadow.watch_view() else {
+            continue;
+        };
         let start = start as usize;
-        let (from, to) = (s.address.max(start), (s.address + s.len).min(start + size as usize));
+        let (from, to) = (
+            s.address.max(start),
+            (s.address + s.len).min(start + size as usize),
+        );
         if from >= to {
             continue;
         }
@@ -1055,12 +1182,21 @@ fn look_stale(taken: Vec<Stale>) {
         STALE_COUNTS[5].fetch_add(u64::from(under), Relaxed);
         let hash = hash(&title);
         let found = if under {
-            s.shadow.unlike_beside_shader_writes(lo, &title).and_then(|u| u.first.map(|at| (at, u.missing)))
+            s.shadow
+                .unlike_beside_shader_writes(lo, &title)
+                .and_then(|u| u.first.map(|at| (at, u.missing)))
         } else {
             unlike(&title, copy)
         };
         let row = entry.row(found.is_some(), hash, window, submission);
-        *entry = StaleSeen { hash, unlike: found.is_some(), row, submission, frame: s.frame, window };
+        *entry = StaleSeen {
+            hash,
+            unlike: found.is_some(),
+            row,
+            submission,
+            frame: s.frame,
+            window,
+        };
         let Some((at, bytes)) = found else { continue };
         STALE_COUNTS[1].fetch_add(1, Relaxed);
         if row < 2 {
@@ -1076,7 +1212,15 @@ fn look_stale(taken: Vec<Stale>) {
         if told >= 64 && !told.is_power_of_two() {
             continue;
         }
-        tell_stale(&s, (from, to), (lo, &title, copy), (at, bytes), row, table, view);
+        tell_stale(
+            &s,
+            (from, to),
+            (lo, &title, copy),
+            (at, bytes),
+            row,
+            table,
+            view,
+        );
     }
     let frame = crate::frame::current();
     if seen.len() > 1 << 18 {
@@ -1087,7 +1231,15 @@ fn look_stale(taken: Vec<Stale>) {
 }
 
 /// Says a stale range: what reads it, where, and what decided its refresh.
-fn tell_stale(s: &Stale, (from, to): (usize, usize), (lo, title, copy): (usize, &[u8], &[u8]), (at, bytes): (usize, usize), row: u32, table: bool, view: bool) {
+fn tell_stale(
+    s: &Stale,
+    (from, to): (usize, usize),
+    (lo, title, copy): (usize, &[u8], &[u8]),
+    (at, bytes): (usize, usize),
+    row: u32,
+    table: bool,
+    view: bool,
+) {
     let address = lo + at;
     let page = address / PAGE;
     let piece = |b: &[u8]| {
@@ -1097,16 +1249,21 @@ fn tell_stale(s: &Stale, (from, to): (usize, usize), (lo, title, copy): (usize, 
     };
     let word = |b: &[u8]| {
         let w = at & !3;
-        b.get(w..w + 4).map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+        b.get(w..w + 4)
+            .map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
     };
     let pages = from / PAGE..to.div_ceil(PAGE);
-    let table_pages = pages.clone().filter(|p| crate::soft::any(p * PAGE, p * PAGE + 1)).count();
+    let table_pages = pages
+        .clone()
+        .filter(|p| crate::soft::any(p * PAGE, p * PAGE + 1))
+        .count();
     let views: Vec<String> = crate::inplace::pages_of(page * PAGE)
         .into_iter()
         .map(|other| format!("{other:#x}:{}", crate::watch::block_state(other)))
         .collect();
     let (_, stamp_frame) = crate::soft::texture_pages(page * PAGE, PAGE);
-    let program = crate::pipeline::host_pipeline(s.pipeline as crate::object::This).map_or_else(|| "?".to_string(), |p| p.name.clone());
+    let program = crate::pipeline::host_pipeline(s.pipeline as crate::object::This)
+        .map_or_else(|| "?".to_string(), |p| p.name.clone());
     let (_, start, _) = s.shadow.watch_view().unwrap_or((std::ptr::null(), 0, 0));
     let offset = s.address.saturating_sub(start as usize);
     tracing::warn!(
@@ -1147,7 +1304,11 @@ fn stale_summary() {
     static LAST: AtomicU64 = AtomicU64::new(0);
     let frame = crate::frame::current();
     let last = LAST.load(Relaxed);
-    if frame < last + 300 || LAST.compare_exchange(last, frame, Relaxed, Relaxed).is_err() {
+    if frame < last + 300
+        || LAST
+            .compare_exchange(last, frame, Relaxed, Relaxed)
+            .is_err()
+    {
         return;
     }
     let c = STALE_COUNTS.each_ref().map(|c| c.swap(0, Relaxed));
@@ -1172,7 +1333,14 @@ mod tests {
         // Never looked at: the first window; unlike once.
         assert_eq!(first.window(4), 0);
         assert_eq!(first.row(true, 7, 0, 1), 1);
-        let once = StaleSeen { hash: 7, unlike: true, row: 1, submission: 1, frame: 10, window: 0 };
+        let once = StaleSeen {
+            hash: 7,
+            unlike: true,
+            row: 1,
+            submission: 1,
+            frame: 10,
+            window: 0,
+        };
         // Unlike still, the same window: looked at again.
         assert_eq!(once.window(4), 0);
         // Again unlike at a later submission, title unchanged: stale.
@@ -1184,7 +1352,12 @@ mod tests {
         // Alike.
         assert_eq!(once.row(false, 7, 0, 2), 0);
         // Alike last time: the window moves on, round.
-        let alike = StaleSeen { unlike: false, window: 3, submission: 5, ..once };
+        let alike = StaleSeen {
+            unlike: false,
+            window: 3,
+            submission: 5,
+            ..once
+        };
         assert_eq!(alike.window(4), 0);
         assert_eq!(StaleSeen { window: 1, ..alike }.window(4), 2);
         assert_eq!(alike.window(1), 0);
@@ -1203,7 +1376,11 @@ mod tests {
     #[test]
     fn a_views_motion_is_the_spread_of_each_element() {
         // R16G16B16A16_UINT (12): followed as halves.
-        let what = What { format: 12, ..What::default() }.at((0, 4, 32), 0);
+        let what = What {
+            format: 12,
+            ..What::default()
+        }
+        .at((0, 4, 32), 0);
         let halves = |v: [u16; 4]| v.iter().flat_map(|h| h.to_le_bytes()).collect::<Vec<u8>>();
         let mut m = Motion::new(what, 8);
         // 0.5 and 1.0 stand still, the third goes from 0 to 0.25 and back,
@@ -1215,7 +1392,13 @@ mod tests {
         assert_eq!(m.tracks[0].looks, 3);
         assert_eq!(m.tracks[0].spread(MOTION_BY), (3, 1, Some((2, 0.0, 0.25))));
         // As floats (R32_FLOAT, 41): one element.
-        let mut f = Motion::new(What { format: 41, ..What::default() }, 4);
+        let mut f = Motion::new(
+            What {
+                format: 41,
+                ..What::default()
+            },
+            4,
+        );
         f.note(1, &2.0f32.to_le_bytes());
         f.note(2, &2.01f32.to_le_bytes());
         assert_eq!(f.tracks[0].spread(MOTION_BY).1, 0);
@@ -1225,7 +1408,13 @@ mod tests {
     fn two_runs_a_frame_are_two_tracks_that_stand_still() {
         // Two faces, each still, read by two runs of the program a frame,
         // in either order: neither moves.
-        let mut m = Motion::new(What { format: 41, ..What::default() }, 4);
+        let mut m = Motion::new(
+            What {
+                format: 41,
+                ..What::default()
+            },
+            4,
+        );
         for (frame, order) in [(1, [0.0f32, 1.0]), (2, [1.0, 0.0]), (3, [0.0, 1.0])] {
             for v in order {
                 m.note(frame, &v.to_le_bytes());
@@ -1240,7 +1429,13 @@ mod tests {
 
     #[test]
     fn sixteen_bit_formats_are_known() {
-        assert!(sixteen_bit(10) && sixteen_bit(12) && sixteen_bit(34) && sixteen_bit(54) && sixteen_bit(57));
+        assert!(
+            sixteen_bit(10)
+                && sixteen_bit(12)
+                && sixteen_bit(34)
+                && sixteen_bit(54)
+                && sixteen_bit(57)
+        );
         assert!(!sixteen_bit(2) && !sixteen_bit(28) && !sixteen_bit(41) && !sixteen_bit(42));
     }
 
@@ -1286,7 +1481,9 @@ mod tests {
         let mut turns = vec![1u8; 256];
         let still = vec![7u8; 256];
         let (a, b) = (turns.as_ptr() as usize, still.as_ptr() as usize);
-        let before = COUNTS.each_ref().map(|p| p[1].each_ref().map(|c| c.load(Relaxed)));
+        let before = COUNTS
+            .each_ref()
+            .map(|p| p[1].each_ref().map(|c| c.load(Relaxed)));
         // A list's notes, in a list that its submission takes by value
         // (as `crate::list::Detached` takes the host list): moved, they are
         // found where the list is when it is submitted.
@@ -1296,10 +1493,20 @@ mod tests {
         }
         for (frame, byte) in [(100u64, 1u8), (101, 2), (102, 1)] {
             turns.fill(byte);
-            let list = List { _other: [0; 4], watched: Noted::default() };
+            let list = List {
+                _other: [0; 4],
+                watched: Noted::default(),
+            };
             // The same read twice in one list is noted once.
-            list.watched.note(frame, vec![Read::InPlace(a, 256, What::default()), Read::InPlace(a, 256, What::default())]);
-            list.watched.note(frame, vec![Read::InPlace(b, 256, What::default())]);
+            list.watched.note(
+                frame,
+                vec![
+                    Read::InPlace(a, 256, What::default()),
+                    Read::InPlace(a, 256, What::default()),
+                ],
+            );
+            list.watched
+                .note(frame, vec![Read::InPlace(b, 256, What::default())]);
             let sent = Box::new(list);
             let taken = sent.watched.take();
             assert_eq!(taken.len(), 2);
@@ -1311,8 +1518,17 @@ mod tests {
         let stale = Noted::default();
         stale.note(10, vec![Read::InPlace(a, 256, What::default())]);
         stale.note(30, vec![Read::InPlace(b, 256, What::default())]);
-        assert_eq!(stale.take().iter().map(|(f, r)| (*f, r.place())).collect::<Vec<_>>(), vec![(30, (b, 256))]);
-        let after = COUNTS.each_ref().map(|p| p[1].each_ref().map(|c| c.load(Relaxed)));
+        assert_eq!(
+            stale
+                .take()
+                .iter()
+                .map(|(f, r)| (*f, r.place()))
+                .collect::<Vec<_>>(),
+            vec![(30, (b, 256))]
+        );
+        let after = COUNTS
+            .each_ref()
+            .map(|p| p[1].each_ref().map(|c| c.load(Relaxed)));
         let d = |p: usize, k: usize| after[p][k] - before[p][k];
         // Looked at: two places in frames 100 and 102 (even), two in 101.
         assert_eq!((d(0, 0), d(1, 0)), (4, 2));

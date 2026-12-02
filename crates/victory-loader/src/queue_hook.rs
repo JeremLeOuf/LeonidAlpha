@@ -32,7 +32,9 @@ pub const QUEUE_AT: usize = 0x2e_5b80;
 pub const PROLOGUE: [u8; 5] = [0x41, 0x56, 0x56, 0x57, 0x53];
 /// Its first bytes as compared: the prologue, `sub rsp, 48h ; mov rdi, rdx
 /// ; mov eax, [rip+...]`.
-pub const HEAD: [u8; 14] = [0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x48, 0x48, 0x89, 0xd7, 0x8b, 0x05];
+pub const HEAD: [u8; 14] = [
+    0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xec, 0x48, 0x48, 0x89, 0xd7, 0x8b, 0x05,
+];
 
 /// `rel32` from the end of an instruction at `end` to `to`.
 fn rel(end: usize, to: usize) -> Option<[u8; 4]> {
@@ -75,7 +77,10 @@ pub unsafe fn apply(base: usize, size: usize, at: usize, callback: usize) -> Pat
     let Some(stub_at) = crate::console_insn::near(function) else {
         return Patched::Failed("no room for code near the title's");
     };
-    let (Some(code), Some(to_stub)) = (stub(stub_at, function, callback), rel(function + 5, stub_at)) else {
+    let (Some(code), Some(to_stub)) = (
+        stub(stub_at, function, callback),
+        rel(function + 5, stub_at),
+    ) else {
         return Patched::Failed("out of reach");
     };
     let mut jump = vec![0xe9];
@@ -140,11 +145,20 @@ mod tests {
     #[test]
     fn the_stub_calls_then_goes_on() {
         let code = stub(0x1000, 0x5000, 0x1122_3344_5566_7788).unwrap();
-        assert_eq!(&code[..8], &[0x51, 0x52, 0x48, 0x83, 0xec, 0x28, 0x48, 0xb8]);
-        assert_eq!(u64::from_le_bytes(code[8..16].try_into().unwrap()), 0x1122_3344_5566_7788);
+        assert_eq!(
+            &code[..8],
+            &[0x51, 0x52, 0x48, 0x83, 0xec, 0x28, 0x48, 0xb8]
+        );
+        assert_eq!(
+            u64::from_le_bytes(code[8..16].try_into().unwrap()),
+            0x1122_3344_5566_7788
+        );
         assert_eq!(&code[24..29], &PROLOGUE);
         let end = 0x1000 + code.len();
-        assert_eq!(end as i64 + i64::from(i32::from_le_bytes(code[30..34].try_into().unwrap())), 0x5005);
+        assert_eq!(
+            end as i64 + i64::from(i32::from_le_bytes(code[30..34].try_into().unwrap())),
+            0x5005
+        );
         assert!(HEAD.starts_with(&PROLOGUE));
     }
 
@@ -152,7 +166,9 @@ mod tests {
     #[test]
     fn the_patched_function_calls_ours_with_its_arguments() {
         use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-        use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree};
+        use windows_sys::Win32::System::Memory::{
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
+        };
         static PHASE: AtomicUsize = AtomicUsize::new(0);
         static CLOSURE: AtomicUsize = AtomicUsize::new(0);
         extern "system" fn ours(phase: i32, closure: usize) {
@@ -165,10 +181,17 @@ mod tests {
         // last two bytes, a rip-relative load's start, are written after
         // the code where nothing runs them).
         let mut function = HEAD[..12].to_vec();
-        function.extend([0x8d, 0x04, 0x39, 0x48, 0x83, 0xc4, 0x48, 0x5b, 0x5f, 0x5e, 0x41, 0x5e, 0xc3]);
+        function.extend([
+            0x8d, 0x04, 0x39, 0x48, 0x83, 0xc4, 0x48, 0x5b, 0x5f, 0x5e, 0x41, 0x5e, 0xc3,
+        ]);
         // SAFETY: fresh memory of our own, written and run inside it.
         unsafe {
-            let image = VirtualAlloc(std::ptr::null(), 0x10000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) as *mut u8;
+            let image = VirtualAlloc(
+                std::ptr::null(),
+                0x10000,
+                MEM_COMMIT | MEM_RESERVE,
+                PAGE_EXECUTE_READWRITE,
+            ) as *mut u8;
             assert!(!image.is_null());
             let at = 0x100;
             std::ptr::copy_nonoverlapping(function.as_ptr(), image.add(at), function.len());
@@ -179,13 +202,27 @@ mod tests {
             let mut compared = HEAD.to_vec();
             compared.extend(&function[14..]);
             std::ptr::copy_nonoverlapping(compared.as_ptr(), image.add(at), compared.len());
-            assert_eq!(apply(image as usize, 0x10000, at, ours as *const () as usize), Patched::Done);
+            assert_eq!(
+                apply(image as usize, 0x10000, at, ours as *const () as usize),
+                Patched::Done
+            );
             // The fake's own bytes from 12 on again (behind the jump).
-            std::ptr::copy_nonoverlapping(function[12..].as_ptr(), image.add(at + 12), function.len() - 12);
-            assert_eq!(run(5, 0x40), 0x45, "ours ran first, the function after with its arguments");
+            std::ptr::copy_nonoverlapping(
+                function[12..].as_ptr(),
+                image.add(at + 12),
+                function.len() - 12,
+            );
+            assert_eq!(
+                run(5, 0x40),
+                0x45,
+                "ours ran first, the function after with its arguments"
+            );
             assert_eq!(PHASE.load(SeqCst), 5);
             assert_eq!(CLOSURE.load(SeqCst), 0x40);
-            assert_eq!(apply(image as usize, 0x10000, at, ours as *const () as usize), Patched::Differs);
+            assert_eq!(
+                apply(image as usize, 0x10000, at, ours as *const () as usize),
+                Patched::Differs
+            );
             VirtualFree(image.cast(), 0, MEM_RELEASE);
         }
     }

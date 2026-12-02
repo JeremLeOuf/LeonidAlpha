@@ -30,8 +30,8 @@ use std::sync::{Arc, Mutex};
 
 use super::{
     ALIASES_ASKED, ALIASES_DONE, ALIASES_MOVED, Busy, Costed, GROUP, Op, PAGE, Physical, Slice,
-    arrange, async_aliases, lean, lift_thread, map, page_table, physical, pool, port_on,
-    shown_mut, side_by_side, split, unmap, wait_aliases,
+    arrange, async_aliases, lean, lift_thread, map, page_table, physical, pool, port_on, shown_mut,
+    side_by_side, split, unmap, wait_aliases,
 };
 
 /// Whether this path runs: the software page table is off.
@@ -42,7 +42,11 @@ pub(super) fn on() -> bool {
 /// `XMemMapPhysicalPages` as at 11:55: maps `n` pages at `address`, in place
 /// of what is mapped there; null `pages` unmaps. Returns `address`, or null
 /// if a page or the host fails.
-pub(super) fn map_physical_pages(address: *mut c_void, n: usize, pages: *const usize) -> *mut c_void {
+pub(super) fn map_physical_pages(
+    address: *mut c_void,
+    n: usize,
+    pages: *const usize,
+) -> *mut c_void {
     let base = address as usize;
     // After the page-mapping copies asked before ([`map_aliases_later`]; the
     // title does not map this way while it streams).
@@ -50,7 +54,8 @@ pub(super) fn map_physical_pages(address: *mut c_void, n: usize, pages: *const u
     // Read before any lock is taken: a fault in title memory may wait for
     // the mapping call that holds them.
     // SAFETY: the title passes `n` page numbers, or null.
-    let pages = (!pages.is_null()).then(|| unsafe { std::slice::from_raw_parts(pages, n) }.to_vec());
+    let pages =
+        (!pages.is_null()).then(|| unsafe { std::slice::from_raw_parts(pages, n) }.to_vec());
     if port_on()
         && let Some(pages) = &pages
     {
@@ -74,7 +79,10 @@ pub(super) fn map_physical_pages(address: *mut c_void, n: usize, pages: *const u
     };
     let slices: Vec<Option<Slice>> = {
         let table = page_table();
-        pages.iter().map(|page| table.pages.get(page).cloned()).collect()
+        pages
+            .iter()
+            .map(|page| table.pages.get(page).cloned())
+            .collect()
     };
     let mut i = 0;
     while i < n {
@@ -135,17 +143,26 @@ pub(super) fn map_aliases(ranges: &[(u64, u64, u64)]) -> bool {
         victory_gpu::title_memory_streamed(to as usize, len as usize);
     }
     if side_by_side() <= 1 {
-        return ranges.iter().all(|&(to, from, len)| map_alias(to, from, len));
+        return ranges
+            .iter()
+            .all(|&(to, from, len)| map_alias(to, from, len));
     }
     // By the page: the address, and the one whose page it is to show.
     let pages: Vec<(usize, Option<usize>)> = ranges
         .iter()
         .flat_map(|&(to, from, len)| {
-            (0..len as usize).step_by(PAGE).map(move |k| (to as usize + k, (from != 0).then_some(from as usize + k)))
+            (0..len as usize)
+                .step_by(PAGE)
+                .map(move |k| (to as usize + k, (from != 0).then_some(from as usize + k)))
         })
         .collect();
-    if pages.iter().any(|p| p.0 % PAGE != 0 || p.1.is_some_and(|from| from % PAGE != 0)) {
-        return ranges.iter().all(|&(to, from, len)| map_alias(to, from, len));
+    if pages
+        .iter()
+        .any(|p| p.0 % PAGE != 0 || p.1.is_some_and(|from| from % PAGE != 0))
+    {
+        return ranges
+            .iter()
+            .all(|&(to, from, len)| map_alias(to, from, len));
     }
     let mut ok = true;
     let mut at = 0;
@@ -157,7 +174,10 @@ pub(super) fn map_aliases(ranges: &[(u64, u64, u64)]) -> bool {
         for &(to, from) in &pages[at..] {
             // A page the group changes already, or one it would be mapped
             // from: after it.
-            if ops.len() == GROUP || touched.contains(&to) || from.is_some_and(|from| touched.contains(&from)) {
+            if ops.len() == GROUP
+                || touched.contains(&to)
+                || from.is_some_and(|from| touched.contains(&from))
+            {
                 break;
             }
             let slice = from.map(|from| physical.slice_at(from));
@@ -174,8 +194,13 @@ pub(super) fn map_aliases(ranges: &[(u64, u64, u64)]) -> bool {
 
 /// Page-mapping copies to do, in order: the number of each and its pages,
 /// their sources looked up when the title asked ([`map_aliases_later`]).
-static ALIASES: (Mutex<std::collections::VecDeque<(u64, Vec<Op>)>>, std::sync::Condvar) =
-    (Mutex::new(std::collections::VecDeque::new()), std::sync::Condvar::new());
+static ALIASES: (
+    Mutex<std::collections::VecDeque<(u64, Vec<Op>)>>,
+    std::sync::Condvar,
+) = (
+    Mutex::new(std::collections::VecDeque::new()),
+    std::sync::Condvar::new(),
+);
 
 /// `map_aliases_later` as at 11:55: [`map_aliases`], done by a thread of
 /// ours after it returns (`async_aliases`). Each page's source (the
@@ -198,12 +223,20 @@ pub(super) fn defer_aliases(ranges: &[(u64, u64, u64)]) -> bool {
     let pages: Vec<(usize, Option<usize>)> = ranges
         .iter()
         .flat_map(|&(to, from, len)| {
-            (0..len as usize).step_by(PAGE).map(move |k| (to as usize + k, (from != 0).then_some(from as usize + k)))
+            (0..len as usize)
+                .step_by(PAGE)
+                .map(move |k| (to as usize + k, (from != 0).then_some(from as usize + k)))
         })
         .collect();
     let targets: std::collections::HashSet<usize> = pages.iter().map(|p| p.0).collect();
-    let aligned = pages.iter().all(|p| p.0 % PAGE == 0 && p.1.is_none_or(|from| from % PAGE == 0));
-    if !aligned || pages.iter().any(|p| p.1.is_some_and(|from| targets.contains(&from))) {
+    let aligned = pages
+        .iter()
+        .all(|p| p.0 % PAGE == 0 && p.1.is_none_or(|from| from % PAGE == 0));
+    if !aligned
+        || pages
+            .iter()
+            .any(|p| p.1.is_some_and(|from| targets.contains(&from)))
+    {
         wait_aliases();
         return map_aliases(ranges);
     }
@@ -325,7 +358,12 @@ fn change(physical: &mut Physical, mut ops: Vec<Op>) -> bool {
                 // As in `map`.
                 shown_mut().note(op.at, PAGE, &slice);
                 victory_gpu::title_memory_remapped(op.at, PAGE);
-                victory_gpu::title_memory_view(op.at, PAGE, slice.section.handle as usize, (slice.index * PAGE) as u64);
+                victory_gpu::title_memory_view(
+                    op.at,
+                    PAGE,
+                    slice.section.handle as usize,
+                    (slice.index * PAGE) as u64,
+                );
                 physical.views.insert(op.at, (PAGE, slice));
             }
             None if op.had && done => {

@@ -43,7 +43,11 @@ pub(crate) fn startup_card() -> bool {
 /// The overlay's settings kept from run to run: `key=value` lines in
 /// `%LOCALAPPDATA%\revictory\overlay.txt`.
 fn settings_file() -> Option<std::path::PathBuf> {
-    Some(std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("revictory").join("overlay.txt"))
+    Some(
+        std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+            .join("revictory")
+            .join("overlay.txt"),
+    )
 }
 
 /// The value saved for `key`, if any.
@@ -65,8 +69,11 @@ pub fn saved_setting(key: &str) -> Option<String> {
 pub(crate) fn save(key: &str, value: &str) {
     let Some(path) = settings_file() else { return };
     let old = std::fs::read_to_string(&path).unwrap_or_default();
-    let mut lines: Vec<String> =
-        old.lines().filter(|l| l.split_once('=').is_none_or(|(k, _)| k.trim() != key)).map(str::to_owned).collect();
+    let mut lines: Vec<String> = old
+        .lines()
+        .filter(|l| l.split_once('=').is_none_or(|(k, _)| k.trim() != key))
+        .map(str::to_owned)
+        .collect();
     lines.push(format!("{key}={value}"));
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -117,7 +124,10 @@ pub(crate) fn set_menu(open: bool) {
     if !enabled() || MENU.swap(open, Relaxed) == open {
         return;
     }
-    tracing::info!(open, "overlay: the menu (F1); while open the title gets no keyboard or mouse");
+    tracing::info!(
+        open,
+        "overlay: the menu (F1); while open the title gets no keyboard or mouse"
+    );
     input::menu_changed(open);
 }
 
@@ -148,7 +158,8 @@ pub fn fsr_version_chosen() -> Option<u8> {
 
 /// Told the frame interval in milliseconds whenever the menu changes it
 /// (0: no wait), so the title's own limiter and step follow.
-static ON_INTERVAL: std::sync::OnceLock<Box<dyn Fn(f64) + Send + Sync>> = std::sync::OnceLock::new();
+static ON_INTERVAL: std::sync::OnceLock<Box<dyn Fn(f64) + Send + Sync>> =
+    std::sync::OnceLock::new();
 
 pub fn on_frame_interval(f: impl Fn(f64) + Send + Sync + 'static) {
     let _ = ON_INTERVAL.set(Box::new(f));

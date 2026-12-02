@@ -48,7 +48,11 @@ pub fn no_uav_barriers(cmds: Vec<Cmd>) -> (Vec<Cmd>, u32) {
                 dropped += (n - all.len()) as u32;
                 (!all.is_empty()).then_some(Cmd::Barriers { all })
             }
-            Cmd::Enhanced { globals, buffers, textures } => {
+            Cmd::Enhanced {
+                globals,
+                buffers,
+                textures,
+            } => {
                 dropped += globals.len() as u32;
                 (!buffers.is_empty() || !textures.is_empty()).then_some(Cmd::Enhanced {
                     globals: Vec::new(),
@@ -65,9 +69,7 @@ pub fn no_uav_barriers(cmds: Vec<Cmd>) -> (Vec<Cmd>, u32) {
 /// Barriers only: what a list left out still does to the states of
 /// resources.
 pub fn barriers_only(cmds: Vec<Cmd>) -> Vec<Cmd> {
-    cmds.into_iter()
-        .filter(Cmd::is_barrier)
-        .collect()
+    cmds.into_iter().filter(Cmd::is_barrier).collect()
 }
 
 /// Joins the barrier calls with no work between them into one; how many
@@ -86,7 +88,15 @@ pub fn merge_barriers(cmds: Vec<Cmd>) -> (Vec<Cmd>, u32) {
     // Since the open call: quiet state only, and how many such commands.
     let mut quiet = 0usize;
     let names = |all: &[Barrier]| -> Vec<u32> {
-        all.iter().filter_map(|b| if let Barrier::Transition { res, .. } = b { Some(*res) } else { None }).collect()
+        all.iter()
+            .filter_map(|b| {
+                if let Barrier::Transition { res, .. } = b {
+                    Some(*res)
+                } else {
+                    None
+                }
+            })
+            .collect()
     };
     for c in cmds {
         match c {
@@ -117,11 +127,22 @@ pub fn merge_barriers(cmds: Vec<Cmd>) -> (Vec<Cmd>, u32) {
                 }
             }
             c => {
-                if c.works() || matches!(c, Cmd::BeginQuery { .. } | Cmd::EndQuery { .. } | Cmd::Enhanced { .. }) {
+                if c.works()
+                    || matches!(
+                        c,
+                        Cmd::BeginQuery { .. } | Cmd::EndQuery { .. } | Cmd::Enhanced { .. }
+                    )
+                {
                     open = None;
                 }
                 if quiet_only && open.is_some() {
-                    if matches!(c, Cmd::RootSignature { .. } | Cmd::Pipeline { .. } | Cmd::Heaps { .. } | Cmd::Constants { .. }) {
+                    if matches!(
+                        c,
+                        Cmd::RootSignature { .. }
+                            | Cmd::Pipeline { .. }
+                            | Cmd::Heaps { .. }
+                            | Cmd::Constants { .. }
+                    ) {
                         quiet += 1;
                     } else {
                         // Anything else is a use of the list that sends what is held.
@@ -224,7 +245,12 @@ pub struct Clamp {
 /// `SOURCES`, the scratch buffer it
 /// writes as the unordered-access view after it) is taken with all of its
 /// scratch buffer, of `size` bytes.
-pub fn find_clamps(cmds: &[Cmd], psos: &HashSet<u32>, next: &mut u64, size: &dyn Fn(u32) -> u64) -> Vec<Clamp> {
+pub fn find_clamps(
+    cmds: &[Cmd],
+    psos: &HashSet<u32>,
+    next: &mut u64,
+    size: &dyn Fn(u32) -> u64,
+) -> Vec<Clamp> {
     let (mut bound, mut constants, mut to) = (NONE, [0u32; 6], None);
     let mut batched: Option<u32> = None;
     let mut found = Vec::new();
@@ -408,12 +434,20 @@ pub fn skip_clamps(cmds: Vec<Cmd>, clamps: &[Clamp]) -> Vec<Cmd> {
 /// executions and 8 sources. (A batch the host ended for a draw whose
 /// shaders store to buffers is not told apart from one it ended for a full
 /// table there.) By their place in `clamps`.
-pub fn joinable_clamps(cmds: &[Cmd], clamps: &[Clamp], psos: &HashSet<u32>, compute: &HashSet<u32>) -> Vec<usize> {
+pub fn joinable_clamps(
+    cmds: &[Cmd],
+    clamps: &[Clamp],
+    psos: &HashSet<u32>,
+    compute: &HashSet<u32>,
+) -> Vec<usize> {
     use crate::indirect::batch::{JOBS, MOST_SOURCES, WIDE_JOBS};
     // Per pass: its sources and the executions that read it, and whether
     // what lies before it (from the pass before) can have ended a batch.
     let scratches: HashSet<u32> = clamps.iter().map(|c| c.scratch).collect();
-    let names_scratch = |all: &[Barrier]| all.iter().any(|b| matches!(b, Barrier::Transition { res, .. } if scratches.contains(res)));
+    let names_scratch = |all: &[Barrier]| {
+        all.iter()
+            .any(|b| matches!(b, Barrier::Transition { res, .. } if scratches.contains(res)))
+    };
     struct Pass {
         sources: Vec<u32>,
         runs: u32,
@@ -483,7 +517,14 @@ pub fn joinable_clamps(cmds: &[Cmd], clamps: &[Clamp], psos: &HashSet<u32>, comp
                     dispatched = true;
                 }
             }
-            c if c.works() && !matches!(c, Cmd::Draw { .. } | Cmd::DrawIndexed { .. } | Cmd::DispatchMesh { .. }) => ended = true,
+            c if c.works()
+                && !matches!(
+                    c,
+                    Cmd::Draw { .. } | Cmd::DrawIndexed { .. } | Cmd::DispatchMesh { .. }
+                ) =>
+            {
+                ended = true
+            }
             Cmd::Enhanced { .. } => ended = true,
             _ => {}
         }
@@ -496,7 +537,10 @@ pub fn joinable_clamps(cmds: &[Cmd], clamps: &[Clamp], psos: &HashSet<u32>, comp
         let joins = match &head {
             Some((have, runs)) if k > 0 && !p.ended && !(p.dispatched && p.draws_first) => {
                 let new_source = p.sources.iter().any(|s| !passes[k - 1].sources.contains(s));
-                let union = have.iter().chain(p.sources.iter().filter(|s| !have.contains(s))).count();
+                let union = have
+                    .iter()
+                    .chain(p.sources.iter().filter(|s| !have.contains(s)))
+                    .count();
                 (prev_full || new_source) && union <= MOST_SOURCES && runs + p.runs <= WIDE_JOBS
             }
             _ => false,
@@ -522,7 +566,11 @@ pub fn joinable_clamps(cmds: &[Cmd], clamps: &[Clamp], psos: &HashSet<u32>, comp
 /// `clamps`, [`joinable_clamps`]) and their own barrier calls; what they
 /// bounded is read from the results ([`keep_clamped`]). The others stay.
 pub fn skip_some_clamps(cmds: Vec<Cmd>, clamps: &[Clamp], skip: &[usize]) -> Vec<Cmd> {
-    let skipped: HashSet<usize> = skip.iter().filter_map(|&k| clamps.get(k)).map(|c| c.at).collect();
+    let skipped: HashSet<usize> = skip
+        .iter()
+        .filter_map(|&k| clamps.get(k))
+        .map(|c| c.at)
+        .collect();
     if skipped.is_empty() {
         return cmds;
     }
@@ -531,9 +579,7 @@ pub fn skip_some_clamps(cmds: Vec<Cmd>, clamps: &[Clamp], skip: &[usize]) -> Vec
     // back to arguments.
     let mut drop: HashSet<usize> = HashSet::new();
     for c in clamps.iter().filter(|c| skipped.contains(&c.at)) {
-        let moves = |at: usize, after: i32| {
-            matches!(&cmds[at], Cmd::Barriers { all } if all.iter().any(|b| matches!(b, Barrier::Transition { res, after: a, .. } if *res == c.scratch && *a == after)))
-        };
+        let moves = |at: usize, after: i32| matches!(&cmds[at], Cmd::Barriers { all } if all.iter().any(|b| matches!(b, Barrier::Transition { res, after: a, .. } if *res == c.scratch && *a == after)));
         if let Some(before) = (0..c.at).rev().find(|&at| moves(at, UNORDERED_ACCESS)) {
             drop.insert(before);
         }
@@ -611,7 +657,12 @@ pub fn merge_clamp_barriers(cmds: Vec<Cmd>, clamps: &[Clamp]) -> (Vec<Cmd>, u32)
                 }
             }
             c => {
-                if c.works() || matches!(c, Cmd::BeginQuery { .. } | Cmd::EndQuery { .. } | Cmd::Enhanced { .. }) {
+                if c.works()
+                    || matches!(
+                        c,
+                        Cmd::BeginQuery { .. } | Cmd::EndQuery { .. } | Cmd::Enhanced { .. }
+                    )
+                {
                     open = None;
                 }
                 out.push(c);
@@ -634,7 +685,12 @@ pub fn scan_clamps(cmds: Vec<Cmd>, psos: &HashSet<u32>) -> (Vec<Cmd>, u32) {
     for c in &cmds {
         match c {
             Cmd::Pipeline { pso } => bound = *pso,
-            Cmd::RootView { graphics: false, kind: slot::UAV, param, .. } if psos.contains(&bound) && batch_scratch_param(*param) => {
+            Cmd::RootView {
+                graphics: false,
+                kind: slot::UAV,
+                param,
+                ..
+            } if psos.contains(&bound) && batch_scratch_param(*param) => {
                 batched.insert(bound);
             }
             _ => {}
@@ -646,7 +702,11 @@ pub fn scan_clamps(cmds: Vec<Cmd>, psos: &HashSet<u32>) -> (Vec<Cmd>, u32) {
     for c in cmds {
         match c {
             Cmd::Pipeline { pso } if batched.contains(&pso) => {
-                if let Some(Cmd::RootSignature { graphics: false, root }) = out.last_mut() {
+                if let Some(Cmd::RootSignature {
+                    graphics: false,
+                    root,
+                }) = out.last_mut()
+                {
                     *root = SCAN_CLAMP;
                 }
                 scanning = true;
@@ -797,8 +857,7 @@ pub fn batch_clamps(
                     (source, offset + u64::from(constants[3]), constants[0]),
                 );
                 // What it was clamped for follows: a batch is open by then.
-                let full =
-                    |o: &Batch| !o.sources.contains(&source) && o.sources.len() == SOURCES;
+                let full = |o: &Batch| !o.sources.contains(&source) && o.sources.len() == SOURCES;
                 if dirty && (constants[0] != DISPATCH || careful) || open.as_ref().is_some_and(full)
                 {
                     open = None;
@@ -815,7 +874,10 @@ pub fn batch_clamps(
                             flags: 0,
                             res: NONE,
                         },
-                        moved(if readable { INDIRECT_ARGUMENT } else { 0 }, UNORDERED_ACCESS),
+                        moved(
+                            if readable { INDIRECT_ARGUMENT } else { 0 },
+                            UNORDERED_ACCESS,
+                        ),
                     ],
                 });
                 readable = true;
@@ -977,18 +1039,42 @@ pub struct Ambient {
 pub fn find_ambient<'a>(lists: impl IntoIterator<Item = &'a [Cmd]>) -> Option<Ambient> {
     for cmds in lists {
         for (at, c) in cmds.iter().enumerate() {
-            let Cmd::Constants { graphics: false, param: 0, offset: 0, values } = c else {
+            let Cmd::Constants {
+                graphics: false,
+                param: 0,
+                offset: 0,
+                values,
+            } = c
+            else {
                 continue;
             };
-            if values.len() != 15 || !matches!(at.checked_sub(1).map(|b| &cmds[b]), Some(Cmd::RootSignature { graphics: false, .. })) {
+            if values.len() != 15
+                || !matches!(
+                    at.checked_sub(1).map(|b| &cmds[b]),
+                    Some(Cmd::RootSignature {
+                        graphics: false,
+                        ..
+                    })
+                )
+            {
                 continue;
             }
             let mut tables = [None; 2];
             let mut views = [None; 3];
             for c in cmds.iter().skip(at + 1).take(6) {
                 match c {
-                    Cmd::Table { graphics: false, param: p @ 1..=2, slot, .. } => tables[*p as usize - 1] = Some(*slot),
-                    Cmd::RootView { graphics: false, param: p @ 3..=5, va: Va::At { res, offset: 0 }, .. } => {
+                    Cmd::Table {
+                        graphics: false,
+                        param: p @ 1..=2,
+                        slot,
+                        ..
+                    } => tables[*p as usize - 1] = Some(*slot),
+                    Cmd::RootView {
+                        graphics: false,
+                        param: p @ 3..=5,
+                        va: Va::At { res, offset: 0 },
+                        ..
+                    } => {
                         views[*p as usize - 3] = Some(*res);
                     }
                     _ => {}
@@ -1004,7 +1090,13 @@ pub fn find_ambient<'a>(lists: impl IntoIterator<Item = &'a [Cmd]>) -> Option<Am
                 } else {
                     [0.1, 0.45]
                 };
-                return Some(Ambient { cells, points, stats, size: [values[6], values[7]], camera });
+                return Some(Ambient {
+                    cells,
+                    points,
+                    stats,
+                    size: [values[6], values[7]],
+                    camera,
+                });
             }
         }
     }
@@ -1020,12 +1112,24 @@ pub fn ambient_depth(mut cmds: Vec<Cmd>, dwords: u32) -> (Vec<Cmd>, u32) {
     let mut user: Vec<u32> = Vec::new();
     let mut n = 0;
     for at in 0..cmds.len() {
-        let Cmd::Constants { graphics: false, param: 0, offset, values } = &cmds[at] else {
+        let Cmd::Constants {
+            graphics: false,
+            param: 0,
+            offset,
+            values,
+        } = &cmds[at]
+        else {
             continue;
         };
         let ours = values.len() == 15
             && *offset == 0
-            && matches!(at.checked_sub(1).map(|b| &cmds[b]), Some(Cmd::RootSignature { graphics: false, .. }));
+            && matches!(
+                at.checked_sub(1).map(|b| &cmds[b]),
+                Some(Cmd::RootSignature {
+                    graphics: false,
+                    ..
+                })
+            );
         if !ours {
             let end = *offset as usize + values.len();
             if user.len() < end {
@@ -1034,8 +1138,20 @@ pub fn ambient_depth(mut cmds: Vec<Cmd>, dwords: u32) -> (Vec<Cmd>, u32) {
             user[*offset as usize..end].copy_from_slice(values);
             continue;
         }
-        let (Some(Cmd::Table { graphics: false, param: 1, slot: a, .. }), Some(Cmd::Table { graphics: false, param: 2, slot: b, .. })) =
-            (cmds.get(at + 1), cmds.get(at + 2))
+        let (
+            Some(Cmd::Table {
+                graphics: false,
+                param: 1,
+                slot: a,
+                ..
+            }),
+            Some(Cmd::Table {
+                graphics: false,
+                param: 2,
+                slot: b,
+                ..
+            }),
+        ) = (cmds.get(at + 1), cmds.get(at + 2))
         else {
             continue;
         };
@@ -1057,8 +1173,15 @@ pub fn ambient_depth(mut cmds: Vec<Cmd>, dwords: u32) -> (Vec<Cmd>, u32) {
 /// diffuse light (`crate::ambient::ambient_pipelines`, in that order), in
 /// lists edited by [`ambient`].
 pub const AMBIENT_ROOT: u32 = u32::MAX - 8;
-pub const AMBIENT_PASSES: [u32; 7] =
-    [u32::MAX - 8, u32::MAX - 9, u32::MAX - 10, u32::MAX - 11, u32::MAX - 12, u32::MAX - 13, u32::MAX - 14];
+pub const AMBIENT_PASSES: [u32; 7] = [
+    u32::MAX - 8,
+    u32::MAX - 9,
+    u32::MAX - 10,
+    u32::MAX - 11,
+    u32::MAX - 12,
+    u32::MAX - 13,
+    u32::MAX - 14,
+];
 
 /// How [`ambient`] changes the stand-in for the diffuse light of a capture.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1086,7 +1209,9 @@ pub struct AmbientEdit {
 /// down). With `old`, only the share of the recorded passes is changed.
 /// How many times (both kinds).
 pub fn ambient(cmds: Vec<Cmd>, edit: AmbientEdit) -> (Vec<Cmd>, u32) {
-    let wait = || Cmd::Barriers { all: vec![Barrier::Uav { flags: 0, res: 0 }] };
+    let wait = || Cmd::Barriers {
+        all: vec![Barrier::Uav { flags: 0, res: 0 }],
+    };
     let is_wait = |c: &Cmd| matches!(c, Cmd::Barriers { all } if all.iter().all(|b| matches!(b, Barrier::Uav { res: 0, .. })));
     let mut out: Vec<Cmd> = Vec::with_capacity(cmds.len() + 16);
     let mut n = 0;
@@ -1094,11 +1219,28 @@ pub fn ambient(cmds: Vec<Cmd>, edit: AmbientEdit) -> (Vec<Cmd>, u32) {
     while at < cmds.len() {
         let c = &cmds[at];
         let ours = matches!(c, Cmd::Constants { graphics: false, param: 0, offset: 0, values } if values.len() == 15)
-            && matches!(out.last(), Some(Cmd::RootSignature { graphics: false, .. }));
+            && matches!(
+                out.last(),
+                Some(Cmd::RootSignature {
+                    graphics: false,
+                    ..
+                })
+            );
         let tables = match (cmds.get(at + 1), cmds.get(at + 2)) {
-            (Some(Cmd::Table { graphics: false, param: 1, slot: a, .. }), Some(Cmd::Table { graphics: false, param: 2, slot: b, .. })) => {
-                Some(a == b)
-            }
+            (
+                Some(Cmd::Table {
+                    graphics: false,
+                    param: 1,
+                    slot: a,
+                    ..
+                }),
+                Some(Cmd::Table {
+                    graphics: false,
+                    param: 2,
+                    slot: b,
+                    ..
+                }),
+            ) => Some(a == b),
             _ => None,
         };
         // (The reflections' stand-in also has two tables of other views, and
@@ -1114,7 +1256,9 @@ pub fn ambient(cmds: Vec<Cmd>, edit: AmbientEdit) -> (Vec<Cmd>, u32) {
             at += 1;
             continue;
         };
-        let Cmd::Constants { values, .. } = c else { unreachable!() };
+        let Cmd::Constants { values, .. } = c else {
+            unreachable!()
+        };
         let mut values = values.clone();
         let size = [values[6], values[7]];
         if let Some(level) = edit.level {
@@ -1130,17 +1274,38 @@ pub fn ambient(cmds: Vec<Cmd>, edit: AmbientEdit) -> (Vec<Cmd>, u32) {
             }
         }
         if edit.old {
-            out.push(Cmd::Constants { graphics: false, param: 0, offset: 0, values });
+            out.push(Cmd::Constants {
+                graphics: false,
+                param: 0,
+                offset: 0,
+                values,
+            });
             at += 1;
             n += 1;
             continue;
         }
         out.pop();
-        out.push(Cmd::RootSignature { graphics: false, root: AMBIENT_ROOT });
-        out.push(Cmd::Constants { graphics: false, param: 0, offset: 0, values });
+        out.push(Cmd::RootSignature {
+            graphics: false,
+            root: AMBIENT_ROOT,
+        });
+        out.push(Cmd::Constants {
+            graphics: false,
+            param: 0,
+            offset: 0,
+            values,
+        });
         at += 1;
         // The tables and buffers as recorded.
-        while let Some(c @ (Cmd::Table { graphics: false, .. } | Cmd::RootView { graphics: false, .. })) = cmds.get(at) {
+        while let Some(
+            c @ (Cmd::Table {
+                graphics: false, ..
+            }
+            | Cmd::RootView {
+                graphics: false, ..
+            }),
+        ) = cmds.get(at)
+        {
             out.push(c.clone());
             at += 1;
         }
@@ -1164,13 +1329,26 @@ pub fn ambient(cmds: Vec<Cmd>, edit: AmbientEdit) -> (Vec<Cmd>, u32) {
                 _ => break,
             }
         }
-        out.push(Cmd::RootView { graphics: false, kind: slot::UAV, param: 6, va: Va::At { res: REFLECT_SKIES, offset: 0 } });
+        out.push(Cmd::RootView {
+            graphics: false,
+            kind: slot::UAV,
+            param: 6,
+            va: Va::At {
+                res: REFLECT_SKIES,
+                offset: 0,
+            },
+        });
         let [keep, mean, place, gather, tally, typical, raise_pass] = AMBIENT_PASSES;
         let passes = if same {
             vec![(keep, [8, 9, 1]), (mean, [1, 1, 1])]
         } else {
             let pts = crate::ambient::POINTS_GROUPS;
-            let mut passes = vec![(place, [8, 9, 1]), (gather, pts), (tally, pts), (typical, [1, 1, 1])];
+            let mut passes = vec![
+                (place, [8, 9, 1]),
+                (gather, pts),
+                (tally, pts),
+                (typical, [1, 1, 1]),
+            ];
             if edit.level != Some(0.0) {
                 passes.push((raise_pass, raise));
             }
@@ -1213,12 +1391,20 @@ pub fn reflect(
         match &c {
             Cmd::Pipeline { pso } => bound = *pso,
             Cmd::Heaps { heaps } => heap = heaps.first().copied().unwrap_or(NONE),
-            Cmd::RootSignature { graphics: false, root: r } => {
+            Cmd::RootSignature {
+                graphics: false,
+                root: r,
+            } => {
                 root = Some(*r);
                 given.clear();
                 user.clear();
             }
-            Cmd::Constants { graphics: false, param, offset, values } => {
+            Cmd::Constants {
+                graphics: false,
+                param,
+                offset,
+                values,
+            } => {
                 if *param == 0 {
                     let end = *offset as usize + values.len();
                     if user.len() < end {
@@ -1228,7 +1414,12 @@ pub fn reflect(
                 }
                 given.push(c.clone());
             }
-            Cmd::Table { graphics: false, .. } | Cmd::RootView { graphics: false, .. } => given.push(c.clone()),
+            Cmd::Table {
+                graphics: false, ..
+            }
+            | Cmd::RootView {
+                graphics: false, ..
+            } => given.push(c.clone()),
             _ => {}
         }
         let image = matches!(c, Cmd::Dispatch { .. } | Cmd::Indirect { .. })
@@ -1236,9 +1427,11 @@ pub fn reflect(
             .flatten();
         out.push(c);
         let place = |(param, dwords): (u8, u32)| {
-            user.get(4 + usize::from(param)).map(|&start| (start + dwords * 4) / 32)
+            user.get(4 + usize::from(param))
+                .map(|&start| (start + dwords * 4) / 32)
         };
-        let (Some(root), Some(image), Some(depth)) = (root, image.and_then(place), place(depth)) else {
+        let (Some(root), Some(image), Some(depth)) = (root, image.and_then(place), place(depth))
+        else {
             continue;
         };
         if heap == NONE {
@@ -1246,27 +1439,66 @@ pub fn reflect(
         }
         let probe = place(probe).unwrap_or(depth);
         n += 1;
-        let wait = || Cmd::Barriers { all: vec![Barrier::Uav { flags: 0, res: 0 }] };
-        let view = |param, res| Cmd::RootView { graphics: false, kind: slot::UAV, param, va: Va::At { res, offset: 0 } };
+        let wait = || Cmd::Barriers {
+            all: vec![Barrier::Uav { flags: 0, res: 0 }],
+        };
+        let view = |param, res| Cmd::RootView {
+            graphics: false,
+            kind: slot::UAV,
+            param,
+            va: Va::At { res, offset: 0 },
+        };
         let [w, h] = ambient.size;
         out.extend([
             wait(),
-            Cmd::RootSignature { graphics: false, root: REFLECT_ROOT },
-            Cmd::Constants { graphics: false, param: 0, offset: 0, values: words.to_vec() },
-            Cmd::Table { graphics: false, param: 1, heap, slot: depth },
-            Cmd::Table { graphics: false, param: 2, heap, slot: image },
+            Cmd::RootSignature {
+                graphics: false,
+                root: REFLECT_ROOT,
+            },
+            Cmd::Constants {
+                graphics: false,
+                param: 0,
+                offset: 0,
+                values: words.to_vec(),
+            },
+            Cmd::Table {
+                graphics: false,
+                param: 1,
+                heap,
+                slot: depth,
+            },
+            Cmd::Table {
+                graphics: false,
+                param: 2,
+                heap,
+                slot: image,
+            },
             view(3, ambient.cells),
             view(4, ambient.points),
             view(5, ambient.stats),
             view(6, REFLECT_SKIES),
-            Cmd::Table { graphics: false, param: 7, heap, slot: probe },
+            Cmd::Table {
+                graphics: false,
+                param: 7,
+                heap,
+                slot: probe,
+            },
             Cmd::Pipeline { pso: REFLECT_SKY },
-            Cmd::Dispatch { groups: crate::ambient::POINTS_GROUPS },
+            Cmd::Dispatch {
+                groups: crate::ambient::POINTS_GROUPS,
+            },
             wait(),
-            Cmd::Pipeline { pso: REFLECT_MIRROR },
-            Cmd::Dispatch { groups: [w.div_ceil(8), h.div_ceil(8), 1] },
+            Cmd::Pipeline {
+                pso: REFLECT_MIRROR,
+            },
+            Cmd::Dispatch {
+                groups: [w.div_ceil(8), h.div_ceil(8), 1],
+            },
             wait(),
-            Cmd::RootSignature { graphics: false, root },
+            Cmd::RootSignature {
+                graphics: false,
+                root,
+            },
         ]);
         out.extend(given.iter().cloned());
         out.push(Cmd::Pipeline { pso: bound });
@@ -1282,30 +1514,100 @@ mod tests {
     fn the_reflections_stand_in_follows_their_resolve_and_puts_back_what_was_bound() {
         let at = |res| Va::At { res, offset: 0 };
         let ambient_list = vec![
-            Cmd::RootSignature { graphics: false, root: 9 },
-            Cmd::Constants { graphics: false, param: 0, offset: 0, values: vec![0, 0, 0, 0, 0, 0, 2560, 1440, 0, 0, 0, 0, 0, 0, 0] },
-            Cmd::Table { graphics: false, param: 1, heap: 5, slot: 100 },
-            Cmd::Table { graphics: false, param: 2, heap: 5, slot: 200 },
-            Cmd::RootView { graphics: false, kind: slot::UAV, param: 3, va: at(11) },
-            Cmd::RootView { graphics: false, kind: slot::UAV, param: 4, va: at(12) },
-            Cmd::RootView { graphics: false, kind: slot::UAV, param: 5, va: at(13) },
+            Cmd::RootSignature {
+                graphics: false,
+                root: 9,
+            },
+            Cmd::Constants {
+                graphics: false,
+                param: 0,
+                offset: 0,
+                values: vec![0, 0, 0, 0, 0, 0, 2560, 1440, 0, 0, 0, 0, 0, 0, 0],
+            },
+            Cmd::Table {
+                graphics: false,
+                param: 1,
+                heap: 5,
+                slot: 100,
+            },
+            Cmd::Table {
+                graphics: false,
+                param: 2,
+                heap: 5,
+                slot: 200,
+            },
+            Cmd::RootView {
+                graphics: false,
+                kind: slot::UAV,
+                param: 3,
+                va: at(11),
+            },
+            Cmd::RootView {
+                graphics: false,
+                kind: slot::UAV,
+                param: 4,
+                va: at(12),
+            },
+            Cmd::RootView {
+                graphics: false,
+                kind: slot::UAV,
+                param: 5,
+                va: at(13),
+            },
             Cmd::Pipeline { pso: 8 },
             Cmd::Dispatch { groups: [8, 9, 1] },
         ];
         let ambient = find_ambient([ambient_list.as_slice()]).expect("found");
-        assert_eq!(ambient, Ambient { cells: 11, points: 12, stats: 13, size: [2560, 1440], camera: [0.1, 0.45] });
-        let mut resolved = vec![Cmd::Constants { graphics: false, param: 0, offset: 0, values: vec![0, 0, 0, 0, 32 * 3000, 0] }];
+        assert_eq!(
+            ambient,
+            Ambient {
+                cells: 11,
+                points: 12,
+                stats: 13,
+                size: [2560, 1440],
+                camera: [0.1, 0.45]
+            }
+        );
+        let mut resolved = vec![Cmd::Constants {
+            graphics: false,
+            param: 0,
+            offset: 0,
+            values: vec![0, 0, 0, 0, 32 * 3000, 0],
+        }];
         resolved.extend(ambient_list.iter().cloned());
         let (moved, n) = ambient_depth(resolved, 688);
         assert_eq!(n, 1);
-        assert_eq!(moved[3], Cmd::Table { graphics: false, param: 1, heap: 5, slot: 3086 });
-        let title = Cmd::Constants { graphics: false, param: 0, offset: 0, values: vec![0, 0, 0, 0, 32 * 1000, 32 * 2000, 0, 0] };
+        assert_eq!(
+            moved[3],
+            Cmd::Table {
+                graphics: false,
+                param: 1,
+                heap: 5,
+                slot: 3086
+            }
+        );
+        let title = Cmd::Constants {
+            graphics: false,
+            param: 0,
+            offset: 0,
+            values: vec![0, 0, 0, 0, 32 * 1000, 32 * 2000, 0, 0],
+        };
         let cmds = vec![
             Cmd::Heaps { heaps: vec![5] },
-            Cmd::RootSignature { graphics: false, root: 3 },
+            Cmd::RootSignature {
+                graphics: false,
+                root: 3,
+            },
             Cmd::Pipeline { pso: 7 },
             title.clone(),
-            Cmd::Indirect { signature: 1, most: 1, args: 2, at: 0, count: 0, count_at: 0 },
+            Cmd::Indirect {
+                signature: 1,
+                most: 1,
+                args: 2,
+                at: 0,
+                count: 0,
+                count_at: 0,
+            },
             Cmd::Pipeline { pso: 6 },
             go(),
         ];
@@ -1313,13 +1615,41 @@ mod tests {
         let (out, n) = reflect(cmds, &resolves, &ambient, &[0; 15], ((0, 448), (0, 832)));
         assert_eq!(n, 1);
         // Depth at 1000 + 448 / 8, the reflections at 2000 + 128 / 8.
-        assert!(out.contains(&Cmd::Table { graphics: false, param: 1, heap: 5, slot: 1056 }));
-        assert!(out.contains(&Cmd::Table { graphics: false, param: 2, heap: 5, slot: 2016 }));
+        assert!(out.contains(&Cmd::Table {
+            graphics: false,
+            param: 1,
+            heap: 5,
+            slot: 1056
+        }));
+        assert!(out.contains(&Cmd::Table {
+            graphics: false,
+            param: 2,
+            heap: 5,
+            slot: 2016
+        }));
         // The sky probe at 1000 + 832 / 8.
-        assert!(out.contains(&Cmd::Table { graphics: false, param: 7, heap: 5, slot: 1104 }));
-        let back = out.iter().rposition(|c| *c == Cmd::RootSignature { graphics: false, root: 3 }).unwrap();
+        assert!(out.contains(&Cmd::Table {
+            graphics: false,
+            param: 7,
+            heap: 5,
+            slot: 1104
+        }));
+        let back = out
+            .iter()
+            .rposition(|c| {
+                *c == Cmd::RootSignature {
+                    graphics: false,
+                    root: 3,
+                }
+            })
+            .unwrap();
         assert_eq!(&out[back + 1..back + 3], &[title, Cmd::Pipeline { pso: 7 }]);
-        assert_eq!(out.iter().filter(|c| matches!(c, Cmd::Dispatch { .. })).count(), 3);
+        assert_eq!(
+            out.iter()
+                .filter(|c| matches!(c, Cmd::Dispatch { .. }))
+                .count(),
+            3
+        );
     }
 
     #[test]
@@ -1327,12 +1657,38 @@ mod tests {
         let at = |res| Va::At { res, offset: 0 };
         let wait = || barriers(&[uav(0)]);
         let tables = [
-            Cmd::Table { graphics: false, param: 1, heap: 5, slot: 100 },
-            Cmd::Table { graphics: false, param: 2, heap: 5, slot: 200 },
-            Cmd::RootView { graphics: false, kind: slot::UAV, param: 3, va: at(11) },
+            Cmd::Table {
+                graphics: false,
+                param: 1,
+                heap: 5,
+                slot: 100,
+            },
+            Cmd::Table {
+                graphics: false,
+                param: 2,
+                heap: 5,
+                slot: 200,
+            },
+            Cmd::RootView {
+                graphics: false,
+                kind: slot::UAV,
+                param: 3,
+                va: at(11),
+            },
         ];
         let words = vec![0.8f32.to_bits(), 0, 0, 0, 0, 0, 64, 32, 0, 0, 0, 0, 0, 0, 0];
-        let mut cmds = vec![Cmd::RootSignature { graphics: false, root: 9 }, Cmd::Constants { graphics: false, param: 0, offset: 0, values: words.clone() }];
+        let mut cmds = vec![
+            Cmd::RootSignature {
+                graphics: false,
+                root: 9,
+            },
+            Cmd::Constants {
+                graphics: false,
+                param: 0,
+                offset: 0,
+                values: words.clone(),
+            },
+        ];
         cmds.extend(tables.iter().cloned());
         for groups in [[8, 9, 1], [20, 45, 1], [8, 4, 1]] {
             cmds.extend([pso(8), Cmd::Dispatch { groups }, wait()]);
@@ -1340,14 +1696,45 @@ mod tests {
         // The title's next command, and the reflections' stand-in (whose
         // first pass is the sky shares'), which stay.
         cmds.push(pso(77));
-        cmds.extend([Cmd::RootSignature { graphics: false, root: 9 }, Cmd::Constants { graphics: false, param: 0, offset: 0, values: words.clone() }]);
+        cmds.extend([
+            Cmd::RootSignature {
+                graphics: false,
+                root: 9,
+            },
+            Cmd::Constants {
+                graphics: false,
+                param: 0,
+                offset: 0,
+                values: words.clone(),
+            },
+        ]);
         cmds.extend(tables.iter().cloned());
-        cmds.extend([pso(8), Cmd::Dispatch { groups: [20, 45, 1] }, wait()]);
+        cmds.extend([
+            pso(8),
+            Cmd::Dispatch {
+                groups: [20, 45, 1],
+            },
+            wait(),
+        ]);
 
-        let (out, n) = ambient(cmds.clone(), AmbientEdit { level: Some(0.08), ..Default::default() });
+        let (out, n) = ambient(
+            cmds.clone(),
+            AmbientEdit {
+                level: Some(0.08),
+                ..Default::default()
+            },
+        );
         assert_eq!(n, 1);
-        assert_eq!(out[0], Cmd::RootSignature { graphics: false, root: AMBIENT_ROOT });
-        let Cmd::Constants { values, .. } = &out[1] else { panic!("constants") };
+        assert_eq!(
+            out[0],
+            Cmd::RootSignature {
+                graphics: false,
+                root: AMBIENT_ROOT
+            }
+        );
+        let Cmd::Constants { values, .. } = &out[1] else {
+            panic!("constants")
+        };
         assert_eq!(f32::from_bits(values[0]), 0.08);
         assert_eq!(&out[2..5], &tables);
         let dispatched: Vec<[u32; 3]> = out
@@ -1358,32 +1745,108 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(dispatched, [[8, 9, 1], crate::ambient::POINTS_GROUPS, crate::ambient::POINTS_GROUPS, [1, 1, 1], [8, 4, 1]]);
+        assert_eq!(
+            dispatched,
+            [
+                [8, 9, 1],
+                crate::ambient::POINTS_GROUPS,
+                crate::ambient::POINTS_GROUPS,
+                [1, 1, 1],
+                [8, 4, 1]
+            ]
+        );
         assert!(out.contains(&pso(AMBIENT_PASSES[6])) && !out[..10].contains(&pso(8)));
         let next = out.iter().position(|c| *c == pso(77)).unwrap();
         assert_eq!(&out[next + 1..], &cmds[cmds.len() - 8..]);
 
         // At a share of 0, no raise; with `old`, only the share changes.
-        let (out, _) = ambient(cmds.clone(), AmbientEdit { level: Some(0.0), ..Default::default() });
+        let (out, _) = ambient(
+            cmds.clone(),
+            AmbientEdit {
+                level: Some(0.0),
+                ..Default::default()
+            },
+        );
         assert!(!out.contains(&pso(AMBIENT_PASSES[6])));
-        let (out, n) = ambient(cmds.clone(), AmbientEdit { level: Some(0.08), old: true, ..Default::default() });
+        let (out, n) = ambient(
+            cmds.clone(),
+            AmbientEdit {
+                level: Some(0.08),
+                old: true,
+                ..Default::default()
+            },
+        );
         assert_eq!((n, out.len()), (1, cmds.len()));
-        assert_eq!(out[1], Cmd::Constants { graphics: false, param: 0, offset: 0, values: [&[0.08f32.to_bits()][..], &words[1..]].concat() });
+        assert_eq!(
+            out[1],
+            Cmd::Constants {
+                graphics: false,
+                param: 0,
+                offset: 0,
+                values: [&[0.08f32.to_bits()][..], &words[1..]].concat()
+            }
+        );
 
         // Where the light of visible surfaces is kept (the same view twice):
         // the cells and their mean, with the bright region and the rule
         // before given to them.
-        let mut kept = vec![Cmd::RootSignature { graphics: false, root: 9 }, Cmd::Constants { graphics: false, param: 0, offset: 0, values: words.clone() }];
+        let mut kept = vec![
+            Cmd::RootSignature {
+                graphics: false,
+                root: 9,
+            },
+            Cmd::Constants {
+                graphics: false,
+                param: 0,
+                offset: 0,
+                values: words.clone(),
+            },
+        ];
         kept.extend([
-            Cmd::Table { graphics: false, param: 1, heap: 5, slot: 300 },
-            Cmd::Table { graphics: false, param: 2, heap: 5, slot: 300 },
-            Cmd::RootView { graphics: false, kind: slot::UAV, param: 3, va: at(11) },
+            Cmd::Table {
+                graphics: false,
+                param: 1,
+                heap: 5,
+                slot: 300,
+            },
+            Cmd::Table {
+                graphics: false,
+                param: 2,
+                heap: 5,
+                slot: 300,
+            },
+            Cmd::RootView {
+                graphics: false,
+                kind: slot::UAV,
+                param: 3,
+                va: at(11),
+            },
         ]);
-        kept.extend([pso(8), Cmd::Dispatch { groups: [8, 9, 1] }, wait(), pso(8), Cmd::Dispatch { groups: [1, 1, 1] }, wait(), pso(77)]);
-        let (out, n) = ambient(kept, AmbientEdit { light: 3.0, before: true, ..Default::default() });
+        kept.extend([
+            pso(8),
+            Cmd::Dispatch { groups: [8, 9, 1] },
+            wait(),
+            pso(8),
+            Cmd::Dispatch { groups: [1, 1, 1] },
+            wait(),
+            pso(77),
+        ]);
+        let (out, n) = ambient(
+            kept,
+            AmbientEdit {
+                light: 3.0,
+                before: true,
+                ..Default::default()
+            },
+        );
         assert_eq!(n, 1);
-        let Cmd::Constants { values, .. } = &out[1] else { panic!("constants") };
-        assert_eq!((f32::from_bits(values[1]), f32::from_bits(values[2])), (-3.0, -1.0));
+        let Cmd::Constants { values, .. } = &out[1] else {
+            panic!("constants")
+        };
+        assert_eq!(
+            (f32::from_bits(values[1]), f32::from_bits(values[2])),
+            (-3.0, -1.0)
+        );
         let tail = &out[out.len() - 7..];
         assert_eq!(tail[0], pso(AMBIENT_PASSES[0]));
         assert_eq!(tail[3], pso(AMBIENT_PASSES[1]));
@@ -1578,9 +2041,24 @@ mod tests {
         let mut next = 0;
         let size = |id: u32| u64::from(id) * 1000;
         let found = find_clamps(&list, &HashSet::from([9]), &mut next, &size);
-        assert_eq!(found, [Clamp { at: 5, scratch: 7, bytes: 7000, result: 0 }]);
+        assert_eq!(
+            found,
+            [Clamp {
+                at: 5,
+                scratch: 7,
+                bytes: 7000,
+                result: 0
+            }]
+        );
         assert_eq!(next, 7168);
-        let (same, done) = batch_clamps(list.clone(), &HashSet::from([9]), &HashSet::new(), 99, false, &mut Vec::new());
+        let (same, done) = batch_clamps(
+            list.clone(),
+            &HashSet::from([9]),
+            &HashSet::new(),
+            99,
+            false,
+            &mut Vec::new(),
+        );
         assert_eq!((same, done), (list, Batched::default()));
     }
 
@@ -1728,9 +2206,16 @@ mod tests {
         for (careful, batches) in [(false, 3), (true, 4)] {
             let mut jobs = Vec::new();
             let (out, done) = batch_clamps(list.clone(), &clamps, &compute, 99, careful, &mut jobs);
-            assert_eq!((done.clamps, done.batches, done.jobs), (5, batches, 6), "careful {careful}");
+            assert_eq!(
+                (done.clamps, done.batches, done.jobs),
+                (5, batches, 6),
+                "careful {careful}"
+            );
             assert_eq!(jobs.len(), table * batches as usize);
-            let passes = out.iter().filter(|c| matches!(c, Cmd::Pipeline { pso: BATCH })).count();
+            let passes = out
+                .iter()
+                .filter(|c| matches!(c, Cmd::Pipeline { pso: BATCH }))
+                .count();
             assert_eq!(passes, batches as usize);
             // Nothing of the clamps is left; the title's wait is.
             assert!(!out.contains(&pso(9)) && out.contains(&barriers(&[uav(0)])));
@@ -1764,7 +2249,11 @@ mod tests {
             let sources: Vec<u32> = out
                 .iter()
                 .filter_map(|c| match c {
-                    Cmd::RootView { param: 1, va: Va::At { res, .. }, .. } => Some(*res),
+                    Cmd::RootView {
+                        param: 1,
+                        va: Va::At { res, .. },
+                        ..
+                    } => Some(*res),
                     _ => None,
                 })
                 .collect();
@@ -1774,7 +2263,8 @@ mod tests {
         }
         // A list without clamps is left as it is.
         let plain = vec![pso(1), go(), barriers(&[uav(0)])];
-        let (out, done) = batch_clamps(plain.clone(), &clamps, &compute, 99, false, &mut Vec::new());
+        let (out, done) =
+            batch_clamps(plain.clone(), &clamps, &compute, 99, false, &mut Vec::new());
         assert_eq!((out, done), (plain, Batched::default()));
     }
 
@@ -1790,11 +2280,18 @@ mod tests {
         };
         let mut out = vec![
             barriers(&[uav(0), moved(7, INDIRECT_ARGUMENT, UNORDERED_ACCESS)]),
-            Cmd::RootSignature { graphics: false, root: 8 },
+            Cmd::RootSignature {
+                graphics: false,
+                root: 8,
+            },
             pso(9),
         ];
         for i in 0..4 {
-            out.push(view(slot::SRV, i, sources.get(i).copied().unwrap_or(sources[0])));
+            out.push(view(
+                slot::SRV,
+                i,
+                sources.get(i).copied().unwrap_or(sources[0]),
+            ));
         }
         out.extend([
             view(slot::SRV, 4, 50),
@@ -1850,9 +2347,16 @@ mod tests {
         assert_eq!(found.len(), 6);
         assert_eq!(joinable_clamps(&list, &found, &psos, &compute), [1, 2]);
         let out = skip_some_clamps(list.clone(), &found, &[1, 2]);
-        assert_eq!(out.iter().filter(|c| matches!(c, Cmd::Dispatch { .. })).count(), 4);
+        assert_eq!(
+            out.iter()
+                .filter(|c| matches!(c, Cmd::Dispatch { .. }))
+                .count(),
+            4
+        );
         // Their own barrier calls went with them; the others' stayed.
-        let moves = |l: &[Cmd]| l.iter().filter(|c| matches!(c, Cmd::Barriers { all } if all.iter().any(|b| matches!(b, Barrier::Transition { res: 7, .. })))).count();
+        let moves = |l: &[Cmd]| {
+            l.iter().filter(|c| matches!(c, Cmd::Barriers { all } if all.iter().any(|b| matches!(b, Barrier::Transition { res: 7, .. })))).count()
+        };
         assert_eq!((moves(&list), moves(&out)), (12, 8));
         // Their executions read the results; the others the scratch buffer.
         let reads: Vec<(u32, u64)> = out
@@ -1882,15 +2386,34 @@ mod tests {
         let found = find_clamps(&list, &psos, &mut next, &|_| 1024);
         let (merged, saved) = merge_clamp_barriers(list.clone(), &found);
         assert_eq!(saved, 1);
-        assert_eq!(merged[0], barriers(&[uav(0), moved(7, INDIRECT_ARGUMENT, UNORDERED_ACCESS)]));
+        assert_eq!(
+            merged[0],
+            barriers(&[uav(0), moved(7, INDIRECT_ARGUMENT, UNORDERED_ACCESS)])
+        );
         assert_eq!(merged.len(), list.len() - 1);
         let (swapped, n) = scan_clamps(list.clone(), &psos);
         assert_eq!(n, 2);
         assert!(swapped.contains(&Cmd::Pipeline { pso: SCAN_CLAMP }) && !swapped.contains(&pso(9)));
-        assert!(swapped.contains(&Cmd::RootSignature { graphics: false, root: SCAN_CLAMP }));
-        assert_eq!(swapped.iter().filter(|c| **c == Cmd::Dispatch { groups: [1, 1, 1] }).count(), 3);
+        assert!(swapped.contains(&Cmd::RootSignature {
+            graphics: false,
+            root: SCAN_CLAMP
+        }));
+        assert_eq!(
+            swapped
+                .iter()
+                .filter(|c| **c == Cmd::Dispatch { groups: [1, 1, 1] })
+                .count(),
+            3
+        );
         // A clamp of one execution (no scratch buffer of a batch) stays.
-        let one = vec![Cmd::RootSignature { graphics: false, root: 8 }, pso(9), go()];
+        let one = vec![
+            Cmd::RootSignature {
+                graphics: false,
+                root: 8,
+            },
+            pso(9),
+            go(),
+        ];
         assert_eq!(scan_clamps(one.clone(), &psos), (one, 0));
     }
 }

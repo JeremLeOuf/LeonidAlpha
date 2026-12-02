@@ -62,7 +62,8 @@ pub(crate) fn more() -> bool {
         return on && self::on();
     }
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    on() && *ON.get_or_init(|| std::env::var_os("VICTORY_JOIN_BARRIERS_MORE").is_some_and(|v| v == "1"))
+    on() && *ON
+        .get_or_init(|| std::env::var_os("VICTORY_JOIN_BARRIERS_MORE").is_some_and(|v| v == "1"))
 }
 
 /// Barriers held. Their resources are borrowed: the list's states hold the
@@ -75,7 +76,8 @@ unsafe impl Send for Held {}
 
 /// Since the last frame-rate line: barrier calls asked for while held, calls
 /// made of them, and state changes folded into a held one ([`more`]).
-pub(crate) static STATS: [std::sync::atomic::AtomicU64; 3] = [const { std::sync::atomic::AtomicU64::new(0) }; 3];
+pub(crate) static STATS: [std::sync::atomic::AtomicU64; 3] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 3];
 
 pub(crate) struct Rec {
     list: ID3D12GraphicsCommandList,
@@ -91,7 +93,14 @@ impl Rec {
         let list1 = windows::core::Interface::cast::<ID3D12GraphicsCommandList1>(&list).ok();
         let list6 = windows::core::Interface::cast::<ID3D12GraphicsCommandList6>(&list).ok();
         let list7 = windows::core::Interface::cast::<ID3D12GraphicsCommandList7>(&list).ok();
-        Self { list, list1, list6, list7, any: AtomicBool::new(false), held: Mutex::new(Held(Vec::new())) }
+        Self {
+            list,
+            list1,
+            list6,
+            list7,
+            any: AtomicBool::new(false),
+            held: Mutex::new(Held(Vec::new())),
+        }
     }
 
     /// Records `barriers` now, or holds them for the next use of the list.
@@ -130,7 +139,8 @@ impl Rec {
                 let conflict = !held.0.is_empty()
                     && barriers.iter().enumerate().any(|(i, b)| {
                         keep & (1u64 << i) != 0
-                            && named(b).is_some_and(|r| held.0.iter().filter_map(named).any(|h| h == r))
+                            && named(b)
+                                .is_some_and(|r| held.0.iter().filter_map(named).any(|h| h == r))
                     });
                 if conflict {
                     // SAFETY: as in `flush`.
@@ -156,7 +166,11 @@ impl Rec {
             }
             // A resource whose state changes again: what is held goes first, so
             // that no call holds two changes of one resource.
-            if rest.iter().filter_map(|b| named(b)).any(|r| held.0.iter().filter_map(named).any(|h| h == r)) {
+            if rest
+                .iter()
+                .filter_map(|b| named(b))
+                .any(|r| held.0.iter().filter_map(named).any(|h| h == r))
+            {
                 if !held.0.is_empty() {
                     // SAFETY: as in `flush`.
                     unsafe { self.list.ResourceBarrier(&held.0) };
@@ -166,7 +180,8 @@ impl Rec {
             }
             // SAFETY: a plain copy of the descriptions; nothing is released
             // through them (their pointers are borrowed, `ManuallyDrop`).
-            held.0.extend(rest.iter().map(|b| unsafe { std::ptr::read(*b) }));
+            held.0
+                .extend(rest.iter().map(|b| unsafe { std::ptr::read(*b) }));
         }
         STATS[0].fetch_add(1, Relaxed);
         self.any.store(!held.0.is_empty(), Relaxed);
@@ -218,7 +233,9 @@ impl Rec {
         let group = D3D12_BARRIER_GROUP {
             Type: D3D12_BARRIER_TYPE_GLOBAL,
             NumBarriers: 1,
-            Anonymous: D3D12_BARRIER_GROUP_0 { pGlobalBarriers: barrier },
+            Anonymous: D3D12_BARRIER_GROUP_0 {
+                pGlobalBarriers: barrier,
+            },
         };
         // SAFETY: the caller's; the barrier outlives the call.
         unsafe { list.Barrier(&[group]) };
@@ -277,7 +294,10 @@ fn round_trip(state: D3D12_RESOURCE_STATES) -> Option<bool> {
     if state == D3D12_RESOURCE_STATE_UNORDERED_ACCESS {
         return Some(true);
     }
-    if state == D3D12_RESOURCE_STATE_RENDER_TARGET || state == D3D12_RESOURCE_STATE_DEPTH_WRITE || (s != 0 && s & !READ_ONLY == 0) {
+    if state == D3D12_RESOURCE_STATE_RENDER_TARGET
+        || state == D3D12_RESOURCE_STATE_DEPTH_WRITE
+        || (s != 0 && s & !READ_ONLY == 0)
+    {
         return Some(false);
     }
     None
@@ -290,7 +310,9 @@ fn round_trip(state: D3D12_RESOURCE_STATES) -> Option<bool> {
 /// `B -> A` go ([`round_trip`]), leaving a wait for unordered writes of the
 /// resource where `A` is unordered access.
 fn fold(held: &mut Vec<D3D12_RESOURCE_BARRIER>, b: &D3D12_RESOURCE_BARRIER) -> bool {
-    if b.Type != D3D12_RESOURCE_BARRIER_TYPE_TRANSITION || b.Flags != D3D12_RESOURCE_BARRIER_FLAG_NONE {
+    if b.Type != D3D12_RESOURCE_BARRIER_TYPE_TRANSITION
+        || b.Flags != D3D12_RESOURCE_BARRIER_FLAG_NONE
+    {
         return false;
     }
     let Some(resource) = named(b) else {
@@ -309,7 +331,9 @@ fn fold(held: &mut Vec<D3D12_RESOURCE_BARRIER>, b: &D3D12_RESOURCE_BARRIER) -> b
         return false;
     };
     let h = &held[i];
-    if h.Type != D3D12_RESOURCE_BARRIER_TYPE_TRANSITION || h.Flags != D3D12_RESOURCE_BARRIER_FLAG_NONE {
+    if h.Type != D3D12_RESOURCE_BARRIER_TYPE_TRANSITION
+        || h.Flags != D3D12_RESOURCE_BARRIER_FLAG_NONE
+    {
         return false;
     }
     // SAFETY: both are transitions (checked above).
@@ -336,17 +360,23 @@ fn fold(held: &mut Vec<D3D12_RESOURCE_BARRIER>, b: &D3D12_RESOURCE_BARRIER) -> b
     if wait {
         // SAFETY: a transition (checked above); the pointer is copied, as
         // borrowed as it was.
-        let pointer: std::mem::ManuallyDrop<Option<ID3D12Resource>> = unsafe { std::ptr::read(&gone.Anonymous.Transition.pResource) };
+        let pointer: std::mem::ManuallyDrop<Option<ID3D12Resource>> =
+            unsafe { std::ptr::read(&gone.Anonymous.Transition.pResource) };
         let covered = held.iter().any(|h| {
             // SAFETY: the union's member is the one `Type` says.
             h.Type == D3D12_RESOURCE_BARRIER_TYPE_UAV
-                && unsafe { h.Anonymous.UAV.pResource.as_ref() }.is_none_or(|r| windows::core::Interface::as_raw(r) as usize == resource)
+                && unsafe { h.Anonymous.UAV.pResource.as_ref() }
+                    .is_none_or(|r| windows::core::Interface::as_raw(r) as usize == resource)
         });
         if !covered {
             held.push(D3D12_RESOURCE_BARRIER {
                 Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
                 Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
-                Anonymous: D3D12_RESOURCE_BARRIER_0 { UAV: std::mem::ManuallyDrop::new(D3D12_RESOURCE_UAV_BARRIER { pResource: pointer }) },
+                Anonymous: D3D12_RESOURCE_BARRIER_0 {
+                    UAV: std::mem::ManuallyDrop::new(D3D12_RESOURCE_UAV_BARRIER {
+                        pResource: pointer,
+                    }),
+                },
             });
         }
     }
@@ -388,7 +418,11 @@ mod tests {
         Some(crate::host::host()?.shared_buffer(65536)?.0)
     }
 
-    fn change(r: &ID3D12Resource, from: D3D12_RESOURCE_STATES, to: D3D12_RESOURCE_STATES) -> D3D12_RESOURCE_BARRIER {
+    fn change(
+        r: &ID3D12Resource,
+        from: D3D12_RESOURCE_STATES,
+        to: D3D12_RESOURCE_STATES,
+    ) -> D3D12_RESOURCE_BARRIER {
         crate::host::transition(r, from, to)
     }
 
@@ -403,9 +437,16 @@ mod tests {
                             let t = &h.Anonymous.Transition;
                             (h.Type.0, named(h), t.StateBefore.0, t.StateAfter.0)
                         }
-                        D3D12_RESOURCE_BARRIER_TYPE_UAV => {
-                            (h.Type.0, h.Anonymous.UAV.pResource.as_ref().map(|r| windows::core::Interface::as_raw(r) as usize), 0, 0)
-                        }
+                        D3D12_RESOURCE_BARRIER_TYPE_UAV => (
+                            h.Type.0,
+                            h.Anonymous
+                                .UAV
+                                .pResource
+                                .as_ref()
+                                .map(|r| windows::core::Interface::as_raw(r) as usize),
+                            0,
+                            0,
+                        ),
                         _ => (h.Type.0, None, 0, 0),
                     }
                 }
@@ -416,33 +457,62 @@ mod tests {
     #[test]
     fn a_change_then_the_next_is_one_change() {
         let Some(a) = buffer() else { return };
-        let (srv, uav, copy) = (D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        let (srv, uav, copy) = (
+            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+            D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+            D3D12_RESOURCE_STATE_COPY_SOURCE,
+        );
         let mut held = vec![change(&a, uav, srv)];
         assert!(fold(&mut held, &change(&a, srv, copy)));
         let id = windows::core::Interface::as_raw(&a) as usize;
-        assert_eq!(seen(&held), vec![(D3D12_RESOURCE_BARRIER_TYPE_TRANSITION.0, Some(id), uav.0, copy.0)]);
+        assert_eq!(
+            seen(&held),
+            vec![(
+                D3D12_RESOURCE_BARRIER_TYPE_TRANSITION.0,
+                Some(id),
+                uav.0,
+                copy.0
+            )]
+        );
     }
 
     #[test]
     fn there_and_back_is_nothing_or_a_wait_for_unordered_writes() {
-        let (Some(a), Some(b)) = (buffer(), buffer()) else { return };
-        let (srv, uav, depth) =
-            (D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+        let (Some(a), Some(b)) = (buffer(), buffer()) else {
+            return;
+        };
+        let (srv, uav, depth) = (
+            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+            D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+            D3D12_RESOURCE_STATE_DEPTH_WRITE,
+        );
         // Depth writes to shader reads and back: nothing.
-        let mut held = vec![change(&b, srv, D3D12_RESOURCE_STATE_COPY_DEST), change(&a, depth, srv)];
+        let mut held = vec![
+            change(&b, srv, D3D12_RESOURCE_STATE_COPY_DEST),
+            change(&a, depth, srv),
+        ];
         assert!(fold(&mut held, &change(&a, srv, depth)));
         assert_eq!(seen(&held).len(), 1);
         // Unordered access and back: a wait for that resource's writes.
         let mut held = vec![change(&a, uav, srv)];
         assert!(fold(&mut held, &change(&a, srv, uav)));
         let id = windows::core::Interface::as_raw(&a) as usize;
-        assert_eq!(seen(&held), vec![(D3D12_RESOURCE_BARRIER_TYPE_UAV.0, Some(id), 0, 0)]);
+        assert_eq!(
+            seen(&held),
+            vec![(D3D12_RESOURCE_BARRIER_TYPE_UAV.0, Some(id), 0, 0)]
+        );
     }
 
     #[test]
     fn what_is_not_known_to_be_alike_is_not_folded() {
-        let (Some(a), Some(b)) = (buffer(), buffer()) else { return };
-        let (srv, dest, common) = (D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COMMON);
+        let (Some(a), Some(b)) = (buffer(), buffer()) else {
+            return;
+        };
+        let (srv, dest, common) = (
+            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+            D3D12_RESOURCE_STATE_COPY_DEST,
+            D3D12_RESOURCE_STATE_COMMON,
+        );
         // Copies' state and back: left alone.
         let mut held = vec![change(&a, dest, srv)];
         assert!(!fold(&mut held, &change(&a, srv, dest)));
@@ -473,10 +543,18 @@ mod tests {
     /// runs on the card (the debug layer, if on, finds nothing wrong).
     #[test]
     fn folded_barriers_record_and_run() {
-        let Some(host) = crate::host::host() else { return };
-        let (Some(a), Some(b)) = (buffer(), buffer()) else { return };
+        let Some(host) = crate::host::host() else {
+            return;
+        };
+        let (Some(a), Some(b)) = (buffer(), buffer()) else {
+            return;
+        };
         let Ok(list) = host.new_list() else { return };
-        let (common, srv, dest) = (D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+        let (common, srv, dest) = (
+            D3D12_RESOURCE_STATE_COMMON,
+            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
+            D3D12_RESOURCE_STATE_COPY_DEST,
+        );
         let mut held = vec![change(&a, common, dest), change(&b, common, srv)];
         assert!(fold(&mut held, &change(&a, dest, srv)));
         assert!(fold(&mut held, &change(&b, srv, dest)));
@@ -486,7 +564,8 @@ mod tests {
         // SAFETY: an open list, live buffers.
         unsafe {
             list.list.barriers(&held);
-            list.list.barriers(&[change(&a, srv, common), change(&b, dest, common)]);
+            list.list
+                .barriers(&[change(&a, srv, common), change(&b, dest, common)]);
         }
         list.close();
     }

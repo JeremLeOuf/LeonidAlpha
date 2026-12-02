@@ -474,8 +474,13 @@ fn load(path: &Path) -> Result<Api, String> {
     // from above, 3.1 left a faint second copy of cars and people on the road
     // beside them. `VICTORY_FRAMEGEN_VERSION=3`: 3.1.)
     let four = std::env::var_os("VICTORY_FRAMEGEN_VERSION").is_none_or(|v| v != "3");
-    let newest = offered.iter().position(|(_, name)| name.starts_with("4.")).filter(|_| four);
-    let provider = newest.or_else(|| choose(&offered)).map(|at| offered[at].clone());
+    let newest = offered
+        .iter()
+        .position(|(_, name)| name.starts_with("4."))
+        .filter(|_| four);
+    let provider = newest
+        .or_else(|| choose(&offered))
+        .map(|at| offered[at].clone());
     if newest.is_some() {
         PREPARE_V2.store(true, Relaxed);
     }

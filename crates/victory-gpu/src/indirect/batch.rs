@@ -72,7 +72,11 @@ pub(crate) struct Shape {
 
 impl Shape {
     /// The shape lists were recorded with before the switches.
-    pub(crate) const OLD: Shape = Shape { jobs: JOBS, sources: SOURCES, scan: false };
+    pub(crate) const OLD: Shape = Shape {
+        jobs: JOBS,
+        sources: SOURCES,
+        scan: false,
+    };
 
     /// The shape this run's passes have (`VICTORY_CLAMP_SCAN`,
     /// `VICTORY_INDIRECT_BATCH_WIDE`).
@@ -113,7 +117,11 @@ impl Shape {
     pub(crate) fn source(&self) -> String {
         let n = self.sources;
         let srvs: Vec<String> = (0..=n).map(|i| format!("SRV(t{i})")).collect();
-        let mut s = format!("#define RS \"{}, UAV(u0), UAV(u1)\"\n#define JOBS {}u\n", srvs.join(", "), self.jobs);
+        let mut s = format!(
+            "#define RS \"{}, UAV(u0), UAV(u1)\"\n#define JOBS {}u\n",
+            srvs.join(", "),
+            self.jobs
+        );
         for i in 0..n {
             s += &format!("ByteAddressBuffer src{i} : register(t{i});\n");
         }
@@ -454,7 +462,13 @@ impl Table {
         for (to, from) in named.iter_mut().zip(sources) {
             *to = *from;
         }
-        Table { at: at as usize, base, jobs, sources: named, ..Table::default() }
+        Table {
+            at: at as usize,
+            base,
+            jobs,
+            sources: named,
+            ..Table::default()
+        }
     }
 
     /// The place in the scratch buffer of the record of `kind` at `offset`
@@ -473,7 +487,13 @@ impl Table {
         {
             self.times[i as usize] += 1;
             // SAFETY: the job's own word of the table ([`Table::new`]).
-            unsafe { table.add(4 + 4 * i as usize).write_volatile(job(source, kind, self.times[i as usize])) };
+            unsafe {
+                table.add(4 + 4 * i as usize).write_volatile(job(
+                    source,
+                    kind,
+                    self.times[i as usize],
+                ))
+            };
             return Some(place(i));
         }
         let i = self.times.len() as u32;
@@ -529,7 +549,10 @@ pub(super) fn record(
         D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
         D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
     );
-    let first = [uav_barrier(), transition(dst, before, D3D12_RESOURCE_STATE_UNORDERED_ACCESS)];
+    let first = [
+        uav_barrier(),
+        transition(dst, before, D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
+    ];
     // SAFETY: an open list; our root signature and pipeline; live buffers:
     // the sources and the table are read in the common state (promoted).
     unsafe {
@@ -540,7 +563,10 @@ pub(super) fn record(
         l.SetComputeRootSignature(&c.root);
         l.SetPipelineState(&c.pso);
         for i in 0..shape.sources {
-            l.SetComputeRootShaderResourceView(i as u32, sources.get(i).or(sources.first()).copied().unwrap_or(0));
+            l.SetComputeRootShaderResourceView(
+                i as u32,
+                sources.get(i).or(sources.first()).copied().unwrap_or(0),
+            );
         }
         let n = shape.sources as u32;
         l.SetComputeRootShaderResourceView(n, jobs);
@@ -576,7 +602,10 @@ pub(super) fn record_rec(
         D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
         D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
     );
-    let first = [uav_barrier(), transition(dst, before, D3D12_RESOURCE_STATE_UNORDERED_ACCESS)];
+    let first = [
+        uav_barrier(),
+        transition(dst, before, D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
+    ];
     // SAFETY: an open list; our root signature and pipeline; live buffers:
     // the sources and the table are read in the common state (promoted).
     unsafe {
@@ -589,7 +618,10 @@ pub(super) fn record_rec(
         s.SetComputeRootSignature(&c.root);
         s.SetPipelineState(&c.pso);
         for i in 0..shape.sources {
-            s.SetComputeRootShaderResourceView(i as u32, sources.get(i).or(sources.first()).copied().unwrap_or(0));
+            s.SetComputeRootShaderResourceView(
+                i as u32,
+                sources.get(i).or(sources.first()).copied().unwrap_or(0),
+            );
         }
         let n = shape.sources as u32;
         s.SetComputeRootShaderResourceView(n, jobs);

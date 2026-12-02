@@ -128,14 +128,54 @@ struct CheatVehicle {
 /// The cheat vehicles, in the order of `feed::CHEAT_VEHICLES` (cheat 12,
 /// `+0x30133e0`, spawns 7's model and is left out).
 const VEHICLES: [CheatVehicle; 8] = [
-    CheatVehicle { number: 7, wrapper: 0x301_1ce0, hash: 0x1d27_91ce_e56c_976b, guarded: true },
-    CheatVehicle { number: 8, wrapper: 0x301_3300, hash: 0x3b9b_283a_5603_d341, guarded: false },
-    CheatVehicle { number: 9, wrapper: 0x301_3330, hash: 0x4e86_41a5_68ee_2d15, guarded: false },
-    CheatVehicle { number: 10, wrapper: 0x301_3360, hash: 0x71c4_65a1_4056_5342, guarded: true },
-    CheatVehicle { number: 11, wrapper: 0x301_33b0, hash: 0xc39f_87f8_ecbd_a3fb, guarded: false },
-    CheatVehicle { number: 13, wrapper: 0x301_3410, hash: 0x76e8_a9ba_e0c0_7d92, guarded: false },
-    CheatVehicle { number: 14, wrapper: 0x301_3440, hash: 0x53b4_cee6_bf57_a0ac, guarded: false },
-    CheatVehicle { number: 15, wrapper: 0x301_3470, hash: 0x10d3_23d5_55ac_74db, guarded: false },
+    CheatVehicle {
+        number: 7,
+        wrapper: 0x301_1ce0,
+        hash: 0x1d27_91ce_e56c_976b,
+        guarded: true,
+    },
+    CheatVehicle {
+        number: 8,
+        wrapper: 0x301_3300,
+        hash: 0x3b9b_283a_5603_d341,
+        guarded: false,
+    },
+    CheatVehicle {
+        number: 9,
+        wrapper: 0x301_3330,
+        hash: 0x4e86_41a5_68ee_2d15,
+        guarded: false,
+    },
+    CheatVehicle {
+        number: 10,
+        wrapper: 0x301_3360,
+        hash: 0x71c4_65a1_4056_5342,
+        guarded: true,
+    },
+    CheatVehicle {
+        number: 11,
+        wrapper: 0x301_33b0,
+        hash: 0xc39f_87f8_ecbd_a3fb,
+        guarded: false,
+    },
+    CheatVehicle {
+        number: 13,
+        wrapper: 0x301_3410,
+        hash: 0x76e8_a9ba_e0c0_7d92,
+        guarded: false,
+    },
+    CheatVehicle {
+        number: 14,
+        wrapper: 0x301_3440,
+        hash: 0x53b4_cee6_bf57_a0ac,
+        guarded: false,
+    },
+    CheatVehicle {
+        number: 15,
+        wrapper: 0x301_3470,
+        hash: 0x10d3_23d5_55ac_74db,
+        guarded: false,
+    },
 ];
 
 /// `+0x2ede700()`: the player's inventory (`+0x4dd470(player id)`), or
@@ -188,8 +228,16 @@ const CHECKS: [Check; 39] = [
         at: RUN_IN_PHASE,
         hex: "41565657534883ec484889d78b059a2fb20665488b14255800000089ce488b04c280b808000000007505e8e55d2f0565488b042558000000488b08488b810014",
     },
-    Check { what: "closure copy", at: COPY_U32, hex: "4885c974048b028901c3" },
-    Check { what: "empty function", at: NOTHING, hex: "c3" },
+    Check {
+        what: "closure copy",
+        at: COPY_U32,
+        hex: "4885c974048b028901c3",
+    },
+    Check {
+        what: "empty function",
+        at: NOTHING,
+        hex: "c3",
+    },
     // The cheats' "cheat used" mark, which loads the player's ped global.
     Check {
         what: "player ped",
@@ -202,23 +250,43 @@ const CHECKS: [Check; 39] = [
         at: 0x301_19e0,
         hex: "5657534883ec20488b354a54b4074885f6740f8b8e9c000000e832e0e20184c074084883c4205b5f5ec3",
     },
-    Check { what: "heal guard", at: HEAL_GUARD, hex: "564883ec20e84681f7ff4885c0750e4885c00f95c020c84883c4205ec3488b48204889c6e80700000089c14889f0ebdf" },
-    Check { what: "health refill", at: REFILL_HEALTH, hex: "4883ec2831d2e8255aedfe4885c0740c4889c14883c428e9046bcefe904883c428c3" },
+    Check {
+        what: "heal guard",
+        at: HEAL_GUARD,
+        hex: "564883ec20e84681f7ff4885c0750e4885c00f95c020c84883c4205ec3488b48204889c6e80700000089c14889f0ebdf",
+    },
+    Check {
+        what: "health refill",
+        at: REFILL_HEALTH,
+        hex: "4883ec2831d2e8255aedfe4885c0740c4889c14883c428e9046bcefe904883c428c3",
+    },
     Check {
         what: "health component",
         at: HEALTH_OF,
         hex: "56534883ec284889ce8b899c00000089d380f301e867ff5e034885c00f95c108d974184885c0740f488b4020488b40684883c4285b5ec331c0ebf5488b0d2ed70f094889f2e8f6840000ebd7",
     },
     // The refill's start: it reads the component's +0x38 and +0x40.
-    Check { what: "health values", at: 0x186_a7b0, hex: "41565657534883ec48c5f8297c2430c5f829742420c5fa107138c5fa1079404889cee8a91c07ff48" },
-    Check { what: "set wanted level", at: SET_WANTED, hex: "4157415641554154565755534881ecd80100004889ce85d20f84f90000004885f60f84700200008b9e9c000000408aac" },
+    Check {
+        what: "health values",
+        at: 0x186_a7b0,
+        hex: "41565657534883ec48c5f8297c2430c5f829742420c5fa107138c5fa1079404889cee8a91c07ff48",
+    },
+    Check {
+        what: "set wanted level",
+        at: SET_WANTED,
+        hex: "4157415641554154565755534881ecd80100004889ce85d20f84f90000004885f60f84700200008b9e9c000000408aac",
+    },
     // With the read of the level at +0x5f2c.
     Check {
         what: "raise wanted level",
         at: WANTED_UP,
         hex: "4157415641554154565755534883ec584885c90f84540100004889cf8b899c000000e85918c0024885c00f843d0100008b982c5f00004889f931d2e83040f8fd",
     },
-    Check { what: "lower wanted level", at: WANTED_DOWN, hex: "4157415641554154565755534883ec584885c90f843e0100004889cf8b899c000000e8a90ec0024885c00f8427010000" },
+    Check {
+        what: "lower wanted level",
+        at: WANTED_DOWN,
+        hex: "4157415641554154565755534883ec584885c90f843e0100004889cf8b899c000000e8a90ec0024885c00f8427010000",
+    },
     Check {
         what: "wanted component",
         at: WANTED_OF,
@@ -230,13 +298,21 @@ const CHECKS: [Check; 39] = [
         at: 0x301_1a91,
         hex: "488b3d3046b6074885ff74444889f9e81b97d0fe8b8f9c000000e8f05704024885c0742c8b88c40000004885c97421488bb8c800000048c1e102488d1c894889f9e8a9cad1004883c7144883c3ec75ee",
     },
-    Check { what: "vehicle repair", at: REPAIR_VEHICLE, hex: "564883ec204889ce8b899c000000e86de432034885c074084889c1e8e0911d044889f14883c4205ee973a7e403" },
+    Check {
+        what: "vehicle repair",
+        at: REPAIR_VEHICLE,
+        hex: "564883ec204889ce8b899c000000e86de432034885c074084889c1e8e0911d044889f14883c4205ee973a7e403",
+    },
     Check {
         what: "vehicle parts",
         at: VEHICLE_PARTS,
         hex: "89c82500003e003d00000400753a81e1ffff01000faf0d296db605488b052e6db60583c1120fb70448483dffff00007417488b0d286db605480faf812801000048038120010000c331c0c3",
     },
-    Check { what: "part repair", at: REPAIR_PART, hex: "c5fa1009e9f7c331fc" },
+    Check {
+        what: "part repair",
+        at: REPAIR_PART,
+        hex: "c5fa1009e9f7c331fc",
+    },
     // All of it: it writes the weather types it reads back.
     Check {
         what: "next weather",
@@ -250,7 +326,11 @@ const CHECKS: [Check; 39] = [
         at: ADVANCE_CLOCK,
         hex: "4156565755534883ec304489c689d789cb4c8d7424204c89f189da4189f84189f1e8ba7dea01488d0dc393b407e87e7eea014c89f189c5e8747eea0139e87d11488d0d9993b407ba01000000e87f96190289d989fa4189f0e8e3feffff904883c4305b5d5f5e415ec3",
     },
-    Check { what: "set clock thunk", at: 0x301_3920, hex: "e9fb61aafe" },
+    Check {
+        what: "set clock thunk",
+        at: 0x301_3920,
+        hex: "e9fb61aafe",
+    },
     Check {
         what: "set clock",
         at: 0x1ab_9b20,
@@ -275,22 +355,58 @@ const CHECKS: [Check; 39] = [
         at: 0x301_1ce0,
         hex: "4883ec28803dbe5b8e06007518488b05d443b6074885c074118a80fa00000004f43c0373054883c428c348b96b976ce5ce91271de817000000b907000000baffffffff4883c428e934feffff",
     },
-    Check { what: "cheat vehicle 8", at: 0x301_3300, hex: "4883ec2848b941d303563a289b3be81deaffffb908000000baffffffff4883c428e93ae8ffff" },
-    Check { what: "cheat vehicle 9", at: 0x301_3330, hex: "4883ec2848b9152dee68a541864ee8ede9ffffb909000000baffffffff4883c428e90ae8ffff" },
+    Check {
+        what: "cheat vehicle 8",
+        at: 0x301_3300,
+        hex: "4883ec2848b941d303563a289b3be81deaffffb908000000baffffffff4883c428e93ae8ffff",
+    },
+    Check {
+        what: "cheat vehicle 9",
+        at: 0x301_3330,
+        hex: "4883ec2848b9152dee68a541864ee8ede9ffffb909000000baffffffff4883c428e90ae8ffff",
+    },
     Check {
         what: "cheat vehicle 10",
         at: 0x301_3360,
         hex: "4883ec28803d3e458e06007518488b05542db6074885c074118a80fa00000004f43c0373054883c428c348b942535640a165c471e897e9ffffb90a000000baffffffff4883c428e9b4e7ffff",
     },
-    Check { what: "cheat vehicle 11", at: 0x301_33b0, hex: "4883ec2848b9fba3bdecf8879fc3e86de9ffffb90b000000baffffffff4883c428e98ae7ffff" },
-    Check { what: "cheat vehicle 13", at: 0x301_3410, hex: "4883ec2848b9927dc0e0baa9e876e80de9ffffb90d000000baffffffff4883c428e92ae7ffff" },
-    Check { what: "cheat vehicle 14", at: 0x301_3440, hex: "4883ec2848b9aca057bfe6ceb453e8dde8ffffb90e000000baffffffff4883c428e9fae6ffff" },
-    Check { what: "cheat vehicle 15", at: 0x301_3470, hex: "4883ec2848b9db74ac55d523d310e8ade8ffffb90f000000baffffffff4883c428e9cae6ffff" },
+    Check {
+        what: "cheat vehicle 11",
+        at: 0x301_33b0,
+        hex: "4883ec2848b9fba3bdecf8879fc3e86de9ffffb90b000000baffffffff4883c428e98ae7ffff",
+    },
+    Check {
+        what: "cheat vehicle 13",
+        at: 0x301_3410,
+        hex: "4883ec2848b9927dc0e0baa9e876e80de9ffffb90d000000baffffffff4883c428e92ae7ffff",
+    },
+    Check {
+        what: "cheat vehicle 14",
+        at: 0x301_3440,
+        hex: "4883ec2848b9aca057bfe6ceb453e8dde8ffffb90e000000baffffffff4883c428e9fae6ffff",
+    },
+    Check {
+        what: "cheat vehicle 15",
+        at: 0x301_3470,
+        hex: "4883ec2848b9db74ac55d523d310e8ade8ffffb90f000000baffffffff4883c428e9cae6ffff",
+    },
     // All of it: the player's ped, its id, the inventory lookup.
-    Check { what: "player inventory", at: PLAYER_INVENTORY, hex: "488b053187c7074885c0740b8b889c000000e959ed5ffd31c0c3" },
-    Check { what: "cash count", at: CASH_IN, hex: "564883ec2089d689ca488b0db8c6a307e8aba6fdff4889c189f24883c4205ee90c000000" },
+    Check {
+        what: "player inventory",
+        at: PLAYER_INVENTORY,
+        hex: "488b053187c7074885c0740b8b889c000000e959ed5ffd31c0c3",
+    },
+    Check {
+        what: "cash count",
+        at: CASH_IN,
+        hex: "564883ec2089d689ca488b0db8c6a307e8aba6fdff4889c189f24883c4205ee90c000000",
+    },
     // Where the count jumps to: the cash item, then the item count.
-    Check { what: "cash item", at: 0x2ee_6540, hex: "4189d0ba8370407ce9b389c3fd" },
+    Check {
+        what: "cash item",
+        at: 0x2ee_6540,
+        hex: "4189d0ba8370407ce9b389c3fd",
+    },
     // All of it: the flags it adds (2), the refused id it gives.
     Check {
         what: "reward grant",
@@ -331,11 +447,26 @@ const ALWAYS: [&str; 4] = ["task queue", "closure copy", "empty function", "play
 /// The checks of each cheat besides [`ALWAYS`].
 fn needs(cheat: Cheat) -> &'static [&'static str] {
     match cheat {
-        Cheat::Heal => &["heal cheat", "heal guard", "health refill", "health component", "health values"],
+        Cheat::Heal => &[
+            "heal cheat",
+            "heal guard",
+            "health refill",
+            "health component",
+            "health values",
+        ],
         Cheat::ClearWanted => &["set wanted level", "wanted component", "raise wanted level"],
         Cheat::WantedUp => &["raise wanted level", "wanted component"],
-        Cheat::WantedDown => &["lower wanted level", "wanted component", "raise wanted level"],
-        Cheat::RepairVehicle => &["vehicle repair cheat", "vehicle repair", "vehicle parts", "part repair"],
+        Cheat::WantedDown => &[
+            "lower wanted level",
+            "wanted component",
+            "raise wanted level",
+        ],
+        Cheat::RepairVehicle => &[
+            "vehicle repair cheat",
+            "vehicle repair",
+            "vehicle parts",
+            "part repair",
+        ],
         Cheat::NextWeather => &["next weather"],
         Cheat::SetHour(_) => &["advance clock", "set clock thunk", "set clock"],
         Cheat::SpawnVehicle(_) => &[
@@ -360,13 +491,21 @@ fn needs(cheat: Cheat) -> &'static [&'static str] {
             "reward request",
             "reward package",
         ],
-        Cheat::GodMode(_) => &["heal cheat", "heal guard", "health refill", "health component", "health values"],
+        Cheat::GodMode(_) => &[
+            "heal cheat",
+            "heal guard",
+            "health refill",
+            "health component",
+            "health values",
+        ],
     }
 }
 
 /// `hex` as bytes.
 fn bytes(hex: &str) -> Vec<u8> {
-    (0..hex.len() / 2).filter_map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()).collect()
+    (0..hex.len() / 2)
+        .filter_map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok())
+        .collect()
 }
 
 /// `n` bytes of our own process at `at`, if they can be read.
@@ -377,7 +516,15 @@ fn read(at: usize, n: usize) -> Option<Vec<u8>> {
     let mut done = 0usize;
     // SAFETY: the kernel copies at most `n` bytes into `out`, and fails
     // where there is nothing to read.
-    let ok = unsafe { ReadProcessMemory(GetCurrentProcess(), at as *const _, out.as_mut_ptr().cast(), n, &mut done) };
+    let ok = unsafe {
+        ReadProcessMemory(
+            GetCurrentProcess(),
+            at as *const _,
+            out.as_mut_ptr().cast(),
+            n,
+            &mut done,
+        )
+    };
     (ok != 0 && done == n).then_some(out)
 }
 
@@ -406,8 +553,12 @@ fn verify(base: usize) -> Vec<(Cheat, Result<(), String>)> {
         } else {
             0
         };
-        if let Err(at) = same_code(base + c.at + skip, &bytes(c.hex)[skip..]).map_err(|at| at.map(|o| o + skip)) {
-            let first = at.map_or("not readable".to_owned(), |o| format!("first difference at +{o:#x}"));
+        if let Err(at) =
+            same_code(base + c.at + skip, &bytes(c.hex)[skip..]).map_err(|at| at.map(|o| o + skip))
+        {
+            let first = at.map_or("not readable".to_owned(), |o| {
+                format!("first difference at +{o:#x}")
+            });
             tracing::info!(what = c.what, at = format_args!("{:#x}", c.at), first = %first, "title cheats: the game's code differs from the expected");
             differ.push(c.what);
         }
@@ -461,7 +612,9 @@ pub(crate) fn start(base: usize) {
 fn thread_has_queues() -> bool {
     let tls: usize;
     // SAFETY: reads the TEB's TLS array pointer (gs:[0x58] on x64 Windows).
-    unsafe { std::arch::asm!("mov {}, qword ptr gs:[0x58]", out(reg) tls, options(nostack, readonly, preserves_flags)) };
+    unsafe {
+        std::arch::asm!("mov {}, qword ptr gs:[0x58]", out(reg) tls, options(nostack, readonly, preserves_flags))
+    };
     // The phase the game falls back to when the thread has no queue of
     // its own for the phase (`+0xab56e40[phase]`, -1: none).
     let base = BASE.load(Relaxed);
@@ -552,7 +705,12 @@ fn say_queues(on_update: bool, has: bool) {
         return;
     }
     seen.push(thread);
-    tracing::info!(thread, on_update, has_queues = has, "title cheats: a thread of the game's called in with a cheat waiting");
+    tracing::info!(
+        thread,
+        on_update,
+        has_queues = has,
+        "title cheats: a thread of the game's called in with a cheat waiting"
+    );
 }
 
 /// [`thread_point`] and [`update_point`]: `on_update` is the game's update
@@ -563,7 +721,11 @@ fn point(on_update: bool) {
         if GOD.swap(false, Relaxed) {
             god_mode_set(false);
             tracing::info!("title cheats: god mode off (the Cheats tab was turned off)");
-            feed::cheat_outcome(Cheat::GodMode(false), Outcome::Applied, "Off: the Cheats tab was turned off.".to_owned());
+            feed::cheat_outcome(
+                Cheat::GodMode(false),
+                Outcome::Applied,
+                "Off: the Cheats tab was turned off.".to_owned(),
+            );
         }
         return;
     }
@@ -582,8 +744,12 @@ fn point(on_update: bool) {
     say_queues(on_update, has_queues);
     if !has_queues && !on_update {
         static SAID: AtomicBool = AtomicBool::new(false);
-        if feed::cheat_request_age().is_some_and(|age| age > Duration::from_secs(5)) && !SAID.swap(true, Relaxed) {
-            tracing::info!("title cheats: a cheat waits; the game's calls into ours so far came from threads without its task queues");
+        if feed::cheat_request_age().is_some_and(|age| age > Duration::from_secs(5))
+            && !SAID.swap(true, Relaxed)
+        {
+            tracing::info!(
+                "title cheats: a cheat waits; the game's calls into ours so far came from threads without its task queues"
+            );
         }
         return;
     }
@@ -627,7 +793,11 @@ static GOD_LOGGED: AtomicU64 = AtomicU64::new(0);
 
 fn millis_since_start() -> u64 {
     static START: OnceLock<std::time::Instant> = OnceLock::new();
-    START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + 1
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
+        + 1
 }
 
 /// Whether god mode's next refill is due.
@@ -653,16 +823,29 @@ struct Closure {
 
 /// Hands `cheat` to the game's task queue 4, as its own cheat entry does.
 fn queue(base: usize, cheat: Cheat) {
-    tracing::info!(cheat = cheat.label(), thread = crate::title_settings::thread_id(), "title cheats: handed to the game's task queue");
+    tracing::info!(
+        cheat = cheat.label(),
+        thread = crate::title_settings::thread_id(),
+        "title cheats: handed to the game's task queue"
+    );
     // Said before: inside the phase, the queue runs it at once.
-    feed::cheat_outcome(cheat, Outcome::Waiting, "Handed to the game's update; waiting for it to run.".to_owned());
+    feed::cheat_outcome(
+        cheat,
+        Outcome::Waiting,
+        "Handed to the game's update; waiting for it to run.".to_owned(),
+    );
     hand_to_game(base, cheat.code());
 }
 
 /// Hands the capture `code` (a cheat's, or [`GOD_TICK`]) to the game's
 /// task queue 4, for [`run`].
 fn hand_to_game(base: usize, code: u32) {
-    let closure = Closure { data: &code, invoke: run, manage: base + COPY_U32, finish: base + NOTHING };
+    let closure = Closure {
+        data: &code,
+        invoke: run,
+        manage: base + COPY_U32,
+        finish: base + NOTHING,
+    };
     type RunInPhase = unsafe extern "system" fn(i32, *const Closure);
     // SAFETY: the game's queue function (its bytes compared at load), as its
     // cheat entry calls it, on one of its threads that has its queues; it
@@ -683,9 +866,12 @@ extern "system" fn run(code: *const u32) {
         let _ = std::panic::catch_unwind(|| god_tick(base));
         return;
     }
-    let Some(cheat) = Cheat::from_code(code) else { return };
+    let Some(cheat) = Cheat::from_code(code) else {
+        return;
+    };
     // (A panic must not unwind into the game's code.)
-    let done = std::panic::catch_unwind(|| apply(base, cheat)).unwrap_or_else(|_| Err("a panic in our code".to_owned()));
+    let done = std::panic::catch_unwind(|| apply(base, cheat))
+        .unwrap_or_else(|_| Err("a panic in our code".to_owned()));
     match done {
         Ok(text) => {
             tracing::info!(cheat = cheat.label(), what = %text, "title cheats: made by the game");
@@ -715,7 +901,9 @@ fn wanted_level(base: usize, ped: usize) -> Option<i32> {
     let id = peek(ped + ENTITY_ID, 4)? as u32;
     // SAFETY: the game's component lookup (compared at load), on its update.
     let component = unsafe { game::<EntityToComponent>(base, WANTED_OF)(id) };
-    (component != 0).then(|| peek(component + WANTED_LEVEL, 4).map(|v| v as i32)).flatten()
+    (component != 0)
+        .then(|| peek(component + WANTED_LEVEL, 4).map(|v| v as i32))
+        .flatten()
 }
 
 /// The player's health and its most, from the health component.
@@ -734,7 +922,12 @@ fn health(base: usize, ped: usize) -> Option<(f32, f32)> {
 /// game did, read back.
 fn apply(base: usize, cheat: Cheat) -> Result<String, String> {
     let ped = peek(base + PLAYER_PED, 8).unwrap_or(0) as usize;
-    if ped == 0 && !matches!(cheat, Cheat::NextWeather | Cheat::SetHour(_) | Cheat::GodMode(false)) {
+    if ped == 0
+        && !matches!(
+            cheat,
+            Cheat::NextWeather | Cheat::SetHour(_) | Cheat::GodMode(false)
+        )
+    {
         return Err("No player in the world yet (the game's player pointer is empty).".to_owned());
     }
     // SAFETY (each call below): the game's own function, its bytes compared
@@ -750,7 +943,9 @@ fn apply(base: usize, cheat: Cheat) -> Result<String, String> {
             let before = health(base, ped);
             unsafe { game::<Entity>(base, REFILL_HEALTH)(ped) };
             Ok(match (before, health(base, ped)) {
-                (Some((was, _)), Some((now, most))) => format!("Health {was:.0} -> {now:.0} (most {most:.0})."),
+                (Some((was, _)), Some((now, most))) => {
+                    format!("Health {was:.0} -> {now:.0} (most {most:.0}).")
+                }
                 _ => "Refilled (the health could not be read back).".to_owned(),
             })
         }
@@ -760,36 +955,57 @@ fn apply(base: usize, cheat: Cheat) -> Result<String, String> {
             unsafe { game::<SetWanted>(base, SET_WANTED)(ped, 0, 1, 1, 1) };
             match (before, wanted_level(base, ped)) {
                 (Some(was), Some(0)) => Ok(format!("Wanted level {was} -> 0.")),
-                (_, Some(now)) => Err(format!("The game kept wanted level {now} (it may clear it in a moment; look at the stars).")),
+                (_, Some(now)) => Err(format!(
+                    "The game kept wanted level {now} (it may clear it in a moment; look at the stars)."
+                )),
                 _ => Ok("Cleared (the level could not be read back).".to_owned()),
             }
         }
         Cheat::WantedUp | Cheat::WantedDown => {
             let before = wanted_level(base, ped);
-            let at = if cheat == Cheat::WantedUp { WANTED_UP } else { WANTED_DOWN };
+            let at = if cheat == Cheat::WantedUp {
+                WANTED_UP
+            } else {
+                WANTED_DOWN
+            };
             unsafe { game::<Entity>(base, at)(ped) };
             match (before, wanted_level(base, ped)) {
                 (Some(was), Some(now)) if was != now => Ok(format!("Wanted level {was} -> {now}.")),
-                (Some(was), Some(_)) => Err(format!("Wanted level stays {was} (the game's limit, or it changes over the next moments).")),
+                (Some(was), Some(_)) => Err(format!(
+                    "Wanted level stays {was} (the game's limit, or it changes over the next moments)."
+                )),
                 _ => Ok("Done (the level could not be read back).".to_owned()),
             }
         }
         Cheat::RepairVehicle => {
             let vehicle = peek(base + PLAYER_VEHICLE, 8).unwrap_or(0) as usize;
             if vehicle == 0 {
-                return Err("No vehicle: the game has no current vehicle for the player.".to_owned());
+                return Err(
+                    "No vehicle: the game has no current vehicle for the player.".to_owned(),
+                );
             }
             unsafe { game::<Entity>(base, REPAIR_VEHICLE)(vehicle) };
             let id = peek(vehicle + ENTITY_ID, 4).ok_or("the vehicle cannot be read")? as u32;
             let parts = unsafe { game::<EntityToComponent>(base, VEHICLE_PARTS)(id) };
-            let count = if parts == 0 { 0 } else { peek(parts + 0xc4, 4).unwrap_or(0) as usize };
-            let list = if count == 0 { 0 } else { peek(parts + 0xc8, 8).unwrap_or(0) as usize };
+            let count = if parts == 0 {
+                0
+            } else {
+                peek(parts + 0xc4, 4).unwrap_or(0) as usize
+            };
+            let list = if count == 0 {
+                0
+            } else {
+                peek(parts + 0xc8, 8).unwrap_or(0) as usize
+            };
             if list != 0 {
                 for i in 0..count {
                     unsafe { game::<Entity>(base, REPAIR_PART)(list + i * 0x14) };
                 }
             }
-            Ok(format!("Repaired by the game ({} parts).", if list != 0 { count } else { 0 }))
+            Ok(format!(
+                "Repaired by the game ({} parts).",
+                if list != 0 { count } else { 0 }
+            ))
         }
         Cheat::NextWeather => {
             let types = || Some((peek(base + WEATHER_FROM, 4)?, peek(base + WEATHER_TO, 4)?));
@@ -797,18 +1013,32 @@ fn apply(base: usize, cheat: Cheat) -> Result<String, String> {
             type Step = unsafe extern "system" fn();
             unsafe { game::<Step>(base, NEXT_WEATHER)() };
             Ok(match (before, types()) {
-                (Some(was), Some(now)) => format!("Weather types {}/{} -> {}/{} (blended from/to).", was.0, was.1, now.0, now.1),
+                (Some(was), Some(now)) => format!(
+                    "Weather types {}/{} -> {}/{} (blended from/to).",
+                    was.0, was.1, now.0, now.1
+                ),
                 _ => "Changed (the weather could not be read back).".to_owned(),
             })
         }
         Cheat::SetHour(hour) => {
-            let clock = || Some((peek(base + CLOCK_TIME, 4)? as u32, peek(base + CLOCK_TIME + 4, 4)? as u32));
+            let clock = || {
+                Some((
+                    peek(base + CLOCK_TIME, 4)? as u32,
+                    peek(base + CLOCK_TIME + 4, 4)? as u32,
+                ))
+            };
             let before = clock();
             type Advance = unsafe extern "system" fn(u32, u32, u32);
             unsafe { game::<Advance>(base, ADVANCE_CLOCK)(u32::from(hour % 24), 0, 0) };
             match (before, clock()) {
-                (Some(was), Some(now)) if now.0 == u32::from(hour % 24) => Ok(format!("Clock {:02}:{:02} -> {:02}:{:02}.", was.0, was.1, now.0, now.1)),
-                (_, Some(now)) => Err(format!("The game kept the clock at {:02}:{:02}.", now.0, now.1)),
+                (Some(was), Some(now)) if now.0 == u32::from(hour % 24) => Ok(format!(
+                    "Clock {:02}:{:02} -> {:02}:{:02}.",
+                    was.0, was.1, now.0, now.1
+                )),
+                (_, Some(now)) => Err(format!(
+                    "The game kept the clock at {:02}:{:02}.",
+                    now.0, now.1
+                )),
                 _ => Ok("Set (the clock could not be read back).".to_owned()),
             }
         }
@@ -818,12 +1048,17 @@ fn apply(base: usize, cheat: Cheat) -> Result<String, String> {
             GOD.store(on, Relaxed);
             god_mode_set(on);
             if !on {
-                return Ok(format!("Off ({} refills while on).", GOD_REFILLS.load(Relaxed)));
+                return Ok(format!(
+                    "Off ({} refills while on).",
+                    GOD_REFILLS.load(Relaxed)
+                ));
             }
             GOD_REFILLS.store(0, Relaxed);
             GOD_LAST.store(0, Relaxed);
             Ok(match health(base, ped) {
-                Some((now, most)) => format!("On: the health ({now:.0} of {most:.0}) is refilled whenever it drops, at most every 250 ms."),
+                Some((now, most)) => format!(
+                    "On: the health ({now:.0} of {most:.0}) is refilled whenever it drops, at most every 250 ms."
+                ),
                 None => "On (the health could not be read).".to_owned(),
             })
         }
@@ -837,26 +1072,38 @@ fn god_tick(base: usize) {
         return;
     }
     let ped = peek(base + PLAYER_PED, 8).unwrap_or(0) as usize;
-    let Some(id) = (ped != 0).then(|| peek(ped + ENTITY_ID, 4)).flatten() else { return };
+    let Some(id) = (ped != 0).then(|| peek(ped + ENTITY_ID, 4)).flatten() else {
+        return;
+    };
     type Guard = unsafe extern "system" fn(u32) -> u8;
     // SAFETY (both calls): the heal's guard and refill (compared at load),
     // as the heal cheat calls them, on the game's update.
     if unsafe { game::<Guard>(base, HEAL_GUARD)(id as u32) } & 1 != 0 {
         return;
     }
-    let Some((was, most)) = health(base, ped) else { return };
+    let Some((was, most)) = health(base, ped) else {
+        return;
+    };
     if was >= most {
         return;
     }
     unsafe { game::<Entity>(base, REFILL_HEALTH)(ped) };
     let n = GOD_REFILLS.fetch_add(1, Relaxed) + 1;
     let now = health(base, ped).map_or(f32::NAN, |h| h.0);
-    let text = format!("On: health refilled {n} times so far (the last {was:.0} -> {now:.0} of {most:.0}).");
+    let text = format!(
+        "On: health refilled {n} times so far (the last {was:.0} -> {now:.0} of {most:.0})."
+    );
     // The log at most every 10 s (the refills can come several a second).
     let ms = millis_since_start();
     if ms.saturating_sub(GOD_LOGGED.load(Relaxed)) >= 10_000 {
         GOD_LOGGED.store(ms, Relaxed);
-        tracing::info!(refills = n, was, now, most, "title cheats: god mode refilled the player's health");
+        tracing::info!(
+            refills = n,
+            was,
+            now,
+            most,
+            "title cheats: god mode refilled the player's health"
+        );
     }
     feed::cheat_outcome(Cheat::GodMode(true), Outcome::Applied, text);
 }
@@ -870,10 +1117,15 @@ fn spawn_pool_free(base: usize) -> Option<i64> {
 /// Names in a model's info, if any (read only for the log: what the
 /// vehicle is called is not known from the code).
 fn model_strings(info: usize) -> Vec<String> {
-    let Some(bytes) = (info != 0).then(|| read(info, 0x600)).flatten() else { return Vec::new() };
+    let Some(bytes) = (info != 0).then(|| read(info, 0x600)).flatten() else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
     for run in bytes.split(|b| *b == 0) {
-        if (3..=24).contains(&run.len()) && run.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_') && run.iter().any(u8::is_ascii_alphabetic) {
+        if (3..=24).contains(&run.len())
+            && run.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+            && run.iter().any(u8::is_ascii_alphabetic)
+        {
             out.push(String::from_utf8_lossy(run).into_owned());
             if out.len() == 8 {
                 break;
@@ -885,15 +1137,27 @@ fn model_strings(info: usize) -> Vec<String> {
 
 /// Spawns cheat vehicle `i` (in [`VEHICLES`]) with the game's spawner.
 fn spawn_vehicle(base: usize, i: u8) -> Result<String, String> {
-    let v = VEHICLES.get(usize::from(i)).ok_or("No such cheat vehicle.")?;
+    let v = VEHICLES
+        .get(usize::from(i))
+        .ok_or("No such cheat vehicle.")?;
     if v.guarded {
         if peek(base + SPAWN_BLOCKED, 1).unwrap_or(0) != 0 {
-            return Err(format!("The game's own cheat {} does nothing now (its guard byte is set); not spawned.", v.number));
+            return Err(format!(
+                "The game's own cheat {} does nothing now (its guard byte is set); not spawned.",
+                v.number
+            ));
         }
         let vehicle = peek(base + PLAYER_VEHICLE, 8).unwrap_or(0) as usize;
-        let kind = if vehicle == 0 { None } else { peek(vehicle + VEHICLE_KIND, 1) };
+        let kind = if vehicle == 0 {
+            None
+        } else {
+            peek(vehicle + VEHICLE_KIND, 1)
+        };
         if let Some(kind) = kind.filter(|k| (12..=14).contains(k)) {
-            return Err(format!("The game's own cheat {} does nothing while you are in this kind of vehicle (kind {kind}); not spawned.", v.number));
+            return Err(format!(
+                "The game's own cheat {} does nothing while you are in this kind of vehicle (kind {kind}); not spawned.",
+                v.number
+            ));
         }
     }
     type Lookup = unsafe extern "system" fn(u64, *mut u32, u8) -> usize;
@@ -902,11 +1166,17 @@ fn spawn_vehicle(base: usize, i: u8) -> Result<String, String> {
     // spawner calls it; it writes the index into ours.
     let info = unsafe { game::<Lookup>(base, MODEL_LOOKUP)(v.hash, &mut index, 0) };
     if index & NO_MODEL == NO_MODEL {
-        return Err(format!("The game has no model registered for cheat {}'s hash {:#018x} now; not spawned.", v.number, v.hash));
+        return Err(format!(
+            "The game has no model registered for cheat {}'s hash {:#018x} now; not spawned.",
+            v.number, v.hash
+        ));
     }
     let before = spawn_pool_free(base);
     if before.is_some_and(|free| free <= 4) {
-        return Err(format!("The game's pool is full ({} free; its spawner wants more than 4); not spawned.", before.unwrap_or(0)));
+        return Err(format!(
+            "The game's pool is full ({} free; its spawner wants more than 4); not spawned.",
+            before.unwrap_or(0)
+        ));
     }
     tracing::info!(
         cheat = v.number,
@@ -922,9 +1192,16 @@ fn spawn_vehicle(base: usize, i: u8) -> Result<String, String> {
     // cheat passes, on the game's update, with a player (checked above).
     unsafe { game::<Spawn>(base, SPAWN_VEHICLE)(v.hash) };
     let after = spawn_pool_free(base);
-    let what = format!("cheat vehicle {} (model {:#018x}, index {})", v.number, v.hash, index & NO_MODEL);
+    let what = format!(
+        "cheat vehicle {} (model {:#018x}, index {})",
+        v.number,
+        v.hash,
+        index & NO_MODEL
+    );
     Ok(match (before, after) {
-        (Some(was), Some(now)) if now < was => format!("Spawned {what} in front of you: the pool's free slots {was} -> {now}."),
+        (Some(was), Some(now)) if now < was => {
+            format!("Spawned {what} in front of you: the pool's free slots {was} -> {now}.")
+        }
         (Some(was), Some(_)) => format!(
             "Handed {what} to the game's spawner; no slot taken yet ({was} free). If nothing appears, the model was not loaded in time: click again."
         ),
@@ -947,24 +1224,42 @@ struct CashPackage {
 /// `+0x1ce8d10` goes through: +0x18 outputs of 0x30 bytes, +0x28 inputs,
 /// +0x38 removals, +0x48 requirements, each with a u16 count 8 bytes on).
 fn cash_packages(base: usize) -> Vec<CashPackage> {
-    let Some(table) = peek(base + REWARD_PACKAGES, 8).filter(|t| *t != 0) else { return Vec::new() };
+    let Some(table) = peek(base + REWARD_PACKAGES, 8).filter(|t| *t != 0) else {
+        return Vec::new();
+    };
     let table = table as usize;
-    let (Some(entries), Some(count)) = (peek(table + 0x18, 8), peek(table + 0x20, 2)) else { return Vec::new() };
-    let Some(all) = read(entries as usize, count as usize * 0x70) else { return Vec::new() };
+    let (Some(entries), Some(count)) = (peek(table + 0x18, 8), peek(table + 0x20, 2)) else {
+        return Vec::new();
+    };
+    let Some(all) = read(entries as usize, count as usize * 0x70) else {
+        return Vec::new();
+    };
     let u16_at = |b: &[u8], at: usize| u16::from_le_bytes([b[at], b[at + 1]]);
     let mut out = Vec::new();
     for entry in all.chunks_exact(0x70) {
         let id = u32::from_le_bytes(entry[..4].try_into().unwrap_or_default());
         let package = &entry[8..];
-        if u16_at(package, 0x20) != 1 || u16_at(package, 0x30) != 0 || u16_at(package, 0x40) != 0 || u16_at(package, 0x50) != 0 {
+        if u16_at(package, 0x20) != 1
+            || u16_at(package, 0x30) != 0
+            || u16_at(package, 0x40) != 0
+            || u16_at(package, 0x50) != 0
+        {
             continue;
         }
-        let outputs = u64::from_le_bytes(package[0x18..0x20].try_into().unwrap_or_default()) as usize;
-        let Some(output) = (outputs != 0).then(|| read(outputs, 0x30)).flatten() else { continue };
-        let word = |at: usize| u32::from_le_bytes(output[at..at + 4].try_into().unwrap_or_default());
+        let outputs =
+            u64::from_le_bytes(package[0x18..0x20].try_into().unwrap_or_default()) as usize;
+        let Some(output) = (outputs != 0).then(|| read(outputs, 0x30)).flatten() else {
+            continue;
+        };
+        let word =
+            |at: usize| u32::from_le_bytes(output[at..at + 4].try_into().unwrap_or_default());
         let amount = word(8) as i32;
         if word(0) == CASH_ITEM && amount > 0 && word(0xc) == 0 && word(0x14) == 0 {
-            out.push(CashPackage { id, amount: i64::from(amount), area: word(4) });
+            out.push(CashPackage {
+                id,
+                amount: i64::from(amount),
+                area: word(4),
+            });
         }
     }
     out
@@ -1020,10 +1315,14 @@ fn add_cash(base: usize) -> Result<String, String> {
     if inventory == 0 {
         return Err("The player has no inventory yet (the game's lookup gave none).".to_owned());
     }
-    let id_fn = peek(inventory, 8).and_then(|vtable| peek(vtable as usize + 8, 8)).filter(|f| *f != 0).ok_or("The player's inventory cannot be read.")?;
+    let id_fn = peek(inventory, 8)
+        .and_then(|vtable| peek(vtable as usize + 8, 8))
+        .filter(|f| *f != 0)
+        .ok_or("The player's inventory cannot be read.")?;
     // SAFETY: the inventory's vtable slot 1, its id, as the game's own
     // payments call it (`+0x3d5e030`), on its update.
-    let inventory_id = unsafe { std::mem::transmute::<usize, InventoryId>(id_fn as usize)(inventory) };
+    let inventory_id =
+        unsafe { std::mem::transmute::<usize, InventoryId>(id_fn as usize)(inventory) };
     let Some((package, times)) = pick_cash_package(&cash_packages(base)) else {
         return Err("No reward package of the game's gives cash only (or the table could not be read); nothing given.".to_owned());
     };
@@ -1033,7 +1332,12 @@ fn add_cash(base: usize) -> Result<String, String> {
     }
     // SAFETY: the game's cash count (compared at load) for the inventory's
     // id, as its payments read it, on its update.
-    let cash = || areas.iter().map(|area| unsafe { game::<CashIn>(base, CASH_IN)(inventory_id, *area) }).sum::<i64>();
+    let cash = || {
+        areas
+            .iter()
+            .map(|area| unsafe { game::<CashIn>(base, CASH_IN)(inventory_id, *area) })
+            .sum::<i64>()
+    };
     let before = cash();
     let refused_id = peek(base + NO_TRANSACTION, 4).map(|v| v as u32);
     let request = RewardRequest {
@@ -1052,13 +1356,20 @@ fn add_cash(base: usize) -> Result<String, String> {
         // SAFETY: the game's grant (compared at load), with a request laid
         // out as its own (`+0x332fdd0`), on its update; it copies the
         // request and writes the transaction id into ours.
-        unsafe { game::<Grant>(base, GRANT_REWARD)(inventory, &mut transaction, &request, &mut flags) };
+        unsafe {
+            game::<Grant>(base, GRANT_REWARD)(inventory, &mut transaction, &request, &mut flags)
+        };
         if Some(transaction) != refused_id {
             taken += 1;
         }
     }
     let after = cash();
-    let what = format!("{taken} of {times} x the game's cash reward {:#010x} ({} each, area {:#010x})", package.id, dollars(package.amount), package.area);
+    let what = format!(
+        "{taken} of {times} x the game's cash reward {:#010x} ({} each, area {:#010x})",
+        package.id,
+        dollars(package.amount),
+        package.area
+    );
     tracing::info!(
         before,
         after,
@@ -1070,16 +1381,30 @@ fn add_cash(base: usize) -> Result<String, String> {
         "title cheats: cash asked of the game's reward transactions"
     );
     match (taken, after - before) {
-        (0, _) => Err(format!("The game refused every transaction ({what}); cash stays {}.", dollars(before))),
-        (_, 0) => Ok(format!("The game took {what}; cash reads {} still: it should show after the game's next update.", dollars(before))),
-        (_, gained) => Ok(format!("Cash {} -> {} (+{}): {what}.", dollars(before), dollars(after), dollars(gained))),
+        (0, _) => Err(format!(
+            "The game refused every transaction ({what}); cash stays {}.",
+            dollars(before)
+        )),
+        (_, 0) => Ok(format!(
+            "The game took {what}; cash reads {} still: it should show after the game's next update.",
+            dollars(before)
+        )),
+        (_, gained) => Ok(format!(
+            "Cash {} -> {} (+{}): {what}.",
+            dollars(before),
+            dollars(after),
+            dollars(gained)
+        )),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, PAGE_READWRITE, VirtualAlloc, VirtualFree};
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, PAGE_READWRITE, VirtualAlloc,
+        VirtualFree,
+    };
 
     #[test]
     fn the_checks_are_bytes() {
@@ -1126,7 +1451,12 @@ mod tests {
         for v in &VEHICLES {
             let b = bytes(CHECKS.iter().find(|c| c.at == v.wrapper).unwrap().hex);
             let at = b.windows(2).position(|w| w == [0x48, 0xb9]).unwrap() + 2;
-            assert_eq!(u64::from_le_bytes(b[at..at + 8].try_into().unwrap()), v.hash, "{}", v.number);
+            assert_eq!(
+                u64::from_le_bytes(b[at..at + 8].try_into().unwrap()),
+                v.hash,
+                "{}",
+                v.number
+            );
             let at = b.windows(1).rposition(|w| w == [0xb9]).unwrap() + 1;
             assert_eq!(b[at], v.number);
             assert_eq!(v.guarded, b[4] == 0x80);
@@ -1146,9 +1476,15 @@ mod tests {
         assert_eq!(target(0x1ce_8d10, 0x6d, 0x71), REWARD_PACKAGES);
         // The reason (mov dword [rsp+38h], imm32) and the cash item.
         let request = bytes(CHECKS.iter().find(|c| c.at == 0x332_fe45).unwrap().hex);
-        assert_eq!(u32::from_le_bytes(request[0x24..0x28].try_into().unwrap()), REWARD_REASON);
+        assert_eq!(
+            u32::from_le_bytes(request[0x24..0x28].try_into().unwrap()),
+            REWARD_REASON
+        );
         let item = bytes(CHECKS.iter().find(|c| c.at == 0x2ee_6540).unwrap().hex);
-        assert_eq!(u32::from_le_bytes(item[4..8].try_into().unwrap()), CASH_ITEM);
+        assert_eq!(
+            u32::from_le_bytes(item[4..8].try_into().unwrap()),
+            CASH_ITEM
+        );
         assert_eq!(std::mem::size_of::<RewardRequest>(), 0x40);
         assert_eq!(std::mem::offset_of!(RewardRequest, package), 0x18);
     }
@@ -1165,12 +1501,22 @@ mod tests {
     /// many times as reach it (at most 20), else the smallest once.
     #[test]
     fn the_cash_package_is_the_largest_up_to_the_target() {
-        let p = |id, amount| CashPackage { id, amount, area: 0 };
+        let p = |id, amount| CashPackage {
+            id,
+            amount,
+            area: 0,
+        };
         assert_eq!(pick_cash_package(&[]), None);
-        assert_eq!(pick_cash_package(&[p(1, 500), p(2, 5000), p(3, 250_000)]), Some((p(2, 5000), 20)));
+        assert_eq!(
+            pick_cash_package(&[p(1, 500), p(2, 5000), p(3, 250_000)]),
+            Some((p(2, 5000), 20))
+        );
         assert_eq!(pick_cash_package(&[p(1, 100)]), Some((p(1, 100), 20)));
         assert_eq!(pick_cash_package(&[p(1, 30_000)]), Some((p(1, 30_000), 4)));
-        assert_eq!(pick_cash_package(&[p(3, 250_000), p(4, 150_000)]), Some((p(4, 150_000), 1)));
+        assert_eq!(
+            pick_cash_package(&[p(3, 250_000), p(4, 150_000)]),
+            Some((p(4, 150_000), 1))
+        );
     }
 
     /// Memory of our own standing in for the image: reserved as large as
@@ -1182,7 +1528,14 @@ mod tests {
     impl Fake {
         fn new() -> Fake {
             // SAFETY: a reservation of our own.
-            let base = unsafe { VirtualAlloc(std::ptr::null(), SPAWN_POOL + 0x1000, MEM_RESERVE, PAGE_READWRITE) } as usize;
+            let base = unsafe {
+                VirtualAlloc(
+                    std::ptr::null(),
+                    SPAWN_POOL + 0x1000,
+                    MEM_RESERVE,
+                    PAGE_READWRITE,
+                )
+            } as usize;
             assert_ne!(base, 0);
             Fake { base }
         }
@@ -1192,8 +1545,20 @@ mod tests {
             let end = (self.base + at + bytes.len() + 0xfff) & !0xfff;
             // SAFETY: inside our reservation; committed, then written.
             unsafe {
-                assert!(!VirtualAlloc(start as *const _, end - start, MEM_COMMIT, PAGE_EXECUTE_READWRITE).is_null());
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), (self.base + at) as *mut u8, bytes.len());
+                assert!(
+                    !VirtualAlloc(
+                        start as *const _,
+                        end - start,
+                        MEM_COMMIT,
+                        PAGE_EXECUTE_READWRITE
+                    )
+                    .is_null()
+                );
+                std::ptr::copy_nonoverlapping(
+                    bytes.as_ptr(),
+                    (self.base + at) as *mut u8,
+                    bytes.len(),
+                );
             }
         }
     }
@@ -1229,16 +1594,28 @@ mod tests {
         // calls to thunks now, and every cheat is still offered.
         let n = bytes(CHECKS[0].hex).len();
         // SAFETY: committed memory of ours, written above.
-        let code = unsafe { std::slice::from_raw_parts_mut((fake.base + RUN_IN_PHASE) as *mut u8, n) };
-        assert_eq!(victory_loader::redirect_code(code, fake.base + RUN_IN_PHASE, 12).unwrap(), 2);
+        let code =
+            unsafe { std::slice::from_raw_parts_mut((fake.base + RUN_IN_PHASE) as *mut u8, n) };
+        assert_eq!(
+            victory_loader::redirect_code(code, fake.base + RUN_IN_PHASE, 12).unwrap(),
+            2
+        );
         assert_ne!(code, &bytes(CHECKS[0].hex)[..]);
         fake.write(NEXT_WEATHER + 3, &bytes(&CHECKS[17].hex[6..8]));
         assert!(verify(fake.base).iter().all(|(_, a)| a.is_ok()));
         // A byte of the patched function changed elsewhere still counts.
         fake.write(RUN_IN_PHASE + 0xc, &[0x90]);
-        assert!(verify(fake.base).iter().all(|(_, a)| a.as_ref().is_err_and(|w| w.contains("task queue"))));
+        assert!(
+            verify(fake.base)
+                .iter()
+                .all(|(_, a)| a.as_ref().is_err_and(|w| w.contains("task queue")))
+        );
         fake.write(RUN_IN_PHASE, &[0x90]);
-        assert!(verify(fake.base).iter().all(|(_, a)| a.as_ref().is_err_and(|w| w.contains("task queue"))));
+        assert!(
+            verify(fake.base)
+                .iter()
+                .all(|(_, a)| a.as_ref().is_err_and(|w| w.contains("task queue")))
+        );
     }
 
     /// The title's thread-local block is `tls[index]` (the loader's index,
@@ -1254,11 +1631,19 @@ mod tests {
         tls[12] = block.as_ptr() as usize;
         assert!(!block_has_queues(tls.as_ptr() as usize, 12, None));
         queues[PHASE as usize] = 0x1234;
-        assert!(block_has_queues(std::hint::black_box(tls.as_ptr() as usize), 12, None));
+        assert!(block_has_queues(
+            std::hint::black_box(tls.as_ptr() as usize),
+            12,
+            None
+        ));
         // Not the block at the image's own (zeroed) _tls_index.
         assert!(!block_has_queues(tls.as_ptr() as usize, 0, None));
         block[8] = 0;
-        assert!(!block_has_queues(std::hint::black_box(tls.as_ptr() as usize), 12, None));
+        assert!(!block_has_queues(
+            std::hint::black_box(tls.as_ptr() as usize),
+            12,
+            None
+        ));
         std::hint::black_box((&mut queues, &mut tls));
     }
 
@@ -1281,7 +1666,13 @@ mod tests {
         BASE.store(b, Relaxed);
         queue(b, Cheat::NextWeather);
         let done = feed::last_cheat_outcome(Cheat::NextWeather);
-        assert_eq!(done, Some((Outcome::Applied, "Weather types 3/3 -> 7/8 (blended from/to).".to_owned())));
+        assert_eq!(
+            done,
+            Some((
+                Outcome::Applied,
+                "Weather types 3/3 -> 7/8 (blended from/to).".to_owned()
+            ))
+        );
 
         // The clock: a "move on" that writes the hour it is given (rcx) and
         // zero minutes; the hour goes through the closure's capture.
@@ -1291,12 +1682,18 @@ mod tests {
         fake.write(ADVANCE_CLOCK, &advance);
         fake.write(CLOCK_TIME, &[14, 0, 0, 0, 37, 0, 0, 0]);
         queue(b, Cheat::SetHour(21));
-        assert_eq!(feed::last_cheat_outcome(Cheat::SetHour(0)), Some((Outcome::Applied, "Clock 14:37 -> 21:00.".to_owned())));
+        assert_eq!(
+            feed::last_cheat_outcome(Cheat::SetHour(0)),
+            Some((Outcome::Applied, "Clock 14:37 -> 21:00.".to_owned()))
+        );
 
         // No player yet: the others say so and call nothing.
         fake.write(PLAYER_PED, &[0; 8]);
         queue(b, Cheat::ClearWanted);
-        assert_eq!(feed::last_cheat_outcome(Cheat::ClearWanted).map(|d| d.0), Some(Outcome::Refused));
+        assert_eq!(
+            feed::last_cheat_outcome(Cheat::ClearWanted).map(|d| d.0),
+            Some(Outcome::Refused)
+        );
 
         // A player whose wanted level the "raise" moves from 2 to 3: the
         // component function returns a block of ours, the raise writes it.
@@ -1317,11 +1714,17 @@ mod tests {
         up.extend([3, 0, 0, 0, 0xc3]);
         fake.write(WANTED_UP, &up);
         queue(b, Cheat::WantedUp);
-        assert_eq!(feed::last_cheat_outcome(Cheat::WantedUp), Some((Outcome::Applied, "Wanted level 2 -> 3.".to_owned())));
+        assert_eq!(
+            feed::last_cheat_outcome(Cheat::WantedUp),
+            Some((Outcome::Applied, "Wanted level 2 -> 3.".to_owned()))
+        );
 
         // A cheat vehicle: a "lookup" that writes model index 0x1234, a
         // "spawner" that takes one slot of the pool (+0x10 up by one).
-        fake.write(MODEL_LOOKUP, &[0xc7, 0x02, 0x34, 0x12, 0, 0, 0x31, 0xc0, 0xc3]);
+        fake.write(
+            MODEL_LOOKUP,
+            &[0xc7, 0x02, 0x34, 0x12, 0, 0, 0x31, 0xc0, 0xc3],
+        );
         let mut pool = vec![0u8; 0x20];
         pool[0xc] = 100;
         pool[0x10] = 10;
@@ -1341,7 +1744,10 @@ mod tests {
         // A full pool: refused before the spawner.
         pool[0x10] = 97;
         queue(b, Cheat::SpawnVehicle(1));
-        assert_eq!(feed::last_cheat_outcome(Cheat::SpawnVehicle(0)).map(|d| d.0), Some(Outcome::Refused));
+        assert_eq!(
+            feed::last_cheat_outcome(Cheat::SpawnVehicle(0)).map(|d| d.0),
+            Some(Outcome::Refused)
+        );
         // SAFETY: our vector (the fake spawner was not called).
         assert_eq!(unsafe { std::ptr::read_volatile(&pool[0x10]) }, 97);
 
@@ -1390,7 +1796,14 @@ mod tests {
         table[0x18..0x20].copy_from_slice(&(entries.as_ptr() as u64).to_le_bytes());
         table[0x20] = 2;
         fake.write(REWARD_PACKAGES, &(table.as_ptr() as u64).to_le_bytes());
-        assert_eq!(cash_packages(b), vec![CashPackage { id: 0x10, amount: 5000, area: CASH_AREAS[0] }]);
+        assert_eq!(
+            cash_packages(b),
+            vec![CashPackage {
+                id: 0x10,
+                amount: 5000,
+                area: CASH_AREAS[0]
+            }]
+        );
         queue(b, Cheat::AddCash);
         assert_eq!(
             feed::last_cheat_outcome(Cheat::AddCash),
@@ -1401,6 +1814,8 @@ mod tests {
         );
         // SAFETY: our box, written by the fake grant.
         assert_eq!(unsafe { std::ptr::read_volatile(&*cash) }, 101_000);
-        drop((ped, component, pool, vtable, inventory, outputs, entries, table));
+        drop((
+            ped, component, pool, vtable, inventory, outputs, entries, table,
+        ));
     }
 }

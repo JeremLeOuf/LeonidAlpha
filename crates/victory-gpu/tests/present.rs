@@ -36,21 +36,13 @@ fn present_transitions_back_buffer() {
             Flags: 0,
         };
         let swap_chain: IDXGISwapChain3 = device
-            .CreateSwapChainForHwnd(
-                &queue,
-                HWND::default(),
-                &swap_chain_desc,
-                None,
-                None,
-                None,
-            )
+            .CreateSwapChainForHwnd(&queue, HWND::default(), &swap_chain_desc, None, None, None)
             .unwrap();
         let back = swap_chain.GetNextFrameBuffer().unwrap();
         let back_desc = back.GetDesc();
         let back_state = back_desc.State;
         assert_eq!(
-            back_state,
-            D3D12_RESOURCE_STATE_PRESENT,
+            back_state, D3D12_RESOURCE_STATE_PRESENT,
             "back buffer should start in PRESENT state"
         );
         swap_chain.Present(0, DXGI_PRESENT(0)).unwrap();
@@ -58,8 +50,7 @@ fn present_transitions_back_buffer() {
         let back2_desc = back2.GetDesc();
         let back2_state = back2_desc.State;
         assert_eq!(
-            back2_state,
-            D3D12_RESOURCE_STATE_PRESENT,
+            back2_state, D3D12_RESOURCE_STATE_PRESENT,
             "back buffer should remain in PRESENT state after Present"
         );
     }
@@ -94,21 +85,13 @@ fn present_preserves_resource_state() {
             Flags: 0,
         };
         let swap_chain: IDXGISwapChain3 = device
-            .CreateSwapChainForHwnd(
-                &queue,
-                HWND::default(),
-                &swap_chain_desc,
-                None,
-                None,
-                None,
-            )
+            .CreateSwapChainForHwnd(&queue, HWND::default(), &swap_chain_desc, None, None, None)
             .unwrap();
         let back = swap_chain.GetNextFrameBuffer().unwrap();
         let back_desc = back.GetDesc();
         let back_state = back_desc.State;
         assert_eq!(
-            back_state,
-            D3D12_RESOURCE_STATE_PRESENT,
+            back_state, D3D12_RESOURCE_STATE_PRESENT,
             "back buffer state should be PRESENT"
         );
     }

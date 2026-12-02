@@ -36,8 +36,8 @@
 //!
 //! One line every five seconds says how it stands ([`tick`]).
 
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::IDXGIAdapter3;
@@ -80,18 +80,31 @@ const LEAST_GAP: u64 = 3;
 /// Without: 90 and 90 unless set, as they are.
 fn lines_for(target: Option<u64>, room: Option<u64>, gap: bool) -> (u64, u64) {
     if !gap {
-        return (target.map_or(90, |p| p.clamp(60, 98)), room.map_or(90, |p| p.clamp(50, 97)));
+        return (
+            target.map_or(90, |p| p.clamp(60, 98)),
+            room.map_or(90, |p| p.clamp(50, 97)),
+        );
     }
     let drain = target.map_or(85, |p| p.clamp(60, 97 - LEAST_GAP));
-    (drain, room.map_or(93, |p| p.clamp(50, 97)).max(drain + LEAST_GAP))
+    (
+        drain,
+        room.map_or(93, |p| p.clamp(50, 97)).max(drain + LEAST_GAP),
+    )
 }
 
 /// [`lines_for`] with what the environment says.
 fn lines() -> (u64, u64) {
     static SET: OnceLock<[Option<u64>; 2]> = OnceLock::new();
     let [target, room] = *SET.get_or_init(|| {
-        ["VICTORY_VRAM_TARGET_PERCENT", "VICTORY_TEXTURE_ROOM_PERCENT"]
-            .map(|name| std::env::var(name).ok().and_then(|v| v.trim().parse::<u64>().ok()))
+        [
+            "VICTORY_VRAM_TARGET_PERCENT",
+            "VICTORY_TEXTURE_ROOM_PERCENT",
+        ]
+        .map(|name| {
+            std::env::var(name)
+                .ok()
+                .and_then(|v| v.trim().parse::<u64>().ok())
+        })
     });
     lines_for(target, room, gap_on())
 }
@@ -127,7 +140,9 @@ pub(crate) fn warn_percent() -> u64 {
 /// card copies and render targets not made yet, with the `free` bytes of the
 /// texture blocks that new textures take without any more of the card.
 pub(crate) fn admits_to(budget: u64, percent: u64, kept: u64, free: u64) -> u64 {
-    (budget / 100 * percent).saturating_sub(kept).saturating_add(free)
+    (budget / 100 * percent)
+        .saturating_sub(kept)
+        .saturating_add(free)
 }
 
 /// Whether a texture the card had no room for has copies nothing holds let
@@ -154,7 +169,9 @@ pub(crate) fn want_room(bytes: u64) {
         return;
     }
     let bytes = bytes.max(64 << 10);
-    let _ = WANTED.fetch_update(Relaxed, Relaxed, |w| Some(w.saturating_add(bytes).min(1 << 30)));
+    let _ = WANTED.fetch_update(Relaxed, Relaxed, |w| {
+        Some(w.saturating_add(bytes).min(1 << 30))
+    });
 }
 
 /// The bytes asked for since the last call ([`want_room`]).
@@ -175,8 +192,17 @@ pub(crate) fn urgent(plan: Plan, wanted: u64) -> Plan {
     if wanted == 0 {
         return plan;
     }
-    let most = if plan.drain && !plan.empties_only { plan.most.max(wanted) } else { wanted };
-    Plan { idle_ms: plan.idle_ms.min(URGENT_IDLE_MS), most, drain: true, empties_only: false }
+    let most = if plan.drain && !plan.empties_only {
+        plan.most.max(wanted)
+    } else {
+        wanted
+    };
+    Plan {
+        idle_ms: plan.idle_ms.min(URGENT_IDLE_MS),
+        most,
+        drain: true,
+        empties_only: false,
+    }
 }
 
 /// What the sweep of textures the title fills is to do now.
@@ -275,7 +301,12 @@ pub(crate) fn repack_order(
         }
         moved += live[b];
         emptied += 1;
-        chosen.extend(copies.iter().filter(|c| c.block == b && c.movable).map(|c| c.at));
+        chosen.extend(
+            copies
+                .iter()
+                .filter(|c| c.block == b && c.movable)
+                .map(|c| c.at),
+        );
     }
     (chosen, emptied)
 }
@@ -294,12 +325,27 @@ pub(crate) fn repack_order(
 /// models what emptying two such blocks four times a second would give,
 /// were nothing in them held; the census of sparse blocks in the ledger's
 /// line (`resource::block_census`) says how much of them nothing holds.
-pub(crate) fn evacuation(budget: u64, used: u64, sparse_holes: u64, block: u64, percent: u64) -> Option<Plan> {
+pub(crate) fn evacuation(
+    budget: u64,
+    used: u64,
+    sparse_holes: u64,
+    block: u64,
+    percent: u64,
+) -> Option<Plan> {
     let line = budget / 100 * percent;
-    if budget == 0 || used > line || u128::from(used) * 100 < u128::from(budget) * 80 || sparse_holes < 4 * block {
+    if budget == 0
+        || used > line
+        || u128::from(used) * 100 < u128::from(budget) * 80
+        || sparse_holes < 4 * block
+    {
         return None;
     }
-    Some(Plan { idle_ms: 5_000, most: (sparse_holes / 2).min(4 * block), drain: true, empties_only: true })
+    Some(Plan {
+        idle_ms: 5_000,
+        most: (sparse_holes / 2).min(4 * block),
+        drain: true,
+        empties_only: true,
+    })
 }
 
 /// Since the start: textures let go to empty sparse blocks ([`evacuation`])
@@ -317,18 +363,45 @@ pub(crate) static EVACUATED: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 /// second from 95 % of the budget and for 2.5 s below. Under it the rule of
 /// before (`host::vram_keep`) with only the usable room counted free: holes
 /// in sparse blocks are memory the system counts, not room.
-pub(crate) fn plan(budget: u64, used: u64, usable: u64, kept: u64, pending: u64, percent: u64) -> Plan {
+pub(crate) fn plan(
+    budget: u64,
+    used: u64,
+    usable: u64,
+    kept: u64,
+    pending: u64,
+    percent: u64,
+) -> Plan {
     if budget == 0 {
-        return Plan { idle_ms: 5_000, most: u64::MAX, drain: false, empties_only: false };
+        return Plan {
+            idle_ms: 5_000,
+            most: u64::MAX,
+            drain: false,
+            empties_only: false,
+        };
     }
     let line = budget / 100 * percent;
     let wanted = used.saturating_add(kept);
     if wanted > line {
-        let idle_ms = if u128::from(used) * 100 >= u128::from(budget) * 95 { 1_000 } else { 2_500 };
-        return Plan { idle_ms, most: (wanted - line).saturating_sub(pending), drain: true, empties_only: false };
+        let idle_ms = if u128::from(used) * 100 >= u128::from(budget) * 95 {
+            1_000
+        } else {
+            2_500
+        };
+        return Plan {
+            idle_ms,
+            most: (wanted - line).saturating_sub(pending),
+            drain: true,
+            empties_only: false,
+        };
     }
-    let (idle_ms, most) = crate::host::vram_keep(budget, used.saturating_sub(usable).saturating_add(kept));
-    Plan { idle_ms, most, drain: false, empties_only: false }
+    let (idle_ms, most) =
+        crate::host::vram_keep(budget, used.saturating_sub(usable).saturating_add(kept));
+    Plan {
+        idle_ms,
+        most,
+        drain: false,
+        empties_only: false,
+    }
 }
 
 /// Whether the sweep goes by what the title itself has let go
@@ -501,7 +574,13 @@ fn age_step(idle: u64) -> u8 {
 /// of the one used last. By blocks first, a copy unused for three seconds in
 /// a sparse block went before one unused for minutes in a full one, and came
 /// back.
-pub(crate) fn drain_order(candidates: &[Candidate], live: &[u64], block: u64, empties_only: bool, title: bool) -> Vec<(usize, u64)> {
+pub(crate) fn drain_order(
+    candidates: &[Candidate],
+    live: &[u64],
+    block: u64,
+    empties_only: bool,
+    title: bool,
+) -> Vec<(usize, u64)> {
     let mut evictable = vec![0u64; live.len()];
     for c in candidates {
         if let Some(e) = c.block.and_then(|b| evictable.get_mut(b)) {
@@ -524,12 +603,15 @@ pub(crate) fn drain_order(candidates: &[Candidate], live: &[u64], block: u64, em
         .map(|c| {
             let (place, idle, gives) = match c.block {
                 Some(b) if empties(b) => {
-                    let share = (u128::from(c.bytes) * u128::from(block) / u128::from(live[b])) as u64;
+                    let share =
+                        (u128::from(c.bytes) * u128::from(block) / u128::from(live[b])) as u64;
                     ((0, live[b], b, old(c)), youngest[b], share)
                 }
                 None => ((1, 0, 0, old(c)), c.idle, c.bytes),
                 Some(b) => {
-                    let eighths = live.get(b).map_or(0, |&l| l.saturating_mul(8) / block.max(1));
+                    let eighths = live
+                        .get(b)
+                        .map_or(0, |&l| l.saturating_mul(8) / block.max(1));
                     ((2, eighths, 0, old(c)), c.idle, c.bytes)
                 }
             };
@@ -546,7 +628,10 @@ pub(crate) fn drain_order(candidates: &[Candidate], live: &[u64], block: u64, em
         keyed.retain(|k| k.0.1.0 == 0);
     }
     keyed.sort_unstable_by_key(|k| k.0);
-    keyed.into_iter().map(|(_, at, credit)| (at, credit)).collect()
+    keyed
+        .into_iter()
+        .map(|(_, at, credit)| (at, credit))
+        .collect()
 }
 
 /// Since the start: textures let go by the sweep and their bytes; of them,
@@ -593,7 +678,9 @@ pub(crate) const TRIM_AFTER_MS: u64 = 10_000;
 /// let go: unused for [`TRIM_AFTER_MS`] or longer, the biggest first, until
 /// all that is left comes to `keep` bytes or less.
 pub(crate) fn idle_beyond(things: &[(u64, u64)], keep: u64) -> Vec<usize> {
-    let mut order: Vec<usize> = (0..things.len()).filter(|&i| things[i].1 >= TRIM_AFTER_MS).collect();
+    let mut order: Vec<usize> = (0..things.len())
+        .filter(|&i| things[i].1 >= TRIM_AFTER_MS)
+        .collect();
     order.sort_by_key(|&i| std::cmp::Reverse(things[i].0));
     let mut left: u64 = things.iter().map(|t| t.0).sum();
     let mut go = Vec::new();
@@ -616,7 +703,10 @@ pub(crate) struct Spare {
 
 impl Spare {
     pub(crate) const fn new() -> Spare {
-        Spare { fewest: usize::MAX, since: 0 }
+        Spare {
+            fewest: usize::MAX,
+            since: 0,
+        }
     }
 
     /// One is taken (or given back): `left` spares are there after it.
@@ -674,7 +764,9 @@ pub(crate) fn reserve(adapter: &IDXGIAdapter3) -> Option<u64> {
     if !reserve_on() {
         return None;
     }
-    use windows::Win32::Graphics::Dxgi::{DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_QUERY_VIDEO_MEMORY_INFO};
+    use windows::Win32::Graphics::Dxgi::{
+        DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_QUERY_VIDEO_MEMORY_INFO,
+    };
     let mut info = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
     // SAFETY: plain query on a live adapter.
     unsafe { adapter.QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &mut info) }.ok()?;
@@ -747,8 +839,10 @@ pub(crate) fn budget_changed() -> bool {
     }
     // SAFETY: our own event, never closed.
     let set = unsafe {
-        windows::Win32::System::Threading::WaitForSingleObject(windows::Win32::Foundation::HANDLE(event as *mut _), 0)
-            == windows::Win32::Foundation::WAIT_OBJECT_0
+        windows::Win32::System::Threading::WaitForSingleObject(
+            windows::Win32::Foundation::HANDLE(event as *mut _),
+            0,
+        ) == windows::Win32::Foundation::WAIT_OBJECT_0
     };
     if set {
         CHANGES.fetch_add(1, Relaxed);
@@ -775,7 +869,10 @@ pub(crate) fn keep_first(device: &ID3D12Device, object: &ID3D12Resource) {
     if !on() || !priority_on() {
         return;
     }
-    let (Ok(device), Ok(pageable)) = (device.cast::<ID3D12Device1>(), object.cast::<ID3D12Pageable>()) else {
+    let (Ok(device), Ok(pageable)) = (
+        device.cast::<ID3D12Device1>(),
+        object.cast::<ID3D12Pageable>(),
+    ) else {
         return;
     };
     let objects = [Some(pageable)];
@@ -820,14 +917,20 @@ pub(crate) fn tick(memory: Option<[u64; 4]>) {
     // At the line before: when, textures let go and their bytes, of them
     // over the line and their bytes, blocks let go, budget changes, looks.
     static BEFORE: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
-    let Some([budget, used, _, shared]) = memory else { return };
+    let Some([budget, used, _, shared]) = memory else {
+        return;
+    };
     let line = budget / 100 * target_percent();
     LOOKS[0].fetch_add(1, Relaxed);
     LOOKS[1].fetch_add(u64::from(used > budget), Relaxed);
     LOOKS[2].fetch_add(u64::from(used > line), Relaxed);
     let now = crate::host::now_ms();
     let last = BEFORE[0].load(Relaxed);
-    if now < last + 5_000 || BEFORE[0].compare_exchange(last, now, Relaxed, Relaxed).is_err() {
+    if now < last + 5_000
+        || BEFORE[0]
+            .compare_exchange(last, now, Relaxed, Relaxed)
+            .is_err()
+    {
         return;
     }
     let u = crate::pool::usage();
@@ -858,10 +961,16 @@ pub(crate) fn tick(memory: Option<[u64; 4]>) {
     // contexts, `crate::ledger::measured`.)
     let measured = crate::ledger::measured_total().max(0) as u64;
     // (Saturating: counts that tests' threads move at once can wrap.)
-    let known = [targets, blocks, outside, buffers, bvh, measured].into_iter().fold(0u64, u64::saturating_add);
+    let known = [targets, blocks, outside, buffers, bvh, measured]
+        .into_iter()
+        .fold(0u64, u64::saturating_add);
     let percent = |part: u64| (part * 100).checked_div(budget).unwrap_or(0);
     let rest = used.saturating_sub(known);
-    let rest_parts = rest_split(rest, used, crate::ledger::on().then(|| crate::ledger::totals()[0]));
+    let rest_parts = rest_split(
+        rest,
+        used,
+        crate::ledger::on().then(|| crate::ledger::totals()[0]),
+    );
     tracing::info!(
         "video memory policy (VICTORY_VRAM_POLICY): budget {} MB, aiming under {} MB ({}%; new textures made up to {}%, VICTORY_VRAM_GAP={}), in use {} MB ({}% of the budget), {} MB of the PC's shared with the card; ours: render targets, depth and textures the card writes {} MB; blocks of textures {} MB ({} of textures, {} given back and resting, {} empty blocks kept of {} {} MB, holes {} MB = {}% of the blocks in use, {} MB of them in blocks under half full); textures the title fills outside blocks {} MB; buffers' copies in the card's memory {} MB, ray tracing arenas {} MB, swap chain and upscaler contexts as measured {} MB; the rest (driver, pipelines, descriptor heaps, the layer's other buffers...) {} MB ({}); in the last {} looks: {} over the budget, {} over the line; {} textures let go {} MB, {} of them {} MB over the line, {} blocks given back to the system, {} budget changes said; textures kept first by residency priority (VICTORY_VRAM_PRIORITY): {} ({} refused)",
         mb(budget),
@@ -900,8 +1009,12 @@ pub(crate) fn tick(memory: Option<[u64; 4]>) {
         KEPT_FIRST[0].load(Relaxed),
         KEPT_FIRST[1].load(Relaxed),
     );
-    let again = crate::descriptor::AGAIN_KINDS.each_ref().map(|a| a.load(Relaxed));
-    let small = crate::draw::HEAP_TEXTURES_SMALL.each_ref().map(|a| a.load(Relaxed));
+    let again = crate::descriptor::AGAIN_KINDS
+        .each_ref()
+        .map(|a| a.load(Relaxed));
+    let small = crate::draw::HEAP_TEXTURES_SMALL
+        .each_ref()
+        .map(|a| a.load(Relaxed));
     let pressed = crate::resource::PRESSED.each_ref().map(|a| a.load(Relaxed));
     tracing::info!(
         "residency (VICTORY_VRAM_POLICY), since the start: textures whose view was written into a slot again or into many (VICTORY_WAITING_AGAIN): made {} the title fills {} MB, {} targets {} MB (VICTORY_WAITING_AGAIN_WRITES=1, VICTORY_WAITING_AGAIN_TARGETS=1); left waiting for a recorded command that writes them (their copy would hold nothing yet): {} targets slots only read {} MB of title memory, {} targets a slot writes {} MB, of all those {} made later by a pass; blocks of textures repacked (VICTORY_POOL_REPACK): {} copies {} MB moved into fuller blocks, {} sparse blocks so emptied; textures the card had no room for: {} made at a few levels {} MB (VICTORY_FULL_SMALL_KB), {} made due again for their levels once it had room; {} sweeps let go of copies nothing holds for {} MB asked by textures held back (VICTORY_EVICT_FOR_ROOM); {} slots showed the stand-in rather than another texture while the card had no room (VICTORY_FULL_STANDIN); copies made with fewer levels than their view shows for the card's pressure (512 from halfway between the line drained to and the one new textures stop at, or with VICTORY_LEVELS_MIDWAY=0 from the former): {} at most 1,024 texels a side, {} at 512, {} at 256, {} by VICTORY_TEXTURE_MAX",
@@ -936,7 +1049,9 @@ pub(crate) fn tick(memory: Option<[u64; 4]>) {
     // (`VICTORY_VRAM_LEDGER`: what keeps the textures of sparse blocks in
     // them, and every object by what made it, `crate::ledger`.)
     if crate::ledger::on() {
-        let c = crate::resource::BLOCK_CENSUS.each_ref().map(|c| c.load(Relaxed));
+        let c = crate::resource::BLOCK_CENSUS
+            .each_ref()
+            .map(|c| c.load(Relaxed));
         let [local, shared_noted] = crate::ledger::totals();
         tracing::info!(
             "blocks of textures under half full (VICTORY_VRAM_LEDGER): {} of {} MiB, their textures {} MB held by a slot or a list or copied into (the sweep never lets those go), {} MB used within a second, {} MB idle; {} of those blocks hold nothing held ({} MB of holes the sweep could give back by letting their textures go), the census walked {} ms; emptied under the line (VICTORY_POOL_EVACUATE=1, {}): {} textures {} MB since the start; of the card's memory in use, {} MB is not noted by the ledger (the driver, pipelines, descriptor heaps, swap chain, what the layer makes elsewhere), and of the PC's memory shared with the card {} MB (the command allocators of the host lists among it: what each list's longest recording took, kept while the list lives)",
@@ -957,7 +1072,9 @@ pub(crate) fn tick(memory: Option<[u64; 4]>) {
         if let Some(line) = crate::ledger::line() {
             tracing::info!("{line}");
         }
-        let [waits, us, longest] = crate::resource::TEXTURES_WAITED.each_ref().map(|n| n.load(Relaxed));
+        let [waits, us, longest] = crate::resource::TEXTURES_WAITED
+            .each_ref()
+            .map(|n| n.load(Relaxed));
         tracing::info!(
             "the table of title textures (the sweep's looks hold it, a texture made or released takes it), since the start: waited for {waits} times, {} ms in all, the longest {longest} us",
             us / 1000
@@ -1006,8 +1123,16 @@ mod tests {
     #[test]
     fn levels_are_given_up_when_two_looks_a_second_apart_agree() {
         let mut seen = std::collections::HashMap::new();
-        let a = Excess { at: 1, bytes: 8, without: 2 };
-        let b = Excess { at: 2, bytes: 8, without: 2 };
+        let a = Excess {
+            at: 1,
+            bytes: 8,
+            without: 2,
+        };
+        let b = Excess {
+            at: 2,
+            bytes: 8,
+            without: 2,
+        };
         assert_eq!(settled(&mut seen, &[(a, 1)], 10_000), []);
         assert_eq!(settled(&mut seen, &[(a, 1), (b, 1)], 10_999), []);
         assert_eq!(settled(&mut seen, &[(a, 1), (b, 1)], 11_000), [a]);
@@ -1028,25 +1153,47 @@ mod tests {
             let admits = admits_to(budget, room, kept, 0);
             // The last byte that is admitted, and one a point of the budget
             // lower: the sweep is at work at both.
-            [admits.saturating_sub(1), admits.saturating_sub(budget / 100)]
-                .into_iter()
-                .all(|used| plan(budget, used, 0, kept, 0, drain).drain && plan(budget, used, 0, kept, 0, drain).most > 0)
+            [
+                admits.saturating_sub(1),
+                admits.saturating_sub(budget / 100),
+            ]
+            .into_iter()
+            .all(|used| {
+                plan(budget, used, 0, kept, 0, drain).drain
+                    && plan(budget, used, 0, kept, 0, drain).most > 0
+            })
         };
-        for budget in [4_096 * MB, 8_192 * MB, 11_354 * MB, 15_419 * MB, 24_576 * MB] {
+        for budget in [
+            4_096 * MB,
+            8_192 * MB,
+            11_354 * MB,
+            15_419 * MB,
+            24_576 * MB,
+        ] {
             for kept in [0, 256 * MB, 1_024 * MB, 3_072 * MB] {
-                assert!(between(budget, kept, lines_for(None, None, true)), "{budget} {kept}");
+                assert!(
+                    between(budget, kept, lines_for(None, None, true)),
+                    "{budget} {kept}"
+                );
                 for target in [0, 60, 85, 90, 95, 98, 200] {
                     for room in [0, 50, 85, 90, 93, 97, 200] {
                         let lines = lines_for(Some(target), Some(room), true);
                         assert!(lines.1 >= lines.0 + LEAST_GAP, "{target} {room}: {lines:?}");
-                        assert!(between(budget, kept, lines), "{budget} {kept} {target} {room}: {lines:?}");
+                        assert!(
+                            between(budget, kept, lines),
+                            "{budget} {kept} {target} {room}: {lines:?}"
+                        );
                     }
                 }
             }
             // The two lines at 90, of before: the sweep is idle at every use
             // at which a texture is admitted.
             assert!(!between(budget, 256 * MB, lines_for(None, None, false)));
-            assert!(!between(budget, 256 * MB, lines_for(Some(90), Some(88), false)));
+            assert!(!between(
+                budget,
+                256 * MB,
+                lines_for(Some(90), Some(88), false)
+            ));
         }
         assert_eq!(lines_for(None, None, true), (85, 93));
         assert_eq!(lines_for(None, None, false), (90, 90));
@@ -1057,7 +1204,15 @@ mod tests {
         // 10,000 MB of 15,000: under 90 %; with 3,000 usable, 7,000 by the
         // rule of before: under 85 %, kept ten minutes.
         let p = plan(15_000 * MB, 10_000 * MB, 3_000 * MB, 0, 0, 90);
-        assert_eq!(p, Plan { idle_ms: 600_000, most: u64::MAX, drain: false, empties_only: false });
+        assert_eq!(
+            p,
+            Plan {
+                idle_ms: 600_000,
+                most: u64::MAX,
+                drain: false,
+                empties_only: false
+            }
+        );
         // Holes in sparse blocks are not usable: 13,000 is past 85 % of
         // 15,000, under the line of 13,500.
         let p = plan(15_000 * MB, 13_000 * MB, 0, 0, 0, 90);
@@ -1095,14 +1250,28 @@ mod tests {
         assert!(p.drain);
         assert_eq!(p.most, used - 11_400 * MB / 100 * 90);
         // No budget known: the old five seconds, no limit.
-        assert_eq!(plan(0, used, 0, 0, 0, 90), Plan { idle_ms: 5_000, most: u64::MAX, drain: false, empties_only: false });
+        assert_eq!(
+            plan(0, used, 0, 0, 0, 90),
+            Plan {
+                idle_ms: 5_000,
+                most: u64::MAX,
+                drain: false,
+                empties_only: false
+            }
+        );
     }
 
     #[test]
     fn blocks_that_empty_go_first_then_own_memory_then_the_sparsest() {
         const BLOCK: u64 = 64 * MB;
         // (`used`: a moment; the higher the later.)
-        let c = |at, block, bytes, used: u64| Candidate { at, block, bytes, idle: 1_000 - used, backing: Backing::Held };
+        let c = |at, block, bytes, used: u64| Candidate {
+            at,
+            block,
+            bytes,
+            idle: 1_000 - used,
+            backing: Backing::Held,
+        };
         // Block 0: 10 MB live, all of it candidates (empties). Block 1: 40 MB
         // live, 8 MB candidates. Block 2: 4 MB live, all candidates.
         // Block 3: 60 MB live, 1 MB candidate.
@@ -1135,7 +1304,12 @@ mod tests {
     #[test]
     fn what_is_unused_for_long_goes_the_biggest_first() {
         let long = TRIM_AFTER_MS;
-        let things = [(216 * MB, long + 1), (8 * MB, long), (16 * MB, 40), (512 * MB, long - 1)];
+        let things = [
+            (216 * MB, long + 1),
+            (8 * MB, long),
+            (16 * MB, 40),
+            (512 * MB, long - 1),
+        ];
         // What was needed lately stays, however big.
         assert_eq!(idle_beyond(&things, 0), [0, 1]);
         assert_eq!(idle_beyond(&things, 540 * MB), [0]);
@@ -1170,7 +1344,13 @@ mod tests {
         // Block 0 full (30 MB), block 1 sparse (4 MB, all of it candidates),
         // block 2 at 10 MB of which 2 MB are candidates.
         let live = [30 * MB, 4 * MB, 10 * MB];
-        let c = |at, block: Option<usize>, bytes, idle, backing| Candidate { at, block, bytes, idle, backing };
+        let c = |at, block: Option<usize>, bytes, idle, backing| Candidate {
+            at,
+            block,
+            bytes,
+            idle,
+            backing,
+        };
         let candidates = [
             c(1, Some(1), 4 * MB, 30, Held),
             c(2, Some(0), MB, 3_000, Held),
@@ -1180,7 +1360,12 @@ mod tests {
             c(6, Some(2), 2 * MB, 200, Held),
             c(7, None, MB, 60, Held),
         ];
-        let ats = |title| drain_order(&candidates, &live, BLOCK, false, title).into_iter().map(|o| o.0).collect::<Vec<_>>();
+        let ats = |title| {
+            drain_order(&candidates, &live, BLOCK, false, title)
+                .into_iter()
+                .map(|o| o.0)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(ats(true), [5, 4, 3, 2, 6, 7, 1]);
         // As before: what empties a block, then memory of its own, then the
         // sparsest block, whatever the title has of it.
@@ -1246,38 +1431,91 @@ mod tests {
         // Session play-20261127-165235's holes, at 85 % of the budget.
         let used = budget / 100 * 85;
         let p = evacuation(budget, used, 2_300 * MB, BLOCK, 90).unwrap();
-        assert_eq!(p, Plan { idle_ms: 5_000, most: 4 * BLOCK, drain: true, empties_only: true });
+        assert_eq!(
+            p,
+            Plan {
+                idle_ms: 5_000,
+                most: 4 * BLOCK,
+                drain: true,
+                empties_only: true
+            }
+        );
         // Few holes: half of them.
-        assert_eq!(evacuation(budget, used, 5 * BLOCK, BLOCK, 90).unwrap().most, 5 * BLOCK / 2);
+        assert_eq!(
+            evacuation(budget, used, 5 * BLOCK, BLOCK, 90).unwrap().most,
+            5 * BLOCK / 2
+        );
         // Under four blocks of holes, under 80 %, over the line (the drain's
         // part), or no budget known: nothing.
         assert_eq!(evacuation(budget, used, 3 * BLOCK, BLOCK, 90), None);
-        assert_eq!(evacuation(budget, budget / 100 * 79, 2_300 * MB, BLOCK, 90), None);
-        assert_eq!(evacuation(budget, budget / 100 * 91, 2_300 * MB, BLOCK, 90), None);
+        assert_eq!(
+            evacuation(budget, budget / 100 * 79, 2_300 * MB, BLOCK, 90),
+            None
+        );
+        assert_eq!(
+            evacuation(budget, budget / 100 * 91, 2_300 * MB, BLOCK, 90),
+            None
+        );
         assert_eq!(evacuation(0, used, 2_300 * MB, BLOCK, 90), None);
     }
 
     #[test]
     fn textures_held_back_make_the_sweep_let_go_of_as_much_at_once() {
         // Nothing asked: the plan as it is.
-        let keep = Plan { idle_ms: 600_000, most: u64::MAX, drain: false, empties_only: false };
+        let keep = Plan {
+            idle_ms: 600_000,
+            most: u64::MAX,
+            drain: false,
+            empties_only: false,
+        };
         assert_eq!(urgent(keep, 0), keep);
         // Under the line: what was asked, of copies unused for half a second.
-        assert_eq!(urgent(keep, 40 * MB), Plan { idle_ms: URGENT_IDLE_MS, most: 40 * MB, drain: true, empties_only: false });
+        assert_eq!(
+            urgent(keep, 40 * MB),
+            Plan {
+                idle_ms: URGENT_IDLE_MS,
+                most: 40 * MB,
+                drain: true,
+                empties_only: false
+            }
+        );
         // Over the line already: the more of the two.
-        let drain = Plan { idle_ms: 1_000, most: 300 * MB, drain: true, empties_only: false };
+        let drain = Plan {
+            idle_ms: 1_000,
+            most: 300 * MB,
+            drain: true,
+            empties_only: false,
+        };
         assert_eq!(urgent(drain, 40 * MB).most, 300 * MB);
         assert_eq!(urgent(drain, 900 * MB).most, 900 * MB);
         assert_eq!(urgent(drain, 40 * MB).idle_ms, URGENT_IDLE_MS);
         // Evacuating sparse blocks: replaced by the drain for what was asked.
-        let evacuate = Plan { idle_ms: 5_000, most: 256 * MB, drain: true, empties_only: true };
-        assert_eq!(urgent(evacuate, 40 * MB), Plan { idle_ms: URGENT_IDLE_MS, most: 40 * MB, drain: true, empties_only: false });
+        let evacuate = Plan {
+            idle_ms: 5_000,
+            most: 256 * MB,
+            drain: true,
+            empties_only: true,
+        };
+        assert_eq!(
+            urgent(evacuate, 40 * MB),
+            Plan {
+                idle_ms: URGENT_IDLE_MS,
+                most: 40 * MB,
+                drain: true,
+                empties_only: false
+            }
+        );
     }
 
     #[test]
     fn whole_sparse_blocks_are_moved_the_emptiest_first_from_80_percent() {
         const BLOCK: u64 = 32 * MB;
-        let m = |at, block, bytes, movable| Movable { at, block, bytes, movable };
+        let m = |at, block, bytes, movable| Movable {
+            at,
+            block,
+            bytes,
+            movable,
+        };
         // Block 0: 10 MB live, all movable. Block 1: 4 MB, movable. Block 2:
         // 6 MB, one copy that cannot move. Block 3: 20 MB (over half full).
         // Block 4: 8 MB, of which only 5 MB is among the copies (a texture
@@ -1294,14 +1532,31 @@ mod tests {
         ];
         let budget = 11_768 * MB;
         let used = budget / 100 * 94;
-        let (order, emptied) = repack_order(&copies, &live, BLOCK, budget, used, 1_288 * MB, 64 * MB);
+        let (order, emptied) =
+            repack_order(&copies, &live, BLOCK, budget, used, 1_288 * MB, 64 * MB);
         assert_eq!((order, emptied), (vec![3, 1, 2], 2));
         // Up to `most`: the first block always, then what fits.
-        let (order, emptied) = repack_order(&copies, &live, BLOCK, budget, used, 1_288 * MB, 8 * MB);
+        let (order, emptied) =
+            repack_order(&copies, &live, BLOCK, budget, used, 1_288 * MB, 8 * MB);
         assert_eq!((order, emptied), (vec![3], 1));
         // Under 80 %, or few holes: nothing.
-        assert_eq!(repack_order(&copies, &live, BLOCK, budget, budget / 100 * 79, 1_288 * MB, 64 * MB).0, Vec::<usize>::new());
-        assert_eq!(repack_order(&copies, &live, BLOCK, budget, used, 3 * BLOCK, 64 * MB).0, Vec::<usize>::new());
+        assert_eq!(
+            repack_order(
+                &copies,
+                &live,
+                BLOCK,
+                budget,
+                budget / 100 * 79,
+                1_288 * MB,
+                64 * MB
+            )
+            .0,
+            Vec::<usize>::new()
+        );
+        assert_eq!(
+            repack_order(&copies, &live, BLOCK, budget, used, 3 * BLOCK, 64 * MB).0,
+            Vec::<usize>::new()
+        );
     }
 
     #[test]
@@ -1309,7 +1564,10 @@ mod tests {
         // The end of play-20261128-105108-fast-softpages: 10,205 MB in use,
         // 2,816 MB of it the rest, 8,318 MB noted by the ledger.
         let line = rest_split(2_816 * MB, 10_205 * MB, Some(8_318 * MB));
-        assert!(line.starts_with("of it 929 MB other objects of ours"), "{line}");
+        assert!(
+            line.starts_with("of it 929 MB other objects of ours"),
+            "{line}"
+        );
         assert!(line.contains("1887 MB noted by nobody"), "{line}");
         // Counts taken a moment apart: nobody's never more than the rest.
         let line = rest_split(100 * MB, 10_205 * MB, Some(8_318 * MB));
@@ -1320,7 +1578,13 @@ mod tests {
     #[test]
     fn a_block_with_a_texture_held_is_not_counted_as_emptied() {
         const BLOCK: u64 = 64 * MB;
-        let candidate = |at, block, bytes| Candidate { at, block: Some(block), bytes, idle: 100, backing: Backing::Held };
+        let candidate = |at, block, bytes| Candidate {
+            at,
+            block: Some(block),
+            bytes,
+            idle: 100,
+            backing: Backing::Held,
+        };
         let order = drain_order(&[candidate(1, 0, 5 * MB)], &[6 * MB], BLOCK, false, false);
         assert_eq!(order, [(1, 5 * MB)]);
         // A block number the snapshot does not have: as a partial one.
@@ -1342,7 +1606,9 @@ mod tests {
 
     #[test]
     fn reserves_local_vram_on_host_adapter() {
-        let Some(host) = crate::host::host() else { return };
+        let Some(host) = crate::host::host() else {
+            return;
+        };
         if let Some([own, _]) = host.video_memory_groups() {
             eprintln!(
                 "local VRAM: budget={} MB, used={} MB, available_for_reservation={} MB, reserved={} MB",
@@ -1351,7 +1617,10 @@ mod tests {
                 own[2] >> 20,
                 own[3] >> 20,
             );
-            assert!(own[3] > 0, "CurrentReservation should be non-zero after Host init");
+            assert!(
+                own[3] > 0,
+                "CurrentReservation should be non-zero after Host init"
+            );
         }
     }
 }
