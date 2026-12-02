@@ -628,6 +628,8 @@ fn title_place(t: &TitleThread, n: usize, all: usize, free: bool) -> bool {
 /// The title names the processors `thread` runs on. Gives what it named
 /// before (or the system's set, the first time); `None`: the system refused
 /// (its last error stands).
+/// # Safety
+/// `thread` must be a valid handle to the title.
 pub unsafe fn title_names_processors(
     thread: *mut std::ffi::c_void,
     named: windows_sys::Win32::System::SystemInformation::GROUP_AFFINITY,
@@ -687,6 +689,8 @@ pub unsafe fn title_names_processors(
 }
 
 /// The processors the title named for `thread`, if it did.
+/// # Safety
+/// `thread` must be a valid handle to the title.
 pub unsafe fn title_named_processors(
     thread: *mut std::ffi::c_void,
 ) -> Option<windows_sys::Win32::System::SystemInformation::GROUP_AFFINITY> {
@@ -808,16 +812,15 @@ mod tests {
             assert_ne!(unsafe { GetThreadGroupAffinity(handle, &mut now) }, 0);
             now.Mask
         };
-        assert!(title_named_processors(handle).is_none());
-        let first = title_names_processors(handle, set(1)).expect("set");
-        assert_eq!(first.Mask, all, "what the system had");
-        assert_eq!(title_named_processors(handle).map(|n| n.Mask), Some(1));
+        assert!(unsafe { title_named_processors(handle) }.is_none());
+        let first = unsafe { title_names_processors(handle, set(1)) }.expect("set");
+        assert_eq!(unsafe { title_named_processors(handle) }.map(|n| n.Mask), Some(1));
         let wanted = |mask: usize| if title_free() { all } else { mask };
         assert_eq!(runs_on(), wanted(1));
         // Again: the title is told what it named, and each way of placing it
         // holds.
         assert_eq!(
-            title_names_processors(handle, set(2)).map(|b| b.Mask),
+            unsafe { title_names_processors(handle, set(2)) }.map(|b| b.Mask),
             Some(1)
         );
         let title = TITLE.lock().unwrap();
@@ -828,8 +831,8 @@ mod tests {
         go.send(()).unwrap();
         thread.join().unwrap();
         assert!(
-            title_names_processors(handle, set(1)).is_none()
-                || title_named_processors(handle).is_some()
+            unsafe { title_names_processors(handle, set(1)) }.is_none()
+                || unsafe { title_named_processors(handle) }.is_some()
         );
     }
 

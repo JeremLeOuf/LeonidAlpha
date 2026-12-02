@@ -7205,21 +7205,19 @@ impl Host {
             .into_iter()
             .filter(|&c| c > 0 && c < lists.len())
             .collect();
-        if join && !cuts.is_empty() {
-            if let Some(joints) = joints::take(self, cuts.len(), value) {
-                let mut all = Vec::with_capacity(lists.len() + joints.len());
-                let mut from = 0;
-                for (to, joint) in cuts.iter().zip(joints) {
-                    all.extend_from_slice(&lists[from..*to]);
-                    all.push(Some(joint));
-                    from = *to;
-                }
-                all.extend_from_slice(&lists[from..]);
-                joints::STATS[0].fetch_add(cuts.len() as u64, Ordering::Relaxed);
-                // SAFETY: the caller's; the joints are closed lists of ours.
-                unsafe { self.queue.ExecuteCommandLists(&all) };
-                return;
+        if join && !cuts.is_empty() && let Some(joints) = joints::take(self, cuts.len(), value) {
+            let mut all = Vec::with_capacity(lists.len() + joints.len());
+            let mut from = 0;
+            for (to, joint) in cuts.iter().zip(joints) {
+                all.extend_from_slice(&lists[from..*to]);
+                all.push(Some(joint));
+                from = *to;
             }
+            all.extend_from_slice(&lists[from..]);
+            joints::STATS[0].fetch_add(cuts.len() as u64, Ordering::Relaxed);
+            // SAFETY: the caller's; the joints are closed lists of ours.
+            unsafe { self.queue.ExecuteCommandLists(&all) };
+            return;
         }
         let mut from = 0;
         for to in cuts.into_iter().chain([lists.len()]) {
