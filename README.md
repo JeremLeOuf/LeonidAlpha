@@ -1,4 +1,5 @@
 # ReVIctory
+# Updated 2026-12-02
 
 A fork of [VIctory](https://github.com/Marvisak/VIctory), a compatibility layer that
 runs an Xbox Series title natively on Windows from files you supply yourself. This
