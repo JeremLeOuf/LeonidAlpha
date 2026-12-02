@@ -473,7 +473,7 @@ pub fn precompile(
                 .filter_map(Result::ok)
             {
                 if entry.file_type().is_file()
-                    && entry.metadata().map_or(false, |m| m.len() <= MAX_FILE)
+                    && entry.metadata().map(|m| m.len() <= MAX_FILE).unwrap_or(false)
                 {
                     total += 1;
                 }

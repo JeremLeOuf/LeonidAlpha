@@ -1704,7 +1704,7 @@ fn draw_bottom_bar(c: &Canvas, s: &State) {
             };
             c.text(&heading, [x + 16, row1_y, w - 116, 20], 12, 700, INK, LINE);
             let pct_text = if p.total > 0 {
-                format!("{}%", (p.done.min(p.total) * 100) / p.total)
+                format!("{}%", p.done.min(p.total).saturating_mul(100).checked_div(p.total).unwrap_or(0))
             } else {
                 "WORKING".to_owned()
             };

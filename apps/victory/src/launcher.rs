@@ -582,28 +582,33 @@ impl Drop for JobGuard {
     }
 }
 
-/// Runs a headless shader-translation or pipeline-warming child process with
-/// piped output, streaming live `PROGRESS` lines into the launcher UI while
-/// mirroring normal output into `launcher-output.txt`.
-fn run_with_progress(
+/// Configuration for running a headless shader-translation or pipeline-warming
+/// child process with piped output, streaming live `PROGRESS` lines into the
+/// launcher UI while mirroring normal output into `launcher-output.txt`.
+struct RunConfig<'a> {
     job: Job,
     step: usize,
     steps: usize,
-    exe: &Path,
-    env: &BTreeMap<String, (String, String)>,
-    here: &Path,
-    log_path: &Path,
+    exe: &'a Path,
+    env: &'a BTreeMap<String, (String, String)>,
+    here: &'a Path,
+    log_path: &'a Path,
     append_log: bool,
     window: HWND,
-) -> Result<u32> {
-    let mut cmd = Command::new(exe);
-    cmd.args(job.arguments()).arg("--progress");
+}
+
+/// Runs a headless shader-translation or pipeline-warming child process with
+/// piped output, streaming live `PROGRESS` lines into the launcher UI while
+/// mirroring normal output into `launcher-output.txt`.
+fn run_with_progress<'a>(cfg: &'a RunConfig<'a>) -> Result<u32> {
+    let mut cmd = Command::new(cfg.exe);
+    cmd.args(cfg.job.arguments()).arg("--progress");
     cmd.env_clear();
-    for (k, v) in env.values() {
+    for (k, v) in cfg.env.values() {
         cmd.env(k, v);
     }
-    if !here.as_os_str().is_empty() {
-        cmd.current_dir(here);
+    if !cfg.here.as_os_str().is_empty() {
+        cmd.current_dir(cfg.here);
     }
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -612,7 +617,7 @@ fn run_with_progress(
 
     let mut child = cmd
         .spawn()
-        .with_context(|| format!("{} could not be started", job.name()))?;
+        .with_context(|| format!("{} could not be started", cfg.job.name()))?;
     let _job_guard = JobGuard::attach(child.as_raw_handle() as HANDLE);
     if CANCELLED.load(Ordering::Acquire) {
         cancel();
@@ -621,12 +626,12 @@ fn run_with_progress(
     let log_file = std::fs::OpenOptions::new()
         .create(true)
         .write(true)
-        .append(append_log)
-        .truncate(!append_log)
-        .open(log_path)?;
+        .append(cfg.append_log)
+        .truncate(!cfg.append_log)
+        .open(cfg.log_path)?;
     let log = std::sync::Arc::new(Mutex::new(log_file));
     if let Ok(mut f) = log.lock() {
-        let _ = writeln!(f, "=== {} ===", job.name());
+        let _ = writeln!(f, "=== {} ===", cfg.job.name());
     }
 
     // Drain stderr on a helper thread so the pipe can never deadlock.
@@ -642,11 +647,11 @@ fn run_with_progress(
     });
 
     window::progress(
-        window,
+        cfg.window,
         Some(Progress {
-            step,
-            steps,
-            title: job.name().to_owned(),
+            step: cfg.step,
+            steps: cfg.steps,
+            title: cfg.job.name().to_owned(),
             done: 0,
             total: 0,
             detail: "Starting...".to_owned(),
@@ -655,8 +660,8 @@ fn run_with_progress(
 
     if let Some(out) = child.stdout.take() {
         for line in BufReader::new(out).lines().map_while(Result::ok) {
-            if let Some(p) = parse_progress(&line, job, step, steps) {
-                window::progress(window, Some(p));
+            if let Some(p) = parse_progress(&line, cfg.job, cfg.step, cfg.steps) {
+                window::progress(cfg.window, Some(p));
             } else if let Ok(mut f) = log.lock() {
                 let _ = writeln!(f, "{line}");
             }
@@ -743,17 +748,17 @@ fn one(job: Job, step: usize, steps: usize, c: &Choices, window: HWND) -> Result
         Ok(child.wait()?.code().unwrap_or(-1) as u32)
     } else {
         let exe = std::env::current_exe()?;
-        run_with_progress(
+        run_with_progress(&RunConfig {
             job,
             step,
             steps,
-            &exe,
-            &env,
-            &here,
-            &log_path,
-            step > 1,
+            exe: &exe,
+            env: &env,
+            here: &here,
+            log_path: &log_path,
+            append_log: step > 1,
             window,
-        )
+        })
     }
 }
 
