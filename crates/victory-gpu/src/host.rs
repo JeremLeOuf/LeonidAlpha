@@ -11769,15 +11769,15 @@ impl Host {
             let composed = if let Some((over, over_state, base_fmt, over_fmt)) = planes {
                 copy.keep(over);
                 if let Some(composer) = p.composer.as_mut() {
-                    let mut pre: &[&ID3D12Resource] = &[];
+                    let mut pre = Vec::with_capacity(3);
                     if state != D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE {
-                        pre = &[*texture];
+                        pre.push(transition(texture, state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE));
                     }
                     if over_state != D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE {
-                        pre = &[*over, *texture];
+                        pre.push(transition(over, over_state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE));
                     }
-                    pre.push(&back);
-                    list.ResourceBarrier(pre);
+                    pre.push(transition(&back, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET));
+                    list.ResourceBarrier(&pre);
                     let compose_slot = slot.map_or(0, |i| i + 1);
                     if let Err(err) = composer.record(
                         self,
@@ -11804,15 +11804,14 @@ impl Host {
                             "display output: compositing two planes (overlay active)"
                         );
                     }
-                    let mut post: &[&ID3D12Resource] = &[];
+                    let mut post = Vec::with_capacity(3);
                     if state != D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE {
-                        post = &[*texture];
+                        post.push(transition(texture, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, state));
                     }
                     if over_state != D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE {
-                        post = &[*over, *texture];
+                        post.push(transition(over, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, over_state));
                     }
-                    post[count] = transition(&back, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PRESENT);
-                    count += 1;
+                    post.push(transition(&back, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_DEST));
                     list.ResourceBarrier(&post);
                     true
                 } else {
@@ -11822,20 +11821,27 @@ impl Host {
                 false
             };
             if !composed {
-                let mut pre: &[&ID3D12Resource] = &[];
+                let mut pre = Vec::with_capacity(2);
                 if state != D3D12_RESOURCE_STATE_COPY_SOURCE {
-                    pre = &[*texture];
+                    pre.push(transition(texture, state, D3D12_RESOURCE_STATE_COPY_SOURCE));
                 }
                 match (boxed, p.clear_view.as_ref()) {
                     (Some((_, (x, y))), Some(heap)) => {
                         // Black, then the picture at its own size in the middle.
-                        pre = &[*back];
-                        list.ResourceBarrier(pre);
+                        pre.push(transition(
+                            &back,
+                            D3D12_RESOURCE_STATE_PRESENT,
+                            D3D12_RESOURCE_STATE_RENDER_TARGET,
+                        ));
+                        list.ResourceBarrier(&pre);
                         let view = heap.GetCPUDescriptorHandleForHeapStart();
                         self.device.CreateRenderTargetView(&back, None, view);
                         list.ClearRenderTargetView(view, &[0.0, 0.0, 0.0, 1.0], None);
-                        let post: &[&ID3D12Resource] = &[*back];
-                        list.ResourceBarrier(post);
+                        list.ResourceBarrier(&[transition(
+                            &back,
+                            D3D12_RESOURCE_STATE_RENDER_TARGET,
+                            D3D12_RESOURCE_STATE_COPY_DEST,
+                        )]);
                         let to = D3D12_TEXTURE_COPY_LOCATION {
                             pResource: unsafe { std::mem::transmute_copy(&back) },
                             Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
@@ -11858,8 +11864,12 @@ impl Host {
                         });
                     }
                     _ => {
-                        let post: &[&ID3D12Resource] = &[*back];
-                        list.ResourceBarrier(post);
+                        pre.push(transition(
+                            &back,
+                            D3D12_RESOURCE_STATE_PRESENT,
+                            D3D12_RESOURCE_STATE_COPY_DEST,
+                        ));
+                        list.ResourceBarrier(&pre);
                         list.CopyResource(&back, texture);
                     }
                 }
