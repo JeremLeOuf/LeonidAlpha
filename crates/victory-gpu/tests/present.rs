@@ -7,6 +7,7 @@ use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Foundation::*;
+use windows_core::Type;
 
 const RGBA: DXGI_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
 
@@ -30,8 +31,8 @@ fn present_transitions_back_buffer() {
                     Denominator: 1,
                     Numerator: 60,
                 },
-                Scaling: DXGI_SCALING_STRETCH,
-                ScanlineOrdering: DXGI_SCANLINE_ORDERING_PROGRESSIVE,
+                Scaling: DXGI_MODE_SCALING_STRETCH,
+                ScanlineOrdering: DXGI_MODE_SCANLINE_ORDER_PROGRESSIVE,
             },
             SampleDesc: DXGI_SAMPLE_DESC {
                 Count: 1,
@@ -84,8 +85,8 @@ fn present_preserves_resource_state() {
                     Denominator: 1,
                     Numerator: 60,
                 },
-                Scaling: DXGI_SCALING_STRETCH,
-                ScanlineOrdering: DXGI_SCANLINE_ORDERING_PROGRESSIVE,
+                Scaling: DXGI_MODE_SCALING_STRETCH,
+                ScanlineOrdering: DXGI_MODE_SCANLINE_ORDER_PROGRESSIVE,
             },
             SampleDesc: DXGI_SAMPLE_DESC {
                 Count: 1,
