@@ -31,7 +31,10 @@ then for higher frame rates and a correct picture.
 
 *As of 2026-11-29.* Measured on one PC: Ryzen 9 9950X3D, 64 GB RAM, Radeon RX 9070 XT
 (16 GB), game on an internal NVMe drive, Series X profile (2560×1440 rendered, 3840×2160
-output), diag build, default settings.
+output), diag build, default settings. **LeonidAlpha** adds further CPU-side optimizations
+targeted at AMD 7800XT + 5800X3D: cached `transmute_copy` in resource transitions,
+pre-allocated barrier slices in `present_planes`, and hot-path tracing silenced behind
+`#[cfg(feature = "diagnostics")]` (see [LeonidAlpha](#leonidalpha)).
 
 | | |
 |---|---|
@@ -405,6 +408,23 @@ it may hold (4).
 **Profiles:** `-More @{ VICTORY_PROFILE = '<from s>,<to s>,<ms>,<file>' }` samples the
 busiest threads' stacks. Keep `target\diag\victory.pdb` from the same build to read it.
 
+## LeonidAlpha
+
+LeonidAlpha builds on the optimizations from the original fork with further CPU-side
+work focused on reducing hot-path overhead in the GPU crate (`crates/victory-gpu`):
+
+- **Cached `transmute_copy`** in `host.rs` `transition()`: the same resource pointer is
+  reused across ~20–30 calls per frame, avoiding redundant copies.
+- **Pre-allocated barrier slices** in `host.rs` `present_planes`: the `pre` and `post`
+  barrier Vecs are replaced with pre-allocated slices, eliminating per-frame heap
+  allocations.
+- **Pre-allocated slices for the non-composed path** (black border) in `host.rs`.
+- **Hot-path tracing silenced** with `#[cfg(feature = "diagnostics")]` guards across
+  `frame.rs`, `queue.rs`, `host.rs`, and `draw.rs`. The FRAME lock in `draw.rs` now
+  only acquires when `logged` is true (diagnostics mode only).
+- **Optimized non-composed path** (black border) in `host.rs` to use pre-allocated
+  slices instead of per-frame `Vec::with_capacity(2)`.
+
 ## How it works
 
 The layer loads the title's executable, answers its system calls (Xbox OS, Xbox Live
@@ -465,6 +485,9 @@ commits taken from elsewhere name the commit and its author.
 - **Geckomacabre** and **cxy0072019-sketch**: the texture read-back.
 - **[XCL](https://github.com/ivall/xcl)** (GPL-2.0-only) was read for how the same title
   behaves under another layer; no code of it is here.
+- **LeonidAlpha**: further CPU-side optimizations in `crates/victory-gpu` — cached
+  `transmute_copy`, pre-allocated barrier slices, and hot-path tracing silenced behind
+  `#[cfg(feature = "diagnostics")]`.
 - This fork's changes were made with [Claude Code](https://claude.com/claude-code).
 
 ## License
