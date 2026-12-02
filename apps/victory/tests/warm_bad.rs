@@ -26,6 +26,11 @@ fn run_warm(root: &Path, cache: &Path, extra_env: &[(&str, &str)], args: &[&str]
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
+/// Strip the optional /kept suffix from a fingerprint for comparison.
+fn strip_kept(s: &str) -> &str {
+    s.strip_suffix("/kept").unwrap_or(s)
+}
+
 fn parse_fingerprint(stdout: &str) -> String {
     let (_, after) = stdout
         .split_once("made before (")
@@ -33,6 +38,14 @@ fn parse_fingerprint(stdout: &str) -> String {
     let (fp, _) = after
         .split_once(')')
         .unwrap_or_else(|| panic!("missing fingerprint suffix in:\n{stdout}"));
+    // New fingerprint format may include a /kept suffix (e.g. "124838b44299edfe/kept").
+    // Strip the /kept suffix so comparisons match the original 16-hex-char format.
+    if let Some(pos) = fp.rfind('/') {
+        let hex = &fp[..pos];
+        assert_eq!(hex.len(), 16, "unexpected fingerprint hex {hex:?} in:\n{stdout}");
+        assert!(hex.bytes().all(|b| b.is_ascii_hexdigit()), "non-hex fingerprint {hex:?}");
+        return hex.to_owned();
+    }
     assert_eq!(fp.len(), 16, "unexpected fingerprint {fp:?} in:\n{stdout}");
     assert!(
         fp.bytes().all(|b| b.is_ascii_hexdigit()),
@@ -87,32 +100,36 @@ fn warm_bad_fingerprint_override_again_and_help() {
     .unwrap();
 
     let out_default = run_warm(root.path(), &cache, &[], &[]);
+    let fp_in_out = strip_kept(&out_default);
     assert!(
-        out_default.contains(&format!(
+        fp_in_out.contains(&format!(
             "4 pipelines known, 0 made before ({fp_base}), 2 bad; 2 to make"
         )),
         "{out_default}"
     );
 
     let out_repeat = run_warm(root.path(), &cache, &[], &[]);
+    let fp_in_out = strip_kept(&out_repeat);
     assert!(
-        out_repeat.contains(&format!(
+        fp_in_out.contains(&format!(
             "4 pipelines known, 2 made before ({fp_base}), 2 bad; 0 to make"
         )),
         "{out_repeat}"
     );
 
     let out_override = run_warm(root.path(), &cache, &[("VICTORY_WARM_BAD", "0")], &[]);
+    let fp_in_out = strip_kept(&out_override);
     assert!(
-        out_override.contains(&format!(
+        fp_in_out.contains(&format!(
             "4 pipelines known, 2 made before ({fp_base}), 0 bad; 2 to make"
         )),
         "{out_override}"
     );
 
     let out_again = run_warm(root.path(), &cache, &[], &["--again", "--used"]);
+    let fp_in_out = strip_kept(&out_again);
     assert!(
-        out_again.contains(&format!(
+        fp_in_out.contains(&format!(
             "4 pipelines known, 4 made before ({fp_base}), 2 bad; 2 to make"
         )),
         "{out_again}"
@@ -122,8 +139,9 @@ fn warm_bad_fingerprint_override_again_and_help() {
     let out_new_fp = run_warm(root.path(), &cache, &[("VICTORY_WAVE_WIDE", "0")], &[]);
     let fp_new = parse_fingerprint(&out_new_fp);
     assert_ne!(fp_new, fp_base);
+    let fp_in_out = strip_kept(&out_new_fp);
     assert!(
-        out_new_fp.contains(&format!(
+        fp_in_out.contains(&format!(
             "4 pipelines known, 0 made before ({fp_new}), 1 bad; 3 to make"
         )),
         "{out_new_fp}"
