@@ -453,7 +453,7 @@ pub extern "system" fn SetThreadGroupAffinity(
     }
     // SAFETY: the title passes a whole record.
     let named = unsafe { affinity.read_unaligned() };
-    let Some(before) = (unsafe { victory_gpu::title_names_processors(thread, named) }) else {
+    let Some(before) = unsafe { victory_gpu::title_names_processors(thread, named) } else {
         return 0;
     };
     if !previous.is_null() {
