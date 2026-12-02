@@ -3,7 +3,7 @@
 
 #![cfg(windows)]
 
-use windows::Win32::Graphics::D3d12::*;
+use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Foundation::*;
 
@@ -21,20 +21,23 @@ fn present_transitions_back_buffer() {
             .unwrap();
         let swap_chain_desc = DXGI_SWAP_CHAIN_DESC {
             BufferCount: 2,
-            BufferDesc: DXGI_RATIONAL {
-                Denominator: 1,
-                Numerator: 1,
+            BufferDesc: DXGI_MODE_DESC {
+                Width: 1920,
+                Height: 1080,
+                Format: RGBA,
+                RefreshRate: DXGI_RATIONAL {
+                    Denominator: 1,
+                    Numerator: 60,
+                },
             },
             SampleDesc: DXGI_SAMPLE_DESC {
                 Count: 1,
                 Quality: 0,
             },
             BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_BACK_BUFFER,
-            BufferFormat: RGBA,
             Windowed: true.into(),
             SwapEffect: DXGI_SWAP_EFFECT_HVERTICAL,
-            OldSwapChain: None,
-            Window: HWND::default(),
+            OutputWindow: HWND::default(),
             Flags: 0,
         };
         let swap_chain: IDXGISwapChain3 = device
@@ -70,20 +73,23 @@ fn present_preserves_resource_state() {
             .unwrap();
         let swap_chain_desc = DXGI_SWAP_CHAIN_DESC {
             BufferCount: 2,
-            BufferDesc: DXGI_RATIONAL {
-                Denominator: 1,
-                Numerator: 1,
+            BufferDesc: DXGI_MODE_DESC {
+                Width: 1920,
+                Height: 1080,
+                Format: RGBA,
+                RefreshRate: DXGI_RATIONAL {
+                    Denominator: 1,
+                    Numerator: 60,
+                },
             },
             SampleDesc: DXGI_SAMPLE_DESC {
                 Count: 1,
                 Quality: 0,
             },
             BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_BACK_BUFFER,
-            BufferFormat: RGBA,
             Windowed: true.into(),
             SwapEffect: DXGI_SWAP_EFFECT_HVERTICAL,
-            OldSwapChain: None,
-            Window: HWND::default(),
+            OutputWindow: HWND::default(),
             Flags: 0,
         };
         let swap_chain: IDXGISwapChain3 = device
