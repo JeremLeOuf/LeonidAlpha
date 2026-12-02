@@ -13,7 +13,7 @@ const RGBA: DXGI_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
 #[test]
 fn present_transitions_back_buffer() {
     unsafe {
-        let device: ID3D12Device = ID3D12Device::default();
+        let device: ID3D12Device = ID3D12Device::from_default();
         let queue: ID3D12CommandQueue = device
             .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
                 Type: D3D12_COMMAND_LIST_TYPE_DIRECT,
@@ -30,6 +30,8 @@ fn present_transitions_back_buffer() {
                     Denominator: 1,
                     Numerator: 60,
                 },
+                Scaling: DXGI_SCALING_STRETCH,
+                ScanlineOrdering: DXGI_SCANLINE_ORDERING_PROGRESSIVE,
             },
             SampleDesc: DXGI_SAMPLE_DESC {
                 Count: 1,
@@ -65,7 +67,7 @@ fn present_transitions_back_buffer() {
 #[test]
 fn present_preserves_resource_state() {
     unsafe {
-        let device: ID3D12Device = ID3D12Device::default();
+        let device: ID3D12Device = ID3D12Device::from_default();
         let queue: ID3D12CommandQueue = device
             .CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC {
                 Type: D3D12_COMMAND_LIST_TYPE_DIRECT,
@@ -82,6 +84,8 @@ fn present_preserves_resource_state() {
                     Denominator: 1,
                     Numerator: 60,
                 },
+                Scaling: DXGI_SCALING_STRETCH,
+                ScanlineOrdering: DXGI_SCANLINE_ORDERING_PROGRESSIVE,
             },
             SampleDesc: DXGI_SAMPLE_DESC {
                 Count: 1,
