@@ -605,7 +605,7 @@ extern "system" fn execute(this: This, count: u32, lists: *const This) {
                     tracing::info!(kind = queue(this).kind, ?unmet, "a submission is held for a memory value");
                     #[cfg(not(feature = "diagnostics"))]
                     {
-                        let _ = (unmet);
+                        let _ = unmet;
                     }
                 }
                 lock(&queue(this).held).extend(unmet.into_iter().map(Held::Value));
@@ -1038,15 +1038,15 @@ extern "system" fn present(
     }
     #[cfg(all(not(windows), feature = "diagnostics"))]
     {
-        let called = crate::timeline::span("the title's Present");
+        let _called = crate::timeline::span("the title's Present");
     }
     #[cfg(not(feature = "diagnostics"))]
     {
         let _ = ();
         #[cfg(not(windows))]
-        let called = ();
+        let _called = ();
         #[cfg(windows)]
-        let called = crate::timeline::span("the title's Present");
+        let _called = crate::timeline::span("the title's Present");
     }
     // Submissions sent to the card and not waited for are settled first,
     // and what that frees runs in its own order, before anything is forced.
@@ -1105,7 +1105,7 @@ extern "system" fn present(
             }
             #[cfg(not(feature = "diagnostics"))]
             {
-                let _ = (frame);
+                let _ = frame;
             }
         }
     }

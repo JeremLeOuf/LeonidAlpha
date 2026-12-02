@@ -11843,12 +11843,12 @@ impl Host {
                             D3D12_RESOURCE_STATE_COPY_DEST,
                         )]);
                         let to = D3D12_TEXTURE_COPY_LOCATION {
-                            pResource: unsafe { std::mem::transmute_copy(&back) },
+                            pResource: std::mem::transmute_copy(&back),
                             Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
                             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 },
                         };
                         let from = D3D12_TEXTURE_COPY_LOCATION {
-                            pResource: unsafe { std::mem::transmute_copy(texture) },
+                            pResource: std::mem::transmute_copy(texture),
                             Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
                             Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 },
                         };

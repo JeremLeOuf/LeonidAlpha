@@ -293,12 +293,12 @@ pub(crate) extern "system" fn wait(
 /// next to a long one (a 16/33 alternation shows as many of them).
 mod pace {
     use std::sync::Mutex;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
 
     /// Upper edges of the bands, in milliseconds (the last band is open).
-    const BANDS: [f64; 6] = [12.0, 20.0, 28.0, 38.0, 55.0, 70.0];
+    const _BANDS: [f64; 6] = [12.0, 20.0, 28.0, 38.0, 55.0, 70.0];
 
-    struct Stats {
+    struct _Stats {
         since: Instant,
         last: Option<Instant>,
         last_ms: f64,
@@ -309,7 +309,7 @@ mod pace {
         alternations: u32,
     }
 
-    static STATS: Mutex<Option<Stats>> = Mutex::new(None);
+    static STATS: Mutex<Option<_Stats>> = Mutex::new(None);
 
     fn on() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
