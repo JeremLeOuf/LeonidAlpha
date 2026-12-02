@@ -1,9 +1,11 @@
 //! Regression test for present_planes: verifies that Present transitions the
 //! back buffer to D3D12_RESOURCE_STATE_PRESENT.
 
-#![cfg(all(windows))]
+#![cfg(windows)]
 
-use windows::Win32::Graphics::Dxgi::Common::*;
+use windows::Win32::Graphics::D3d12::*;
+use windows::Win32::Graphics::Dxgi::*;
+use windows::Win32::Foundation::*;
 
 const RGBA: DXGI_FORMAT = DXGI_FORMAT_R8G8B8A8_UNORM;
 

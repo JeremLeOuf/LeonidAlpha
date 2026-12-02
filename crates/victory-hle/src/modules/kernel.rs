@@ -453,7 +453,7 @@ pub extern "system" fn SetThreadGroupAffinity(
     }
     // SAFETY: the title passes a whole record.
     let named = unsafe { affinity.read_unaligned() };
-    let Some(before) = victory_gpu::title_names_processors(thread, named) else {
+    let Some(before) = (unsafe { victory_gpu::title_names_processors(thread, named) }) else {
         return 0;
     };
     if !previous.is_null() {
@@ -469,7 +469,7 @@ pub extern "system" fn GetThreadGroupAffinity(
     thread: *mut c_void,
     affinity: *mut GROUP_AFFINITY,
 ) -> i32 {
-    match victory_gpu::title_named_processors(thread) {
+    match unsafe { victory_gpu::title_named_processors(thread) } {
         Some(named) if !affinity.is_null() => {
             // SAFETY: the title's record to fill in.
             unsafe { affinity.write_unaligned(named) };
