@@ -4,6 +4,7 @@
 #![cfg(windows)]
 
 use windows::Win32::Graphics::Direct3D12::*;
+use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Foundation::*;
 
@@ -36,7 +37,7 @@ fn present_transitions_back_buffer() {
             },
             BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_BACK_BUFFER,
             Windowed: true.into(),
-            SwapEffect: DXGI_SWAP_EFFECT_HVERTICAL,
+            SwapEffect: DXGI_SWAP_EFFECT_DISCARD,
             OutputWindow: HWND::default(),
             Flags: 0,
         };
@@ -88,7 +89,7 @@ fn present_preserves_resource_state() {
             },
             BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT | DXGI_USAGE_BACK_BUFFER,
             Windowed: true.into(),
-            SwapEffect: DXGI_SWAP_EFFECT_HVERTICAL,
+            SwapEffect: DXGI_SWAP_EFFECT_DISCARD,
             OutputWindow: HWND::default(),
             Flags: 0,
         };
